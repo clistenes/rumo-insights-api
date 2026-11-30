@@ -4,7 +4,7 @@ COPY go.mod go.sum ./
 RUN go mod download
 COPY cmd/ ./cmd/
 EXPOSE 8080
-CMD ["go", "run", "./cmd/api"]
+CMD ["go", "run", "-tags", "rumo_demo", "./cmd/api"]
 
 FROM dev AS build
 RUN CGO_ENABLED=0 go build -trimpath -o /bin/rumo-api ./cmd/api

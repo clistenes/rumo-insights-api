@@ -1,0 +1,399 @@
+//go:build rumo_demo
+
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"log"
+	"net/http"
+	"strings"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+var demoSubjects = map[string]string{
+	"rumo-demo-admin":    "rumo-admin",
+	"rumo-demo-alfa":     "client-alfa",
+	"rumo-demo-beta":     "client-beta",
+	"rumo-demo-parceira": "partner-consultant",
+}
+
+type demoAPI struct{ db *pgxpool.Pool }
+
+type actorKey struct{}
+
+func mountStageOne(r chi.Router, db *pgxpool.Pool, frontendOrigin string) {
+	api := demoAPI{db: db}
+	r.Route("/v1", func(r chi.Router) {
+		r.Use(demoCORS(frontendOrigin), api.authenticate)
+		r.Get("/organizations", api.organizations)
+		r.Post("/organizations", api.createOrganization)
+		r.Get("/organizations/{id}", api.organization)
+		r.Get("/organizations/{id}/people", api.people)
+		r.Post("/organizations/{id}/people", api.createPerson)
+		r.Get("/portfolio", api.portfolio)
+		r.Post("/portfolio", api.assign)
+		r.Post("/portfolio/{id}/revoke", api.revoke)
+	})
+}
+
+func demoCORS(allowedOrigin string) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Cache-Control", "no-store")
+			w.Header().Set("Vary", "Origin")
+			origin := r.Header.Get("Origin")
+			if origin != "" {
+				if origin != allowedOrigin {
+					http.Error(w, "Origem não autorizada.", http.StatusForbidden)
+					return
+				}
+				w.Header().Set("Access-Control-Allow-Origin", origin)
+			}
+			if r.Method == http.MethodOptions {
+				w.Header().Set("Access-Control-Allow-Methods", "GET, POST")
+				w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type")
+				w.WriteHeader(http.StatusNoContent)
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
+}
+
+func (api demoAPI) authenticate(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+		subject := demoSubjects[token]
+		if !ok || subject == "" {
+			http.Error(w, "Selecione uma identidade de demonstração.", http.StatusUnauthorized)
+			return
+		}
+		var actor pgtype.UUID
+		err := api.db.QueryRow(r.Context(), `
+			SELECT a.id FROM rumo.accounts a
+			JOIN rumo.people p ON p.id = a.person_id
+			JOIN rumo.organizations o ON o.id = p.organization_id
+			WHERE a.identity_issuer = 'rumo-local-demo' AND a.identity_subject = $1
+				AND a.disabled_at IS NULL AND p.archived_at IS NULL AND o.archived_at IS NULL
+		`, subject).Scan(&actor)
+		if err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				http.Error(w, "Identidade de demonstração indisponível.", http.StatusUnauthorized)
+			} else {
+				apiError(w, err)
+			}
+			return
+		}
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), actorKey{}, actor)))
+	})
+}
+
+func actorID(r *http.Request) pgtype.UUID {
+	return r.Context().Value(actorKey{}).(pgtype.UUID)
+}
+
+// Re-read grants and assignments for every operation, including requests using an existing token.
+const accessSQL = `
+	WITH grants AS (
+		SELECT g.organization_id, g.role_code
+		FROM rumo.access_grants g
+		JOIN rumo.accounts a ON a.id = g.account_id
+		JOIN rumo.people p ON p.id = a.person_id
+		JOIN rumo.organizations home ON home.id = p.organization_id
+		WHERE g.account_id = $1 AND g.revoked_at IS NULL
+			AND (g.expires_at IS NULL OR g.expires_at > statement_timestamp())
+			AND a.disabled_at IS NULL AND p.archived_at IS NULL AND home.archived_at IS NULL
+	), administrator AS (
+		SELECT 1 FROM grants g JOIN rumo.organizations o ON o.id = g.organization_id
+		WHERE g.role_code = 'rumo_admin' AND o.kind = 'rumo' AND o.archived_at IS NULL
+	)
+`
+
+const visibleOrganization = `
+	o.archived_at IS NULL AND (
+		(EXISTS (SELECT 1 FROM administrator) AND NOT EXISTS (
+			SELECT 1 FROM rumo.portfolio_assignments pa
+			WHERE pa.client_id = o.id AND pa.white_label AND pa.revoked_at IS NULL
+		))
+		OR (o.kind = 'client' AND EXISTS (
+			SELECT 1 FROM grants g WHERE g.organization_id = o.id AND g.role_code = 'client_admin'
+		))
+		OR (o.kind = 'client' AND EXISTS (
+			SELECT 1 FROM grants g
+			JOIN rumo.portfolio_assignments pa ON pa.partner_id = g.organization_id
+			JOIN rumo.organizations p ON p.id = pa.partner_id
+			WHERE g.role_code = 'partner_consultant' AND p.kind = 'partner' AND p.archived_at IS NULL
+				AND pa.client_id = o.id AND pa.revoked_at IS NULL
+		))
+	)
+`
+
+type organization struct {
+	ID   string `json:"id"`
+	Kind string `json:"kind"`
+	Name string `json:"name"`
+}
+
+func (api demoAPI) organizations(w http.ResponseWriter, r *http.Request) {
+	rows, err := api.db.Query(r.Context(), accessSQL+
+		`SELECT o.id::text, o.kind, o.name FROM rumo.organizations o WHERE `+visibleOrganization+
+		` ORDER BY o.name, o.id`, actorID(r))
+	writeRows[organization](w, rows, err)
+}
+
+func (api demoAPI) organization(w http.ResponseWriter, r *http.Request) {
+	id, ok := routeID(w, r)
+	if !ok {
+		return
+	}
+	var org organization
+	err := api.db.QueryRow(r.Context(), accessSQL+
+		`SELECT o.id::text, o.kind, o.name FROM rumo.organizations o WHERE o.id = $2 AND `+visibleOrganization,
+		actorID(r), id).Scan(&org.ID, &org.Kind, &org.Name)
+	writeOne(w, http.StatusOK, org, err)
+}
+
+func (api demoAPI) createOrganization(w http.ResponseWriter, r *http.Request) {
+	var input struct{ Name, Kind string }
+	if !readJSON(w, r, &input) {
+		return
+	}
+	input.Name = strings.TrimSpace(input.Name)
+	if input.Name == "" || len(input.Name) > 200 || (input.Kind != "client" && input.Kind != "partner") {
+		http.Error(w, "Informe o nome e selecione cliente ou parceira.", http.StatusBadRequest)
+		return
+	}
+
+	var org organization
+	err := api.db.QueryRow(r.Context(), accessSQL+`
+		, created AS (
+			INSERT INTO rumo.organizations (kind, name)
+			SELECT $2, $3 WHERE EXISTS (SELECT 1 FROM administrator)
+			RETURNING id, kind, name
+		), audited AS (
+			INSERT INTO rumo.audit_events (organization_id, actor_id, action, resource_type, resource_id)
+			SELECT id, $1, 'organization.created', 'organization', id FROM created
+		)
+		SELECT id::text, kind, name FROM created
+	`, actorID(r), input.Kind, input.Name).Scan(&org.ID, &org.Kind, &org.Name)
+	writeOne(w, http.StatusCreated, org, err)
+}
+
+type person struct {
+	ID    string  `json:"id"`
+	Name  string  `json:"name"`
+	Email *string `json:"email"`
+}
+
+const clientScope = `
+	SELECT o.id FROM rumo.organizations o JOIN grants g ON g.organization_id = o.id
+	WHERE o.id = $2 AND o.kind = 'client' AND o.archived_at IS NULL AND g.role_code = 'client_admin'
+`
+
+func (api demoAPI) people(w http.ResponseWriter, r *http.Request) {
+	id, ok := routeID(w, r)
+	if !ok {
+		return
+	}
+	// The NULL row distinguishes an authorized empty list from an inaccessible organization.
+	rows, err := api.db.Query(r.Context(), accessSQL+`, allowed AS (`+clientScope+`)
+		SELECT p.id::text, p.name, p.email FROM (SELECT DISTINCT id FROM allowed) a
+		LEFT JOIN rumo.people p ON p.organization_id = a.id AND p.archived_at IS NULL
+		ORDER BY p.name, p.id
+	`, actorID(r), id)
+	if err != nil {
+		apiError(w, err)
+		return
+	}
+	defer rows.Close()
+
+	result := []person{}
+	allowed := false
+	for rows.Next() {
+		allowed = true
+		var rowID, name, email *string
+		if err := rows.Scan(&rowID, &name, &email); err != nil {
+			apiError(w, err)
+			return
+		}
+		if rowID != nil {
+			result = append(result, person{ID: *rowID, Name: *name, Email: email})
+		}
+	}
+	if err := rows.Err(); err != nil {
+		apiError(w, err)
+		return
+	}
+	writeOne(w, http.StatusOK, result, missingUnless(allowed))
+}
+
+func (api demoAPI) createPerson(w http.ResponseWriter, r *http.Request) {
+	id, ok := routeID(w, r)
+	if !ok {
+		return
+	}
+	var input struct{ Name, Email string }
+	if !readJSON(w, r, &input) {
+		return
+	}
+	input.Name, input.Email = strings.TrimSpace(input.Name), strings.TrimSpace(input.Email)
+	if input.Name == "" || len(input.Name) > 200 || len(input.Email) > 254 {
+		http.Error(w, "Revise o nome e o e-mail do contato.", http.StatusBadRequest)
+		return
+	}
+
+	var record person
+	err := api.db.QueryRow(r.Context(), accessSQL+`, allowed AS (`+clientScope+`), created AS (
+		INSERT INTO rumo.people (organization_id, name, email)
+		SELECT DISTINCT id, $3::text, NULLIF($4::text, '') FROM allowed
+		RETURNING id, organization_id, name, email
+	), audited AS (
+		INSERT INTO rumo.audit_events (organization_id, actor_id, action, resource_type, resource_id)
+		SELECT organization_id, $1, 'person.created', 'person', id FROM created
+	)
+	SELECT id::text, name, email FROM created
+	`, actorID(r), id, input.Name, input.Email).Scan(&record.ID, &record.Name, &record.Email)
+	writeOne(w, http.StatusCreated, record, err)
+}
+
+type assignment struct {
+	ID      string `json:"id"`
+	Partner string `json:"partner"`
+	Client  string `json:"client"`
+}
+
+func (api demoAPI) portfolio(w http.ResponseWriter, r *http.Request) {
+	rows, err := api.db.Query(r.Context(), accessSQL+`
+		SELECT pa.id::text, p.name, o.name FROM rumo.portfolio_assignments pa
+		JOIN rumo.organizations p ON p.id = pa.partner_id
+		JOIN rumo.organizations o ON o.id = pa.client_id
+		WHERE pa.revoked_at IS NULL AND NOT pa.white_label AND p.archived_at IS NULL
+			AND EXISTS (SELECT 1 FROM administrator) AND `+visibleOrganization+
+		` ORDER BY p.name, o.name, pa.id`, actorID(r))
+	writeRows[assignment](w, rows, err)
+}
+
+func (api demoAPI) assign(w http.ResponseWriter, r *http.Request) {
+	var input struct {
+		PartnerID string `json:"partnerId"`
+		ClientID  string `json:"clientId"`
+	}
+	if !readJSON(w, r, &input) {
+		return
+	}
+	var partnerID, clientID pgtype.UUID
+	if partnerID.Scan(input.PartnerID) != nil || clientID.Scan(input.ClientID) != nil {
+		http.Error(w, "Selecione a parceira e a empresa cliente.", http.StatusBadRequest)
+		return
+	}
+	var item assignment
+	err := api.db.QueryRow(r.Context(), accessSQL+`, created AS (
+		INSERT INTO rumo.portfolio_assignments (partner_id, client_id)
+		SELECT p.id, o.id FROM rumo.organizations p CROSS JOIN rumo.organizations o
+		WHERE p.id = $2 AND p.kind = 'partner' AND p.archived_at IS NULL
+			AND o.id = $3 AND o.kind = 'client'
+			AND EXISTS (SELECT 1 FROM administrator) AND `+visibleOrganization+`
+		RETURNING id, partner_id, client_id
+	), audited AS (
+		INSERT INTO rumo.audit_events (organization_id, actor_id, action, resource_type, resource_id, details)
+		SELECT client_id, $1, 'portfolio.assigned', 'portfolio_assignment', id,
+			jsonb_build_object('partner_id', partner_id) FROM created
+	)
+	SELECT c.id::text, p.name, o.name FROM created c
+	JOIN rumo.organizations p ON p.id = c.partner_id
+	JOIN rumo.organizations o ON o.id = c.client_id
+	`, actorID(r), partnerID, clientID).Scan(&item.ID, &item.Partner, &item.Client)
+	writeOne(w, http.StatusCreated, item, err)
+}
+
+func (api demoAPI) revoke(w http.ResponseWriter, r *http.Request) {
+	id, ok := routeID(w, r)
+	if !ok {
+		return
+	}
+	tag, err := api.db.Exec(r.Context(), accessSQL+`, revoked AS (
+		UPDATE rumo.portfolio_assignments pa SET revoked_at = statement_timestamp()
+		FROM rumo.organizations o WHERE pa.id = $2 AND pa.revoked_at IS NULL
+			AND NOT pa.white_label AND o.id = pa.client_id
+			AND EXISTS (SELECT 1 FROM administrator) AND `+visibleOrganization+`
+		RETURNING pa.id, pa.client_id, pa.partner_id
+	)
+	INSERT INTO rumo.audit_events (organization_id, actor_id, action, resource_type, resource_id, details)
+	SELECT client_id, $1, 'portfolio.revoked', 'portfolio_assignment', id,
+		jsonb_build_object('partner_id', partner_id) FROM revoked
+	`, actorID(r), id)
+	if err == nil {
+		err = missingUnless(tag.RowsAffected() == 1)
+	}
+	if err != nil {
+		apiError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func routeID(w http.ResponseWriter, r *http.Request) (pgtype.UUID, bool) {
+	var id pgtype.UUID
+	if err := id.Scan(chi.URLParam(r, "id")); err != nil {
+		http.Error(w, "Identificador inválido.", http.StatusBadRequest)
+		return id, false
+	}
+	return id, true
+}
+
+func readJSON(w http.ResponseWriter, r *http.Request, target any) bool {
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192))
+	decoder.DisallowUnknownFields()
+	if decoder.Decode(target) != nil || !errors.Is(decoder.Decode(new(any)), io.EOF) {
+		http.Error(w, "Corpo JSON inválido.", http.StatusBadRequest)
+		return false
+	}
+	return true
+}
+
+func writeRows[T any](w http.ResponseWriter, rows pgx.Rows, err error) {
+	if err != nil {
+		apiError(w, err)
+		return
+	}
+	items, err := pgx.CollectRows(rows, pgx.RowToStructByPos[T])
+	writeOne(w, http.StatusOK, items, err)
+}
+
+func writeOne(w http.ResponseWriter, status int, item any, err error) {
+	if err != nil {
+		apiError(w, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(item)
+}
+
+func missingUnless(found bool) error {
+	if !found {
+		return pgx.ErrNoRows
+	}
+	return nil
+}
+
+func apiError(w http.ResponseWriter, err error) {
+	var dbError *pgconn.PgError
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		http.Error(w, "Recurso indisponível para este perfil.", http.StatusNotFound)
+	case errors.As(err, &dbError) && dbError.Code == "23505":
+		http.Error(w, "Já existe um registro com esses dados.", http.StatusConflict)
+	default:
+		log.Printf("stage 1 database failure (%T)", err)
+		http.Error(w, "Não foi possível concluir a operação.", http.StatusInternalServerError)
+	}
+}
