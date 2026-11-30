@@ -121,6 +121,7 @@ Com Docker e Compose ativos, executar na pasta pai dos repositórios. Criar a re
 ```sh
 docker network create rumo-insights-dev
 docker compose -f bd/compose.yml up -d --wait
+docker compose -f bd/compose.yml exec -T postgres sh /usr/local/bin/rumo-migrate
 docker compose -f api/compose.yml up -d --build --wait
 docker compose -f app/compose.yml up -d --build --wait
 ```
@@ -130,10 +131,12 @@ Abrir `http://localhost:3000` e clicar em **Verificar conexão**. A API responde
 ### Preparar produção
 
 1. No host Docker, criar uma vez a rede privada com `docker network create --internal rumo-insights-prod`. Subir o banco com `docker compose -f bd/compose.prod.yml up -d --wait` e `RUMO_POSTGRES_PASSWORD_FILE` apontando para o arquivo protegido com a senha administrativa. O banco fica acessível apenas na rede privada. Fazer backup e testar restauração do volume.
-2. Provisionar o usuário de serviço com privilégios mínimos e aplicar migrações antes da entrada de tráfego. Preparar a DSN desse usuário em arquivo protegido (legível pelo UID 65532 do container). Usar o host `postgres` e a política TLS do ambiente. Informar o caminho em `RUMO_API_DATABASE_URL_FILE`, a imagem construída com `docker build --target production -t <imagem>:<versao> api/` em `RUMO_API_IMAGE` e a origem HTTPS do frontend em `RUMO_FRONTEND_ORIGIN`. Iniciar com `docker compose -f api/compose.prod.yml up -d --wait`. Encaminhar o tráfego HTTPS para a porta local da API por proxy reverso no host.
+2. Aplicar as migrações com `docker compose -f bd/compose.prod.yml exec -T postgres sh /usr/local/bin/rumo-migrate` antes da entrada de tráfego. Provisionar o usuário de serviço com privilégios mínimos. Preparar a DSN desse usuário em arquivo protegido (legível pelo UID 65532 do container). Usar o host `postgres` e a política TLS do ambiente. Informar o caminho em `RUMO_API_DATABASE_URL_FILE`, a imagem construída com `docker build --target production -t <imagem>:<versao> api/` em `RUMO_API_IMAGE` e a origem HTTPS do frontend em `RUMO_FRONTEND_ORIGIN`. Iniciar com `docker compose -f api/compose.prod.yml up -d --wait`. Encaminhar o tráfego HTTPS para a porta local da API por proxy reverso no host.
 3. No Amplify, usar o repositório do frontend e o artefato estático `out/` com a configuração de hospedagem estática. Definir `NEXT_PUBLIC_API_BASE_URL` para a origem HTTPS da API no build. O valor integra os arquivos que o navegador recebe. Após publicar a primeira versão, abrir a página pelo domínio do Amplify e verificar HTTPS e a origem autorizada na API.
 
 ### Responsabilidades por repositório
+
+O banco usa [migrações SQL versionadas](../../bd/README.md) para criar e evoluir o schema em volumes novos ou existentes. A migração inicial prepara cadastros, acesso, ciclos, coleta e auditoria. Apuração, Jornada, Plano e documentos ganham novas versões à medida que os módulos forem implementados.
 
 Em `bd/`, manter migrações reproduzíveis e dados fictícios. Em `api/`, concentrar políticas de acesso e privacidade, transições, cálculo e geração de documentos. Em `app/`, implementar os percursos por perfil, consulta, formulários e retornos contextuais. Usar identificadores estáveis e vínculos explícitos desde as primeiras migrações.
 
