@@ -4,18 +4,18 @@ Base de 30/11/2026. Este plano orienta a construção em um ambiente novo, desde
 
 ## 1. Preparar o outro PC e identificar a referência
 
-1. Copiar este documento e a pasta **inteira** `Rumo_Insights_V8_1_12_Desenvolvedor-6/`. Na organização atual, `api/`, `app/`, `bd/` e a pasta do pacote ficam lado a lado. Clonar apenas os repositórios deixa de fora o material da Rosalina. Os links abaixo partem de `api/docs/`.
-2. Com Python 3, entrar na pasta do pacote e executar `python -m http.server 8000 --bind 127.0.0.1 --directory dist` (usar `python3` se esse for o nome local). Abrir `http://127.0.0.1:8000/`, escolher um perfil de demonstração e identificar empresa e ciclo. Usar somente cenários fictícios.
+1. No outro PC, clonar os repositórios em três diretórios irmãos (`api/`, `app/` e `bd/`) e abrir a pasta pai. O plano e a pasta completa `Rumo_Insights_V8_1_12_Desenvolvedor-6/` ficam em `api/docs/`. Incluir ambos no Git da API e usar no outro PC a revisão que contém o pacote e os arquivos Docker.
+2. Para consultar o protótipo com Python 3, entrar na pasta do pacote e executar `python -m http.server 8000 --bind 127.0.0.1 --directory dist` (usar `python3` se esse for o nome local). Abrir `http://127.0.0.1:8000/`, escolher um perfil de demonstração e identificar empresa e ciclo. Usar somente cenários fictícios.
 3. Conferir o SHA-256 de `dist/index.html`: `2a2688bd4f00dc0e2c639ff6ddd9a4c7972d661a8e1b7868539624509e188ca3`. Em PowerShell, usar `Get-FileHash dist/index.html -Algorithm SHA256`. No macOS, `shasum -a 256 dist/index.html`. A V8.1.12 é a entrega local. O último endereço privado identificado pelo pacote corresponde à V8.1.11.
 4. Construir a aplicação fora de `dist/`. Conservar o pacote para comparação. Registrar para cada entrega o requisito, o perfil, os dados fictícios, o resultado esperado, o resultado obtido, a versão e a evidência. Usar os estados da Rev5.1 para distinguir itens verificados, simulados, parciais, ausentes e futuros.
 
 | Fonte no pacote | Como usá-la |
 | --- | --- |
-| [LEIA-ME](../../Rumo_Insights_V8_1_12_Desenvolvedor-6/LEIA-ME.md) e [pendências V8.1.12](../../Rumo_Insights_V8_1_12_Desenvolvedor-6/PENDENCIAS.md) | Identificar a versão, as limitações e o que precisa ser demonstrado novamente. |
-| [Documento mestre Rev5.1](../../Rumo_Insights_V8_1_12_Desenvolvedor-6/documentacao/RUMO_INSIGHTS_REV5_1_ESCOPO_V8.md) | Usar as seções 1 a 9, as decisões DEC-01 a DEC-20 e os critérios T01 a T32 com as substituições da seção 4. Consultar os anexos históricos somente no que continua vigente. |
-| [Decisões do pacote único](../../Rumo_Insights_V8_1_12_Desenvolvedor-6/documentacao/Rumo_Insights_Decisoes_Pacote_Unico.md), [Jornada](../../Rumo_Insights_V8_1_12_Desenvolvedor-6/documentacao/Rumo_Insights_Melhorias_da_Jornada.md) e [primeiro acesso](../../Rumo_Insights_V8_1_12_Desenvolvedor-6/documentacao/Rumo_Insights_Tabela_Revisao_Primeiro_Acesso.md) | Reproduzir fluxos por perfil, redações aprovadas, navegação, edição e documentos. Uma decisão expressa posterior prevalece sobre o critério anterior do mesmo fluxo. |
-| [Planilha de mudanças](../../Rumo_Insights_V8_1_12_Desenvolvedor-6/Rumo_Insights_Planilha_de_Mudancas.xlsx), [conferência V8.1.10](../../Rumo_Insights_V8_1_12_Desenvolvedor-6/documentacao/Rumo_Insights_Conferencia_Decisoes_V8_1_10.md), [revisão V8.1.4](../../Rumo_Insights_V8_1_12_Desenvolvedor-6/documentacao/Rumo_Insights_V8_1_4_Revisao_Final_Dupla.md) e [auditoria V8.1.5](../../Rumo_Insights_V8_1_12_Desenvolvedor-6/auditoria/) | A aba **Status V8.1.11** atualiza o andamento dos achados. Preservar os IDs dos testes. Vincular resultados históricos à versão e ao ambiente em que foram obtidos. |
-| [Protótipo executável](../../Rumo_Insights_V8_1_12_Desenvolvedor-6/dist/index.html) e [modelos executivo e técnico em HTML e PDF](../../Rumo_Insights_V8_1_12_Desenvolvedor-6/dist/relatorios/) | Consultar textos, escalas, tabelas do método, estados e apresentação. Os exemplos de dados e arquivos podem conter divergências conhecidas, inclusive números de origens que a seção 4 manda suprimir. |
+| [LEIA-ME](Rumo_Insights_V8_1_12_Desenvolvedor-6/LEIA-ME.md) e [pendências V8.1.12](Rumo_Insights_V8_1_12_Desenvolvedor-6/PENDENCIAS.md) | Identificar a versão, as limitações e o que precisa ser demonstrado novamente. |
+| [Documento mestre Rev5.1](Rumo_Insights_V8_1_12_Desenvolvedor-6/documentacao/RUMO_INSIGHTS_REV5_1_ESCOPO_V8.md) | Usar as seções 1 a 9, as decisões DEC-01 a DEC-20 e os critérios T01 a T32 com as substituições da seção 4. Consultar os anexos históricos somente no que continua vigente. |
+| [Decisões do pacote único](Rumo_Insights_V8_1_12_Desenvolvedor-6/documentacao/Rumo_Insights_Decisoes_Pacote_Unico.md), [Jornada](Rumo_Insights_V8_1_12_Desenvolvedor-6/documentacao/Rumo_Insights_Melhorias_da_Jornada.md) e [primeiro acesso](Rumo_Insights_V8_1_12_Desenvolvedor-6/documentacao/Rumo_Insights_Tabela_Revisao_Primeiro_Acesso.md) | Reproduzir fluxos por perfil, redações aprovadas, navegação, edição e documentos. Uma decisão expressa posterior prevalece sobre o critério anterior do mesmo fluxo. |
+| [Planilha de mudanças](Rumo_Insights_V8_1_12_Desenvolvedor-6/Rumo_Insights_Planilha_de_Mudancas.xlsx), [conferência V8.1.10](Rumo_Insights_V8_1_12_Desenvolvedor-6/documentacao/Rumo_Insights_Conferencia_Decisoes_V8_1_10.md), [revisão V8.1.4](Rumo_Insights_V8_1_12_Desenvolvedor-6/documentacao/Rumo_Insights_V8_1_4_Revisao_Final_Dupla.md) e [auditoria V8.1.5](Rumo_Insights_V8_1_12_Desenvolvedor-6/auditoria/) | A aba **Status V8.1.11** atualiza o andamento dos achados. Preservar os IDs dos testes. Vincular resultados históricos à versão e ao ambiente em que foram obtidos. |
+| [Protótipo executável](Rumo_Insights_V8_1_12_Desenvolvedor-6/dist/index.html) e [modelos executivo e técnico em HTML e PDF](Rumo_Insights_V8_1_12_Desenvolvedor-6/dist/relatorios/) | Consultar textos, escalas, tabelas do método, estados e apresentação. Os exemplos de dados e arquivos podem conter divergências conhecidas, inclusive números de origens que a seção 4 manda suprimir. |
 
 ## 2. Escopo da V8 e sequência de construção
 
@@ -23,7 +23,7 @@ A V8 cobre a operação da Rumo, de suas clientes e parceiras, incluindo marca p
 
 | Etapa | Trabalho e dependência | Evidência para concluir |
 | --- | --- | --- |
-| 0. Ambiente reproduzível | Identificar o conteúdo inicial de cada repositório. Registrar com Clistenes a stack, versões, comandos de instalação e início, migrações, configuração de exemplo, armazenamento e estratégia de cópia e restauração. | Outro ambiente inicia interface, API e banco com dados fictícios a partir das instruções de instalação. |
+| 0. Ambiente reproduzível | Subir e validar o ambiente Docker da seção 8. Usar as versões fixadas e registrar as migrações, a configuração do ambiente e a estratégia de cópia e restauração. | Outro PC inicia os três serviços com Compose, abre a interface e confirma a conexão da API com o PostgreSQL. |
 | 1. Empresas, contratos e acesso | Implementar cadastros, pessoas, carteiras, escopos de permissão, marca, módulos contratados e trilha. Dar ao servidor autoridade sobre esses dados. | Dois clientes e uma parceira veem apenas empresas, totais, menus e downloads permitidos. Revogar a atribuição invalida a próxima operação em sessão aberta. |
 | 2. Ciclo e coleta | Criar ciclos simultâneos, estados, testes isolados, instrumento congelado, convite e questionário móvel. | Um trabalhador conclui pelo link, outro utiliza o mesmo aparelho e o RH acompanha a adesão. Uma retentativa de envio conta uma única submissão. |
 | 3. Apuração e revisão | Implementar o método versionado, a privacidade e o encaminhamento de relatos das seções 4 e 5. Acrescentar escuta qualitativa, revisão técnica e liberações independentes. | As tabelas de decisão passam no servidor. Resultados, Matriz e Inventário reproduzem a mesma versão da avaliação. |
@@ -104,7 +104,38 @@ As respostas recebidas em 30/11/2026 resolvem três questões da V8.1.12. Esta s
 
 **Módulos e novos instrumentos.** Administrador autorizado pode editar ordem, nome, disponibilidade por plano/cliente, prever dependências, testar, publicar e restaurar configuração preservando os registros. Instrumentos têm rascunho, manual e direitos de uso, origem de cada regra, lacunas, gabaritos, homologação e versão publicada. A importação assistida por IA extrai itens, opções, dimensões e critérios documentados para revisão humana. Usar regras declarativas e cálculo determinístico. Ausência de fórmula ou manual impede publicação. Uma extensão de motor é necessária quando o novo método usa lógica que o modelo vigente não representa. Guardar modelo/provedor e custos por função e contrato, sem texto confidencial no registro de custos.
 
-**Organização técnica proposta para o novo PC.** Em `bd/`, manter migrações reproduzíveis e dados fictícios. Em `api/`, concentrar políticas de acesso e privacidade, transições, cálculo e geração de documentos. Em `app/`, implementar os percursos por perfil, consulta, formulários e retornos contextuais. A escolha de tecnologias e serviços cabe a Clistenes. Usar identificadores estáveis e vínculos explícitos desde as primeiras migrações:
+### Stack e ambientes
+
+| Repositório | Desenvolvimento | Produção |
+| --- | --- | --- |
+| API | Go 1.27.4 com `net/http`, roteamento `chi` v5.5.0 e `pgx` v5.13.0 para PostgreSQL. [Compose de desenvolvimento](../compose.yml) e [Dockerfile](../Dockerfile). | Imagem Docker compilada no estágio `production`, com usuário sem privilégios. [Compose de produção](../compose.prod.yml). |
+| Banco | PostgreSQL 19.0 em Docker, com volume persistente em `/var/lib/postgresql`. [Compose de desenvolvimento](../../bd/compose.yml). | Mesma versão em Docker e volume próprio. [Compose de produção](../../bd/compose.prod.yml). |
+| Frontend | Next.js 16.4.6 com Node.js 24 em Docker. [Compose de desenvolvimento](../../app/compose.yml). | AWS Amplify Hosting. O [buildspec](../../app/amplify.yml) usa `npm ci` e publica a exportação estática de `out/`. |
+
+A documentação do Amplify lista suporte nativo a SSR até o Next.js 15. Com Next.js 16, o build inicial gera HTML, CSS e JS estáticos. Manter autenticação, autorização, consultas, gravações e documentos na API Go. Para telas com IDs definidos em tempo de execução, usar páginas estáticas com navegação e consulta no cliente. Se surgir necessidade de SSR, reavaliar a hospedagem antes de vincular a interface a esse recurso. [Suporte do Amplify a Next.js](https://docs.aws.amazon.com/amplify/latest/userguide/ssr-amplify-support.html) · [Exportação estática no Next.js](https://nextjs.org/docs/app/guides/static-exports)
+
+### Subir o ambiente de desenvolvimento
+
+Com Docker e Compose ativos, executar na pasta pai dos repositórios. Criar a rede compartilhada uma vez.
+
+```sh
+docker network create rumo-insights-dev
+docker compose -f bd/compose.yml up -d --wait
+docker compose -f api/compose.yml up -d --build --wait
+docker compose -f app/compose.yml up -d --build --wait
+```
+
+Abrir `http://localhost:3000` e clicar em **Verificar conexão**. A API responde em `http://localhost:8080/healthz` e confirma conexão ao banco em `http://localhost:8080/readyz`. Ambos retornam 204 quando saudáveis. Para consultar o banco, usar `docker compose -f bd/compose.yml exec postgres psql -U rumo_dev -d rumo`. O PostgreSQL é acessível na rede Docker pelo nome `postgres`. Os valores padrão se destinam ao desenvolvimento. Se personalizar `RUMO_DB_PASSWORD`, usar o mesmo valor na API e no banco. Senhas do PostgreSQL são definidas na primeira inicialização do volume ou alteradas depois pelo próprio banco. Se mudar portas, ajustar também `RUMO_FRONTEND_ORIGIN` e `NEXT_PUBLIC_API_BASE_URL` conforme a URL usada no navegador.
+
+### Preparar produção
+
+1. No host Docker, criar uma vez a rede privada com `docker network create --internal rumo-insights-prod`. Subir o banco com `docker compose -f bd/compose.prod.yml up -d --wait` e `RUMO_POSTGRES_PASSWORD_FILE` apontando para o arquivo protegido com a senha administrativa. O banco fica acessível apenas na rede privada. Fazer backup e testar restauração do volume.
+2. Provisionar o usuário de serviço com privilégios mínimos e aplicar migrações antes da entrada de tráfego. Preparar a DSN desse usuário em arquivo protegido (legível pelo UID 65532 do container). Usar o host `postgres` e a política TLS do ambiente. Informar o caminho em `RUMO_API_DATABASE_URL_FILE`, a imagem construída com `docker build --target production -t <imagem>:<versao> api/` em `RUMO_API_IMAGE` e a origem HTTPS do frontend em `RUMO_FRONTEND_ORIGIN`. Iniciar com `docker compose -f api/compose.prod.yml up -d --wait`. Encaminhar o tráfego HTTPS para a porta local da API por proxy reverso no host.
+3. No Amplify, usar o repositório do frontend e o artefato estático `out/` com a configuração de hospedagem estática. Definir `NEXT_PUBLIC_API_BASE_URL` para a origem HTTPS da API no build. O valor integra os arquivos que o navegador recebe. Após publicar a primeira versão, abrir a página pelo domínio do Amplify e verificar HTTPS e a origem autorizada na API.
+
+### Responsabilidades por repositório
+
+Em `bd/`, manter migrações reproduzíveis e dados fictícios. Em `api/`, concentrar políticas de acesso e privacidade, transições, cálculo e geração de documentos. Em `app/`, implementar os percursos por perfil, consulta, formulários e retornos contextuais. Usar identificadores estáveis e vínculos explícitos desde as primeiras migrações.
 
 | Área | Registros e invariantes |
 | --- | --- |

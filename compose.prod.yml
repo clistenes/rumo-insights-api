@@ -1,0 +1,31 @@
+name: rumo-api-prod
+
+services:
+  api:
+    image: ${RUMO_API_IMAGE:?Defina a imagem da API por tag imutavel ou digest}
+    restart: unless-stopped
+    read_only: true
+    environment:
+      DATABASE_URL_FILE: /run/secrets/database_url
+      FRONTEND_ORIGIN: ${RUMO_FRONTEND_ORIGIN:?Defina a origem HTTPS do Amplify}
+    secrets:
+      - database_url
+    ports:
+      - "127.0.0.1:${RUMO_API_PORT:-8080}:8080"
+    networks:
+      - backend
+      - default
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/readyz"]
+      interval: 15s
+      timeout: 4s
+      retries: 5
+
+secrets:
+  database_url:
+    file: ${RUMO_API_DATABASE_URL_FILE:?Defina o caminho do arquivo com a DSN da API}
+
+networks:
+  backend:
+    external: true
+    name: ${RUMO_PROD_NETWORK:-rumo-insights-prod}

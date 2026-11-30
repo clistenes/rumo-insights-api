@@ -1,0 +1,36 @@
+name: rumo-api-dev
+
+services:
+  api:
+    build:
+      context: .
+      target: dev
+    environment:
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGDATABASE: rumo
+      PGUSER: rumo_dev
+      PGPASSWORD: ${RUMO_DB_PASSWORD:-rumo_dev_local}
+      PGSSLMODE: disable
+      FRONTEND_ORIGIN: ${RUMO_FRONTEND_ORIGIN:-http://localhost:3000}
+    ports:
+      - "127.0.0.1:${RUMO_API_PORT:-8080}:8080"
+    volumes:
+      - ./cmd:/app/cmd
+      - go-build-cache:/root/.cache/go-build
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/readyz"]
+      interval: 5s
+      timeout: 4s
+      retries: 10
+      start_period: 30s
+
+volumes:
+  go-build-cache:
+
+networks:
+  backend:
+    external: true
+    name: ${RUMO_DEV_NETWORK:-rumo-insights-dev}
