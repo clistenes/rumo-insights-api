@@ -189,6 +189,8 @@ O levantamento preliminar também está disponível para a sessão individual no
 
 Integrantes autenticados consultam as Jornadas iniciadas da empresa. A administração configura os três modos e os designados por atividade. O [aceite de permissões](../cmd/api/individual_journey_integration_test.go) usou contas distintas para trocar o modo, retirar a designação durante a sessão, conferir a autoria e verificar as restrições de acesso ao levantamento e ao resumo do comitê.
 
+Na sessão individual, a empresa e os integrantes autorizados podem anexar o original ou vincular uma evidência já disponível a outra atividade do ciclo. O [aceite da equipe](../cmd/api/individual_journey_integration_test.go) repetiu o envio, conferiu os bytes do original e comprovou que perder a designação retira o arquivo da lista e impede seu download direto.
+
 ## 3. Empresa, pessoas e coleta
 
 **Cadastro e carteira.** Manter identificadores estáveis para empresa, unidade, setor, função, pessoa e ciclo. Versionar população elegível, abrangência, grupos de exposição opcionais e responsáveis. Avisar sobre sobreposição de grupos ou de ciclos. Contar a pessoa uma vez no agregado sem exigir lista nominal de trabalhadores para responder. Permitir reavaliação localizada e consulta ao histórico após renomeação, desativação ou transferência autorizada.

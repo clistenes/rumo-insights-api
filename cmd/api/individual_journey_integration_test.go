@@ -190,10 +190,32 @@ func exerciseTeamJourney(t *testing.T, db *pgxpool.Pool, router http.Handler, is
 		}
 	}
 	read(false)
+	var fileID string
+	if err := db.QueryRow(t.Context(), `SELECT gen_random_uuid()::text`).Scan(&fileID); err != nil {
+		t.Fatal(err)
+	}
+	original := journey + "/evidence/" + fileID
+	attachment := `{"activity":"1.1","id":"` + fileID + `","file":{"name":"ata-teste.txt","data":"QXRhIGZpY3RpY2lh"}}`
+	call("POST", journey+"/evidence", attachment, session, 404)
 	post("assigned", 0, []string{member})
 	read(true)
+	call("POST", journey+"/evidence", attachment, session, 204)
+	call("POST", journey+"/evidence", attachment, session, 204)
+	if call("GET", original, "", session, 200) != "Ata ficticia" {
+		t.Fatal("conteúdo do original divergente")
+	}
+	if !strings.Contains(call("GET", journey+"/evidence", "", session, 200), fileID) {
+		t.Fatal("faltou o vínculo da evidência")
+	}
 	call("POST", journey+"/activities", payload, session, 204)
 	post("assigned", 1, []string{})
+	call("GET", original, "", session, 404)
+	if strings.Contains(call("GET", journey+"/evidence", "", session, 200), fileID) {
+		t.Fatal("lista manteve evidência após retirada")
+	}
+	if call("GET", client+"/dashboard/"+cycle+"/journey/evidence/"+fileID, "", owner, 200) != "Ata ficticia" {
+		t.Fatal("original ausente para a administração")
+	}
 	read(false)
 	payload = `{"activity":"1.1","status":"underway","revision":1,"note":"Acompanhamento"}`
 	call("POST", journey+"/activities", payload, session, 404)

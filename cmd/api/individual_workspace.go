@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -15,7 +16,7 @@ const journeyTeamScope = `SELECT o.id FROM rumo.organizations o JOIN grants g ON
 
 const individualJourneySQL = accessSQL + `
     SELECT jsonb_build_object('id',c.id,'name',c.name,'started',j.started_at,'version',j.version,'showFarol',rumo.show_farol(c.organization_id),
-        'canWrite',rumo.contract_access(c.organization_id) IN ('active','warning'),'next',s.next,'done',s.done,'total',s.total,'activities',COALESCE((SELECT jsonb_agg(jsonb_build_object(
+        'accessRevision',j.access_revision,'canWrite',rumo.contract_access(c.organization_id) IN ('active','warning'),'next',s.next,'done',s.done,'total',s.total,'activities',COALESCE((SELECT jsonb_agg(jsonb_build_object(
             'editable',($4 OR rumo.journey_member_can_edit(c.id,$1,a->>'id')),'stage',stage->>'name','id',a->>'id','name',a->>'name','guide',a->>'guide','evidence',a->>'evidence','status',COALESCE(u.status,'pending'),
             'responsible',u.responsible,'due',u.due_date,'revision',COALESCE(u.revision,0),'started',u.started_on,'finished',u.finished_on,'note',u.note,
             'history',(SELECT COALESCE(jsonb_agg(jsonb_build_object('revision',h.revision,'status',h.status,'note',h.note,'responsible',h.responsible,'due',h.due_date,
@@ -34,27 +35,34 @@ func (a individualLogin) workspace(page string) http.HandlerFunc {
 }
 
 func (a individualLogin) scopedWorkspace(page string, team bool) http.HandlerFunc {
-	scope := clientScope
-	if team {
-		scope = journeyTeamScope
-	}
 	return func(w http.ResponseWriter, r *http.Request) {
 		cookie, err := r.Cookie(sessionCookie)
 		if err != nil || !validLoginToken(cookie.Value) {
 			authFailure(w)
 			return
 		}
-		var org, cycle, summary pgtype.UUID
+		var org, cycle, summary, fileID pgtype.UUID
 		if org.Scan(chi.URLParam(r, "id")) != nil || page != "cycles" && cycle.Scan(chi.URLParam(r, "cycleID")) != nil ||
-			page == "summary" && summary.Scan(chi.URLParam(r, "summaryID")) != nil {
+			page == "file" && fileID.Scan(chi.URLParam(r, "fileID")) != nil || page == "summary" && summary.Scan(chi.URLParam(r, "summaryID")) != nil {
 			http.Error(w, "Identificador inválido.", 400)
 			return
 		}
 		ctx := r.Context()
 		var data json.RawMessage
 		var original []byte
+		var filename string
 		var authenticated bool
 		writing := r.Method == http.MethodPost
+		var activity string
+		var attachment journeyAttachment
+		if page == "evidence" && writing {
+			var ok bool
+			attachment, ok = readJourneyAttachment(w, r)
+			if !ok {
+				return
+			}
+			activity = attachment.Activity
+		}
 		var preliminary preliminaryInput
 		if page == "preliminary" && writing {
 			var ok bool
@@ -75,6 +83,7 @@ func (a individualLogin) scopedWorkspace(page string, team bool) http.HandlerFun
 		if page == "activity" {
 			var ok bool
 			change, ok = readJourneyChange(w, r)
+			activity = change.Activity
 			if !ok {
 				return
 			}
@@ -85,33 +94,18 @@ func (a individualLogin) scopedWorkspace(page string, team bool) http.HandlerFun
 				return err
 			}
 			authenticated = true
-			if writing {
-				var locked pgtype.UUID
-				err = tx.QueryRow(ctx, accessSQL+` SELECT id FROM rumo.cycles WHERE id=$3 AND organization_id IN (`+scope+`) AND mode='official' FOR UPDATE`, profile.Account, org, cycle).Scan(&locked)
-				if err != nil {
-					return err
-				}
-			}
-			module := "v7journey"
-			if page == "preliminary" {
-				module = "inventario"
-			}
-			var allowed bool
-			err = tx.QueryRow(ctx, accessSQL+` SELECT EXISTS(`+scope+`) AND rumo.contract_access($2) IN ('active','warning','read_only','export')
-                AND (NOT $4 OR rumo.contract_access($2) IN ('active','warning')) AND ($7 OR EXISTS(SELECT FROM rumo.company_menu($2,`+publishedMenu+`) WHERE code='v8dashboard' AND available))
-                AND ($6::uuid IS NULL OR EXISTS(SELECT FROM rumo.cycles c WHERE c.id=$6 AND c.organization_id=$2 AND c.mode='official'))
-                AND (NOT $7 OR $6::uuid IS NULL OR EXISTS(SELECT FROM rumo.journeys j WHERE j.cycle_id=$6 AND j.organization_id=$2))
-                AND (NOT ($7 AND $4) OR rumo.journey_member_can_edit($6,$1,$8))
-                AND ($3 OR EXISTS(SELECT FROM rumo.company_menu($2,`+publishedMenu+`) WHERE code=$5 AND available))`,
-				profile.Account, org, !team && (page == "cycles" || page == "overview"), writing, module, cycle, team, change.Activity).Scan(&allowed)
-			if err != nil {
+			ac := assessmentAccess{org: org, cycle: cycle, actor: profile.Account, client: !team}
+			if err := authorizeWorkspace(ctx, tx, ac, page, team, writing, activity); err != nil {
 				return err
 			}
-			if !allowed {
-				return pgx.ErrNoRows
-			}
-			ac := assessmentAccess{org: org, cycle: cycle, actor: profile.Account, client: !team}
 			switch page {
+			case "evidence":
+				if writing {
+					return saveJourneyAttachment(ctx, tx, ac, attachment)
+				}
+				return listJourneyFiles(ctx, tx, ac, &data)
+			case "file":
+				return readJourneyFile(ctx, tx, ac, fileID, &filename, &original)
 			case "permissions":
 				if writing {
 					return saveJourneyAccess(ctx, tx, ac, permission)
@@ -172,6 +166,10 @@ func (a individualLogin) scopedWorkspace(page string, team bool) http.HandlerFun
 			w.WriteHeader(http.StatusNoContent)
 			return
 		}
+		if page == "file" {
+			downloadPrivate(w, filename, original)
+			return
+		}
 		if page == "summary" {
 			w.Header().Set("Content-Type", "application/pdf")
 			w.Header().Set("Content-Disposition", `attachment; filename="resumo-do-programa.pdf"`)
@@ -181,4 +179,37 @@ func (a individualLogin) scopedWorkspace(page string, team bool) http.HandlerFun
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write(data)
 	}
+}
+
+func authorizeWorkspace(ctx context.Context, tx pgx.Tx, ac assessmentAccess, page string, team, writing bool, activity string) error {
+	scope := clientScope
+	if team {
+		scope = journeyTeamScope
+	}
+	if writing {
+		var locked pgtype.UUID
+		err := tx.QueryRow(ctx, accessSQL+` SELECT id FROM rumo.cycles WHERE id=$3 AND organization_id IN (`+scope+`) AND mode='official' FOR UPDATE`, ac.actor, ac.org, ac.cycle).Scan(&locked)
+		if err != nil {
+			return err
+		}
+	}
+	module := "v7journey"
+	if page == "preliminary" {
+		module = "inventario"
+	}
+	var allowed bool
+	err := tx.QueryRow(ctx, accessSQL+` SELECT EXISTS(`+scope+`) AND rumo.contract_access($2) IN ('active','warning','read_only','export')
+                AND (NOT $4 OR rumo.contract_access($2) IN ('active','warning')) AND ($7 OR EXISTS(SELECT FROM rumo.company_menu($2,`+publishedMenu+`) WHERE code='v8dashboard' AND available))
+                AND ($6::uuid IS NULL OR EXISTS(SELECT FROM rumo.cycles c WHERE c.id=$6 AND c.organization_id=$2 AND c.mode='official'))
+                AND (NOT $7 OR $6::uuid IS NULL OR EXISTS(SELECT FROM rumo.journeys j WHERE j.cycle_id=$6 AND j.organization_id=$2))
+                AND (NOT ($7 AND $4) OR rumo.journey_member_can_edit($6,$1,$8))
+                AND ($3 OR EXISTS(SELECT FROM rumo.company_menu($2,`+publishedMenu+`) WHERE code=$5 AND available))`,
+		ac.actor, ac.org, !team && (page == "cycles" || page == "overview"), writing, module, ac.cycle, team, activity).Scan(&allowed)
+	if err != nil {
+		return err
+	}
+	if !allowed {
+		return pgx.ErrNoRows
+	}
+	return nil
 }
