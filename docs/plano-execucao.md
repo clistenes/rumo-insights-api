@@ -139,6 +139,8 @@ A gestora da parceira cria a cliente da carteira e atribui cadastro, leitura ou 
 
 O diretório responde à busca por nome com ou sem acento, CNPJ ou código e calcula os totais antes da paginação. Sete perfis fictícios participaram do aceite: administração, revisão técnica, comercial, suporte, metodologia, consultor atribuído e cliente. A referência registra sete cenários sem detalhar a massa histórica. O novo teste usa empresas identificadas e de marca própria, compara submissão oficial com teste isolado e confere a omissão dos indicadores técnicos para o comercial. A 390 px, o Firefox localizou a Beta, alternou para cartões e limpou os filtros. [Aceite dos totais e da busca](../tests/diretorio_demo.py)
 
+Na trilha de auditoria, empresa, gestão da parceira e comercial recebem projeções próprias. O aceite passou de uma página, filtrou por pessoa, ação e período de Fortaleza e comparou todas as chaves da consulta com o CSV. O PDF foi aberto pelo Poppler e continha os valores anteriores e novos das mudanças de marca. O aditivo contratual preservou o limite de 10 e o novo limite de 15 elegíveis. [Aceite da auditoria](../tests/auditoria_demo.py)
+
 ## 3. Empresa, pessoas e coleta
 
 **Cadastro e carteira.** Manter identificadores estáveis para empresa, unidade, setor, função, pessoa e ciclo. Versionar população elegível, abrangência, grupos de exposição opcionais e responsáveis. Avisar sobre sobreposição de grupos ou de ciclos. Contar a pessoa uma vez no agregado sem exigir lista nominal de trabalhadores para responder. Permitir reavaliação localizada e consulta ao histórico após renomeação, desativação ou transferência autorizada.
