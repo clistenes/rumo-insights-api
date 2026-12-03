@@ -440,6 +440,9 @@ func applyCycleAction(ctx context.Context, tx pgx.Tx, c cycleState, actor pgtype
 }
 
 func freezeCycle(ctx context.Context, tx pgx.Tx, id pgtype.UUID) error {
+	if err := reserveCycleCapacity(ctx, tx, id); err != nil {
+		return err
+	}
 	_, err := tx.Exec(ctx, `UPDATE rumo.cycles c SET status='open',opened_at=clock_timestamp(),
             scope_snapshot=jsonb_build_object('instrument',v.definition || jsonb_build_object(
                     'adicionais',COALESCE(c.settings->'additionalQuestions','[]'::jsonb)),

@@ -65,6 +65,10 @@ func mountDemo(ctx context.Context, r chi.Router, db *pgxpool.Pool, frontendOrig
 			r.Post("/organizations/{id}/cycles/{cycleID}/assessment/reviews", api.reviewRisk)
 			r.Post("/organizations/{id}/cycles/{cycleID}/assessment/actions/{actionID}", api.updateReportAction)
 			r.Get("/organizations/{id}/cycles/{cycleID}/assessment/actions/{actionID}/evidence", api.actionEvidence)
+			r.Get("/commercial/plans", api.commercialPlans)
+			r.Post("/commercial/plans", api.addCommercialPlan)
+			r.Get("/organizations/{id}/capacity", api.capacityDesk)
+			r.Post("/organizations/{id}/capacity", api.saveCapacity)
 			r.Get("/methods", api.methodRegistry)
 			r.Post("/methods", api.importMethod)
 			r.Post("/methods/{proposalID}", api.editMethod)
@@ -363,14 +367,15 @@ func (api demoAPI) createPerson(w http.ResponseWriter, r *http.Request) {
 }
 
 type assignment struct {
-	ID      string `json:"id"`
-	Partner string `json:"partner"`
-	Client  string `json:"client"`
+	ID       string `json:"id"`
+	Partner  string `json:"partner"`
+	Client   string `json:"client"`
+	ClientID string `json:"clientId"`
 }
 
 func (api demoAPI) portfolio(w http.ResponseWriter, r *http.Request) {
 	rows, err := api.db.Query(r.Context(), accessSQL+`
-		SELECT pa.id::text, p.name, o.name FROM rumo.portfolio_assignments pa
+		SELECT pa.id::text, p.name, o.name, o.id::text AS client_id FROM rumo.portfolio_assignments pa
 		JOIN rumo.organizations p ON p.id = pa.partner_id
 		JOIN rumo.organizations o ON o.id = pa.client_id
 		WHERE pa.revoked_at IS NULL AND NOT pa.white_label AND p.archived_at IS NULL
@@ -405,10 +410,10 @@ func (api demoAPI) assign(w http.ResponseWriter, r *http.Request) {
 		SELECT client_id, $1, 'portfolio.assigned', 'portfolio_assignment', id,
 			jsonb_build_object('partner_id', partner_id) FROM created
 	)
-	SELECT c.id::text, p.name, o.name FROM created c
+	SELECT c.id::text, p.name, o.name, o.id::text FROM created c
 	JOIN rumo.organizations p ON p.id = c.partner_id
 	JOIN rumo.organizations o ON o.id = c.client_id
-	`, actorID(r), partnerID, clientID).Scan(&item.ID, &item.Partner, &item.Client)
+	`, actorID(r), partnerID, clientID).Scan(&item.ID, &item.Partner, &item.Client, &item.ClientID)
 	writeOne(w, http.StatusCreated, item, err)
 }
 

@@ -49,10 +49,22 @@ func (api demoAPI) openNextScheduled(ctx context.Context) (bool, error) {
 		if err != nil {
 			return err
 		}
-		if err = closeLinkedTest(ctx, tx, c, pgtype.UUID{}); err != nil {
+		if err = freezeCycle(ctx, tx, c.ID); err != nil {
+			var limit cycleError
+			if !errors.As(err, &limit) {
+				return err
+			}
+			// A scheduled opening may lose its capacity before the scheduled day.
+			// Return it to preparation and continue processing the other tenants.
+			_, err = applyCycleAction(ctx, tx, cycleState{ID: c.ID, Org: c.Org, Status: "scheduled"}, pgtype.UUID{}, "cancel-schedule", time.Time{}, pgtype.UUID{})
+			if err != nil {
+				return err
+			}
+			_, err = tx.Exec(ctx, `INSERT INTO rumo.cycle_events(organization_id,cycle_id,event_type,details)
+                VALUES($1,$2,'capacity-declined',jsonb_build_object('reason',$3::text))`, c.Org, c.ID, limit.Error())
 			return err
 		}
-		if err = freezeCycle(ctx, tx, c.ID); err != nil {
+		if err = closeLinkedTest(ctx, tx, c, pgtype.UUID{}); err != nil {
 			return err
 		}
 		_, err = tx.Exec(ctx, `INSERT INTO rumo.cycle_events (organization_id,cycle_id,event_type)
