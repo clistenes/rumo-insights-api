@@ -1,6 +1,7 @@
 """Aceite de documentos versionados e originais em ciclos fictícios."""
 import base64
 import io
+import json
 import os
 import subprocess
 from pathlib import Path
@@ -87,6 +88,41 @@ class Documentos(unittest.TestCase):
         self.assertEqual(download(file,ADMIN),(200,pdf))
         self.assertEqual(download(file,BETA)[0],404)
 
+    def test_selecao_de_versoes_e_zip(self):
+        path=self.cycle("Apresentação e portabilidade")+"/documents"
+        selection=path+"/selection"
+        self.expect(204,path+"/pathway",ADMIN,"POST",{"revision":0,"pathway":"pgr"})
+        ids=[str(uuid.uuid4()) for _ in range(3)]
+        for i,ident in enumerate(ids):
+            self.expect(204,path+"/aep",ADMIN,"POST",{"id":ident,"pathwayRevision":1,"title":"Avaliação fictícia",
+                "file":{"name":"avaliação.txt","data":base64.b64encode(("original %d"%i).encode()).decode()}})
+        initial=self.expect(200,selection,ADMIN)
+        self.assertEqual(initial,{"revision":0,"documents":[]})
+        items=[{"id":ids[0],"download":True},{"id":ids[2],"download":False}]
+        for auth in (BETA,RH,TECH):
+            self.expect(404,selection,auth,"POST",{"revision":0,"items":items})
+        self.expect(204,selection,ADMIN,"POST",{"revision":0,"items":items})
+        self.expect(409,selection,ADMIN,"POST",{"revision":0,"items":[]})
+        self.expect(409,selection,ADMIN,"POST",{"revision":1,"items":[items[1],{"id":str(uuid.uuid4())}]})
+        view=self.expect(200,selection,ADMIN)
+        self.assertEqual(view["revision"],1)
+        self.assertEqual([(d["version"],d["download"]) for d in view["documents"]],[(1,True),(3,False)])
+        archive=selection+"/archive?revision=1"
+        self.assertEqual(download(archive,BETA)[0],404)
+        code,raw=download(archive,ADMIN)
+        self.assertEqual(code,200)
+        with zipfile.ZipFile(io.BytesIO(raw)) as z:
+            manifest=json.loads(z.read("manifesto.json"))
+            doc,=manifest["documents"]
+            self.assertEqual((doc["id"],doc["version"],manifest["revision"]),(ids[0],1,1))
+            f,=doc["formats"]
+            recovered=z.read(f["entry"])
+            self.assertEqual((recovered,f["sha256"]),(b"original 0",hashlib.sha256(recovered).hexdigest()))
+            self.assertEqual(set(z.namelist()),{f["entry"],"manifesto.json"})
+        self.expect(204,selection,ADMIN,"POST",{"revision":1,"items":[items[1]]})
+        self.assertEqual(download(archive,ADMIN)[0],409)
+        self.assertEqual(download(selection+"/archive?revision=2",ADMIN)[0],409)
+
     def test_anexo_word_excel_e_revogacao(self):
         f=apuracao_demo.Apuracao()
         sectors=[s["id"] for s in self.expect(200,plano_demo.ALFA.replace("/cycles","/sectors"),ADMIN)[:2]]
@@ -144,7 +180,11 @@ class Documentos(unittest.TestCase):
         self.assertIn("Inventário",plan["details"]["source"])
         self.assertTrue(any(m["decision"]=="Obrigatória" for m in plan["details"]["measures"]))
         self.assertTrue(download(plan_file,ADMIN)[1].startswith(b"%PDF"))
+        selected=path+"/selection"
+        self.expect(204,selected,ADMIN,"POST",{"revision":0,"items":[{"id":doc["id"],"download":True},{"id":plan_id,"download":True}]})
         self.expect(204,f.assessment+"/release",TECH,"POST",{"kind":"survey_results","release":False})
+        self.assertEqual(self.expect(200,selected,ADMIN)["documents"],[])
+        self.assertEqual(download(selected+"/archive?revision=1",ADMIN)[0],409)
         self.assertEqual(download(plan_file,ADMIN)[0],404)
         self.assertEqual(download(file+"docx",ADMIN)[0],404)
         self.assertFalse(any(d["kind"]=="inventory" for d in self.expect(200,path,ADMIN)["documents"]))
