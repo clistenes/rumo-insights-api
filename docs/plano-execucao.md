@@ -163,6 +163,8 @@ No DEN-01, o gestor contratual registra vigência e a empresa configura o nome e
 
 Na redação dos relatórios técnico e executivo, a revisão congela o emissor e as versões das logomarcas da parceira e da empresa avaliada. O aceite [marcas_demo.py](../tests/marcas_demo.py) trocou a marca contratada e o PNG da parceira depois da aprovação e conferiu a imagem original no Word, as duas imagens no PDF e o crédito correspondente nas duas emissões. A emissão direta usa a imagem da capa do relatório técnico V8.1.12. O responsável e a credencial de demonstração acompanham o documento. A validação jurídica da assinatura continua pendente.
 
+O painel executivo abre na administração da cliente quando o contrato inclui o módulo. A próxima atividade, o prazo e os totais vêm da mesma projeção da Jornada. Painel e Jornada compartilham a consulta de até três atualizações por acesso e a prévia do resumo do comitê. No Firefox a 390 px, alternamos entre dois ciclos da Beta, conferimos a data e o nome da atividade, abrimos a prévia e seguimos os dois atalhos para a Jornada correspondente. O [aceite da Jornada](../tests/jornada_demo.py) verifica a exclusão de testes isolados e a recusa da consulta por outra empresa, RH ou revisão técnica.
+
 ## 3. Empresa, pessoas e coleta
 
 **Cadastro e carteira.** Manter identificadores estáveis para empresa, unidade, setor, função, pessoa e ciclo. Versionar população elegível, abrangência, grupos de exposição opcionais e responsáveis. Avisar sobre sobreposição de grupos ou de ciclos. Contar a pessoa uma vez no agregado sem exigir lista nominal de trabalhadores para responder. Permitir reavaliação localizada e consulta ao histórico após renomeação, desativação ou transferência autorizada.

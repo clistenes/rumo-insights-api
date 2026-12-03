@@ -22,6 +22,17 @@ class Jornada(unittest.TestCase):
         path = f"{ALFA}/{cycle}/journey"
         test = self.expect(200, f"{ALFA}/{cycle}/test", ADMIN, "POST")["id"]
         self.expect(404, f"{ALFA}/{test}/journey/start", ADMIN, "POST")
+        panel = ALFA.removesuffix('/cycles') + '/dashboard'
+        for actor in (BETA,RH,TECH):
+            self.expect(404,panel,actor)
+            self.expect(404,panel+'/'+cycle,actor)
+        official = [row['id'] for row in self.expect(200,panel,ADMIN)]
+        self.assertIn(cycle,official)
+        self.assertNotIn(test,official)
+        self.expect(404,panel+'/'+test,ADMIN)
+        before=self.expect(200,panel+'/'+cycle,ADMIN)
+        self.assertIsNone(before['journey'])
+        self.assertFalse(before['matrixReleased'])
         for auth in [RH, BETA, TECH]:
             self.expect(404, path, auth)
             self.expect(404, path + "/start", auth, "POST")
@@ -43,6 +54,10 @@ class Jornada(unittest.TestCase):
             rows = self.expect(200, ALFA, ADMIN)
             dashboard = next(c["journey"] for c in rows if c["id"] == cycle)
             self.assertEqual(dashboard, {k: view[k] for k in ("next", "total", "done")})
+            home=self.expect(200,panel+'/'+cycle,ADMIN)
+            self.assertEqual({k:home['journey'][k] for k in dashboard},dashboard)
+            self.assertFalse(home['journey']['assignedToMe'])
+            self.assertEqual(home['plan']['executions'],0)
             return view
         view = compare()
         self.assertEqual(view["done"], 1)
