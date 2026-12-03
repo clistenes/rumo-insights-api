@@ -36,10 +36,7 @@ func (api demoAPI) setJourneyPreference(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	err := api.withWorkingCycle(w, r, journeyRead, "", func(tx pgx.Tx, ac assessmentAccess) error {
-		_, err := tx.Exec(r.Context(), `INSERT INTO rumo.journey_preferences(organization_id,cycle_id,account_id,receive_updates)
-            VALUES($1,$2,$3,$4) ON CONFLICT(cycle_id,account_id) DO UPDATE SET receive_updates=excluded.receive_updates`,
-			ac.org, ac.cycle, ac.actor, *in.Receive)
-		return err
+		return saveJourneyPreference(r.Context(), tx, ac, *in.Receive)
 	})
 	if err != nil {
 		assessmentFailure(w, err)

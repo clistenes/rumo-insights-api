@@ -55,6 +55,16 @@ func (a individualLogin) scopedWorkspace(page string, team bool) http.HandlerFun
 		var filename string
 		var authenticated bool
 		writing := r.Method == http.MethodPost
+		var preference struct{ Receive *bool }
+		if page == "preference" {
+			if !readLimitedJSON(w, r, &preference, 1024) {
+				return
+			}
+			if preference.Receive == nil {
+				http.Error(w, "Informe a preferência.", 400)
+				return
+			}
+		}
 		var structure journeyStructureChange
 		if page == "structure" {
 			var ok bool
@@ -105,7 +115,7 @@ func (a individualLogin) scopedWorkspace(page string, team bool) http.HandlerFun
 			}
 			authenticated = true
 			ac := assessmentAccess{org: org, cycle: cycle, actor: profile.Account, client: !team}
-			if err := authorizeWorkspace(ctx, tx, ac, page, team, writing, activity); err != nil {
+			if err := authorizeWorkspace(ctx, tx, ac, page, team, writing && page != "visit" && page != "preference", activity); err != nil {
 				return err
 			}
 			switch page {
@@ -135,6 +145,11 @@ func (a individualLogin) scopedWorkspace(page string, team bool) http.HandlerFun
 				}
 				data, err = json.Marshal(rows)
 				return err
+			case "visit":
+				data, err = readIndividualVisit(ctx, tx, ac, tokenHash(cookie.Value))
+				return err
+			case "preference":
+				return saveJourneyPreference(ctx, tx, ac, *preference.Receive)
 			case "structure":
 				return saveJourneyStructure(ctx, tx, ac, structure)
 			case "start":
@@ -174,7 +189,7 @@ func (a individualLogin) scopedWorkspace(page string, team bool) http.HandlerFun
 			loginUnavailable(w)
 			return
 		}
-		if writing {
+		if writing && page != "visit" {
 			w.WriteHeader(http.StatusNoContent)
 			return
 		}

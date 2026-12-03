@@ -29,6 +29,12 @@ Na sessão da administração, escolha a empresa e abra **Convidar pessoas para 
 
 Para enviar o link por e-mail, inclua também `compose.smtp.yml` na configuração da instalação. Configure o endereço e a porta em `RUMO_SMTP_ADDRESS`, o remetente em `RUMO_SMTP_FROM`, o usuário em `RUMO_SMTP_USER` e o caminho protegido da senha em `RUMO_SMTP_PASSWORD_FILE`. O modo `RUMO_SMTP_TLS` admite `starttls` e `implicit`. A fila verifica as condições do convite antes do envio. O estado de entrega registra o aceite pelo servidor SMTP. O teste automatizado usa um servidor TLS local.
 
+## Convite para documentos
+
+No Painel da empresa, abra **Documentos do ciclo**, salve a seleção com o acesso permitido em cada versão e informe o e-mail e a validade em **Convites individuais**. A fila usa o mesmo servidor SMTP com TLS configurado para a instalação. O estado de entrega aparece junto ao convite.
+
+O link recebido abre a página de documentos. O visitante solicita um código, recebe-o no endereço convidado e o informa na página. O código vale dez minutos e permite até cinco tentativas. A consulta dura até trinta minutos, limitada também pela validade do convite. Revogar o convite ou salvar outra revisão da seleção encerra o acesso à versão anterior. Uma liberação de origem retirada também impede o acesso ao documento correspondente.
+
 ## Aceite em navegador
 
 A partir de `api/`, com o PostgreSQL de desenvolvimento migrado, as imagens Compose de desenvolvimento, Firefox e geckodriver instalados, execute `python3 -B tests/navegador_individual.py`. O teste compila a aplicação estática, usa portas locais temporárias e uma conta fictícia para conferir login, Jornada, levantamento preliminar e saída. O emissor TLS e a chave de teste duram apenas durante o aceite.

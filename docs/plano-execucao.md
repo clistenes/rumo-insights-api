@@ -213,6 +213,8 @@ A administração autenticada pode adaptar a sequência e acrescentar atividades
 
 Em 03/12/2026, uma restauração lógica do banco fictício em outro PostgreSQL conferiu 57 migrações, 798 originais, 577 documentos e 49 convites, além das seleções, permissões e registros de auditoria presentes na cópia. [Ensaio de restauração documental](../../bd/tests/restauracao_documental.py)
 
+O Painel individual e a Jornada da equipe mostram até três atualizações desde o acesso anterior da conta, com data e autoria. Duas consultas simultâneas na primeira sessão recuperaram as mesmas três atualizações. O segundo dispositivo recebeu apenas a alteração seguinte, e a preferência pessoal acompanhou a conta. O integrante da equipe consultou o andamento da atividade sem receber o evento do levantamento preliminar. [Aceite de atualizações entre acessos](../cmd/api/individual_journey_integration_test.go)
+
 ## 3. Empresa, pessoas e coleta
 
 **Cadastro e carteira.** Manter identificadores estáveis para empresa, unidade, setor, função, pessoa e ciclo. Versionar população elegível, abrangência, grupos de exposição opcionais e responsáveis. Avisar sobre sobreposição de grupos ou de ciclos. Contar a pessoa uma vez no agregado sem exigir lista nominal de trabalhadores para responder. Permitir reavaliação localizada e consulta ao histórico após renomeação, desativação ou transferência autorizada.

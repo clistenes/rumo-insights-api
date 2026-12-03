@@ -269,6 +269,43 @@ func exerciseJourney(t *testing.T, db *pgxpool.Pool, router http.Handler, front,
 		change.Activity = "1.1"
 		send(one, 400)
 	})
+	t.Run("atualizacoes_entre_acessos", func(t *testing.T) {
+		type visit struct {
+			Receive bool
+			Updates []struct{ Event, At, Author string }
+		}
+		readVisit := func(c *http.Cookie) visit {
+			t.Helper()
+			var v visit
+			if err := json.Unmarshal(request("POST", "/visit", "", c, 200).Body.Bytes(), &v); err != nil {
+				t.Fatal(err)
+			}
+			return v
+		}
+		responses := make(chan *httptest.ResponseRecorder, 2)
+		for i := 0; i < 2; i++ {
+			go func() { responses <- individualRequest(router, "POST", path+"/visit", front, "", one) }()
+		}
+		a, b := <-responses, <-responses
+		if a.Code != 200 || b.Code != 200 || a.Body.String() != b.Body.String() {
+			t.Fatalf("primeira visita simultânea: %d %d", a.Code, b.Code)
+		}
+		initial := readVisit(one)
+		if len(initial.Updates) != 3 || initial.Updates[0].Author == "" || initial.Updates[0].At == "" || initial.Receive {
+			t.Fatal("atualizações sem autoria, data ou limite")
+		}
+		request("POST", "/preference", `{"receive":true}`, one, 204)
+		request("POST", "/structure", `{"stage":"Preparar e planejar","activity":"1.2","revision":2,"action":"down"}`, one, 204)
+		newer := readVisit(two)
+		if !newer.Receive || len(newer.Updates) != 1 || newer.Updates[0].Event != "journey.structure_updated" {
+			t.Fatal("o segundo dispositivo não respeitou o último acesso da conta")
+		}
+		same := readVisit(one)
+		if len(same.Updates) != 3 || same.Updates[0] != initial.Updates[0] || !same.Receive {
+			t.Fatal("a consulta de outra sessão alterou os avisos desta visita")
+		}
+	})
+
 }
 
 func exerciseTeamJourney(t *testing.T, db *pgxpool.Pool, router http.Handler, issuer, front, org, cycle string, owner *http.Cookie, signIn func(string, bool, int) *http.Cookie) {
@@ -294,6 +331,13 @@ func exerciseTeamJourney(t *testing.T, db *pgxpool.Pool, router http.Handler, is
 		return w.Body.String()
 	}
 	call("POST", strings.TrimSuffix(settings, "/permissions")+"/structure", `{"action":"up","stage":"Preparar e planejar","activity":"1.2"}`, session, 404)
+	if _, err := db.Exec(t.Context(), `INSERT INTO rumo.cycle_events(organization_id,cycle_id,event_type) VALUES($1,$2,'preliminary.recorded'),($1,$2,'journey.activity_updated')`, org, cycle); err != nil {
+		t.Fatal(err)
+	}
+	v := call("POST", journey+"/visit", "", session, 200)
+	if strings.Contains(v, "preliminary.recorded") || !strings.Contains(v, "journey.activity_updated") {
+		t.Fatal("avisos do integrante fora do escopo")
+	}
 	post := func(mode string, rev int, ids []string) {
 		t.Helper()
 		payload, err := json.Marshal(map[string]any{"mode": mode, "revision": rev, "accounts": ids, "activity": "1.1"})
