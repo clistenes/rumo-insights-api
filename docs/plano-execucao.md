@@ -191,6 +191,8 @@ Integrantes autenticados consultam as Jornadas iniciadas da empresa. A administr
 
 Na sessão individual, a empresa e os integrantes autorizados podem anexar o original ou vincular uma evidência já disponível a outra atividade do ciclo. O [aceite da equipe](../cmd/api/individual_journey_integration_test.go) repetiu o envio, conferiu os bytes do original e comprovou que perder a designação retira o arquivo da lista e impede seu download direto.
 
+O [aceite em Firefox](../tests/navegador_individual.py) abriu o build estático em HTTPS, entrou por OIDC com conta fictícia, iniciou a Jornada, salvou o levantamento na atividade 1.4 e verificou o retorno do foco à mesma atividade. Salvou a revisão e encerrou a sessão. A largura interna medida foi 500 px. A validação em Safari no iPhone físico continua pendente.
+
 ## 3. Empresa, pessoas e coleta
 
 **Cadastro e carteira.** Manter identificadores estáveis para empresa, unidade, setor, função, pessoa e ciclo. Versionar população elegível, abrangência, grupos de exposição opcionais e responsáveis. Avisar sobre sobreposição de grupos ou de ciclos. Contar a pessoa uma vez no agregado sem exigir lista nominal de trabalhadores para responder. Permitir reavaliação localizada e consulta ao histórico após renomeação, desativação ou transferência autorizada.

@@ -35,6 +35,9 @@ type localProvider struct {
 }
 
 func newLocalProvider(t *testing.T) *localProvider {
+	return newLocalProviderFor(t, "https://api.example.test/auth/callback", "")
+}
+func newLocalProviderFor(t *testing.T, redirectURI, authorization string) *localProvider {
 	t.Helper()
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
@@ -47,7 +50,11 @@ func newLocalProvider(t *testing.T) *localProvider {
 	p := &localProvider{codes: map[string]testGrant{}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /.well-known/openid-configuration", func(w http.ResponseWriter, r *http.Request) {
-		_ = json.NewEncoder(w).Encode(map[string]any{"issuer": p.URL, "authorization_endpoint": p.URL + "/authorize", "token_endpoint": p.URL + "/token",
+		endpoint := authorization
+		if endpoint == "" {
+			endpoint = p.URL + "/authorize"
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"issuer": p.URL, "authorization_endpoint": endpoint, "token_endpoint": p.URL + "/token",
 			"jwks_uri": p.URL + "/keys", "id_token_signing_alg_values_supported": []string{"RS256"}, "code_challenge_methods_supported": []string{"S256"}})
 	})
 	mux.HandleFunc("GET /keys", func(w http.ResponseWriter, r *http.Request) {
@@ -59,7 +66,7 @@ func newLocalProvider(t *testing.T) *localProvider {
 		delete(p.codes, r.FormValue("code"))
 		p.mu.Unlock()
 		client, secret, _ := r.BasicAuth()
-		if !ok || client != "rumo-test" || secret != "test-local" || r.FormValue("redirect_uri") != "https://api.example.test/auth/callback" ||
+		if !ok || client != "rumo-test" || secret != "test-local" || r.FormValue("redirect_uri") != redirectURI ||
 			oauth2.S256ChallengeFromVerifier(r.FormValue("code_verifier")) != g.challenge {
 			http.Error(w, "invalid grant", 400)
 			return

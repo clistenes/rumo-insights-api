@@ -26,3 +26,7 @@ docker compose exec -T api go test -count=1 ./...
 Na sessão da administração, escolha a empresa e abra **Convidar pessoas para a empresa**. Informe nome, e-mail individual e papel. O painel mostra o link, a situação e a validade de sete dias. A administração pode revogar um convite pendente. No aceite, o provedor precisa confirmar o endereço convidado. A API confere novamente o contrato e a permissão de quem convidou antes de associar a identidade e conceder o vínculo. Para o papel de administração, o aceite exige MFA.
 
 Para enviar o link por e-mail, inclua também `compose.smtp.yml` na configuração da instalação. Configure o endereço e a porta em `RUMO_SMTP_ADDRESS`, o remetente em `RUMO_SMTP_FROM`, o usuário em `RUMO_SMTP_USER` e o caminho protegido da senha em `RUMO_SMTP_PASSWORD_FILE`. O modo `RUMO_SMTP_TLS` admite `starttls` e `implicit`. A fila verifica as condições do convite antes do envio. O estado de entrega registra o aceite pelo servidor SMTP. O teste automatizado usa um servidor TLS local.
+
+## Aceite em navegador
+
+A partir de `api/`, com o PostgreSQL de desenvolvimento migrado, as imagens Compose de desenvolvimento, Firefox e geckodriver instalados, execute `python3 -B tests/navegador_individual.py`. O teste compila a aplicação estática, usa portas locais temporárias e uma conta fictícia para conferir login, Jornada, levantamento preliminar e saída. O emissor TLS e a chave de teste duram apenas durante o aceite.

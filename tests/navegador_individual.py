@@ -1,0 +1,147 @@
+"""Exercita o build estático, a autenticação e a Jornada no Firefox local com dados fictícios."""
+import json
+import socket
+import ssl
+import sys
+import subprocess
+import tarfile
+import tempfile
+import time
+from contextlib import ExitStack
+from pathlib import Path
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
+
+ROOT = Path(__file__).resolve().parents[1]
+ELEMENT = "element-6066-11e4-a52e-4f735466cecf"
+
+
+def available_ports(count):
+    with ExitStack() as stack:
+        sockets = [stack.enter_context(socket.socket()) for _ in range(count)]
+        for sock in sockets:
+            sock.bind(("127.0.0.1", 0))
+        return [sock.getsockname()[1] for sock in sockets]
+
+
+def build(directory, api):
+    with tempfile.TemporaryFile() as bundle:
+        subprocess.run(["docker", "compose", "-f", str(ROOT.parent / "app/compose.yml"), "run", "--rm", "--no-deps",
+                        "-e", "NEXT_PUBLIC_RUMO_LOGIN=true", "-e", "NEXT_PUBLIC_API_BASE_URL=" + api,
+                        "frontend", "sh", "-c", "npm run build >&2 && tar -C out -cf - ."], stdout=bundle, check=True)
+        bundle.seek(0)
+        with tarfile.open(fileobj=bundle) as archive:
+            archive.extractall(directory / "out", filter="data")
+
+
+def wait_for(probe, message, timeout=35):
+    end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        try:
+            result = probe()
+            if result:
+                return result
+        except URLError:
+            pass
+        time.sleep(.2)
+    raise RuntimeError(message)
+
+
+def browse(front, driver):
+    def request(method, path, data=None):
+        body = None if data is None else json.dumps(data).encode()
+        req = Request(driver + path, data=body, method=method, headers={"Content-Type": "application/json"})
+        try:
+            with urlopen(req, timeout=60) as response:
+                return json.load(response)["value"]
+        except HTTPError as exc:
+            raise RuntimeError(json.load(exc)["value"]["message"]) from exc
+
+    wait_for(lambda: request("GET", "/status"), "O Firefox não iniciou.")
+    print("Firefox iniciando sessão local.",flush=True)
+    session = request("POST", "/session", {"capabilities": {"alwaysMatch": {
+        "browserName": "firefox", "pageLoadStrategy":"eager", "acceptInsecureCerts": True, "moz:firefoxOptions": {"args": ["-headless"]}}}})
+    path = "/session/" + session["sessionId"]
+
+    def js(script, *args):
+        return request("POST", path + "/execute/sync", {"script": script, "args": args})
+
+    def button(label):
+        print("Firefox · "+label,flush=True)
+        el = wait_for(lambda: js("return Array.from(document.querySelectorAll('button')).find(e=>e.offsetParent && e.textContent.trim()===arguments[0])", label),
+                      "Botão ausente: " + label)
+        request("POST", path + "/element/" + el[ELEMENT] + "/click", {})
+
+    def fill(label, value):
+        el = js("return Array.from(document.querySelectorAll('label')).find(l=>l.textContent.trim()===arguments[0])?.querySelector('textarea')", label)
+        request("POST", path + "/element/" + el[ELEMENT] + "/value", {"text": value})
+
+    try:
+        request("POST", path + "/window/rect", {"width": 390, "height": 844})
+        request("POST", path + "/timeouts", {"pageLoad":15000,"script":8000})
+        request("POST", path + "/url", {"url": front})
+        button("Entrar com minha conta")
+        button("Consultar Jornada")
+        button("Iniciar Jornada deste ciclo")
+        wait_for(lambda: js("const s=Array.from(document.querySelectorAll('select')).find(x=>x.querySelector('option[value=\"1.4\"]')); if(!s)return false; s.value='1.4';s.dispatchEvent(new Event('change',{bubbles:true}));return true;"),
+                 "A atividade do levantamento não apareceu.")
+        button("Abrir levantamento preliminar")
+        button("Registrar observação")
+        for label, value in [("Local e atividade", "Organização da fila de teste"), ("Situação observada", "Interrupções durante a passagem de turno"),
+                             ("Fonte", "Visita ao setor fictício"), ("Providência imediata", "Reorganizar a passagem de turno")]:
+            fill(label, value)
+        button("Salvar levantamento")
+        wait_for(lambda: js("return Array.from(document.querySelectorAll('article h5')).some(e=>e.textContent==='Organização da fila de teste')"),
+                 "A observação salva não apareceu.")
+        button("Voltar à atividade da Jornada")
+        if not js("return document.activeElement.id.startsWith('journey-preliminary-')"):
+            raise RuntimeError("O foco não retornou à atividade.")
+        button("Editar andamento")
+        fill("Observações e justificativa", "Levantamento conferido na visita de teste")
+        button("Salvar andamento")
+        wait_for(lambda: js("return Array.from(document.querySelectorAll('summary')).some(e=>e.textContent==='Histórico da atividade (1)')"),
+                 "O histórico não recebeu a revisão.")
+        width = js("return window.innerWidth")
+        button("Sair deste dispositivo")
+        wait_for(lambda: js("return !document.querySelector('section[aria-label=\"Painel da empresa\"]') && document.body.innerText.includes('Entrar com minha conta')"),
+                 "A empresa permaneceu visível após a saída.")
+        print(f"Firefox, viewport de {width}px: login, início, atividade 1.4, registro, retorno ao foco, revisão e saída conferidos.")
+    finally:
+        request("DELETE", path)
+
+
+def main():
+    api_port, front_port, driver_port = available_ports(3)
+    api, front = [f"https://127.0.0.1:{p}" for p in (api_port, front_port)]
+    with tempfile.TemporaryDirectory() as tmp:
+        directory = Path(tmp)
+        build(directory, api)
+        cmd = ["docker", "compose", "run", "--rm", "--no-deps", "-p", f"127.0.0.1:{api_port}:{api_port}",
+               "-p", f"127.0.0.1:{front_port}:{front_port}", "-e", f"RUMO_BROWSER_API_PORT={api_port}",
+               "-e", f"RUMO_BROWSER_FRONT_PORT={front_port}", "-e", "RUMO_BROWSER_DIR=/browser-check",
+               "-v", str(directory) + ":/browser-check:ro", "api", "go", "test", "-count=1", "-tags", "rumo_oidc_test",
+               "-run", "^TestBrowserInstallation$", "-v", "./cmd/api"]
+        # The probe reaches the ephemeral HTTPS listener only through loopback.
+        def ready():
+            if backend.poll() is not None:
+                raise RuntimeError("A instalação de teste encerrou antes da navegação.")
+            with urlopen(api + "/healthz", context=ssl._create_unverified_context(), timeout=2) as res:
+                return res.status == 200
+
+        with subprocess.Popen(cmd, cwd=ROOT) as backend:
+            try:
+                wait_for(ready, "A API de teste não iniciou.", 90)
+                with subprocess.Popen(["geckodriver", "--host", "127.0.0.1", "--port", str(driver_port)],
+                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as gecko:
+                    try:
+                        browse(front, f"http://127.0.0.1:{driver_port}")
+                    finally:
+                        gecko.kill()
+            finally:
+                (directory / "finished").touch()
+                if backend.wait(timeout=30) and not sys.exc_info()[0]:
+                    raise RuntimeError("A instalação de teste não encerrou corretamente.")
+
+
+if __name__ == "__main__":
+    main()
