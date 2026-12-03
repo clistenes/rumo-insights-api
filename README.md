@@ -53,3 +53,48 @@ A [carga de dados fictícios](../bd/README.md#dados-fictícios-da-etapa-1) habil
 | Listar, criar e revogar vínculos em `/v1/portfolio` e `POST /v1/portfolio/{id}/revoke` | Administração Rumo, para a carteira sem marca própria visível nesse perfil. |
 
 As gravações desse recorte registram autoria e ação na mesma operação de banco. Os casos de aceite restantes da etapa 1 incluem convites e autenticação real com MFA, contratos e módulos, a gestão dos demais papéis e a administração completa de marca própria.
+
+## Coleta da etapa 2 em desenvolvimento
+
+Aplique as [migrações e cargas fictícias](../bd/README.md#dados-fictícios-da-etapa-2) e use o [roteiro de coleta](../app/README.md#conferir-a-coleta-e-a-adesão). As rotas abaixo usam o build `rumo_demo`.
+
+| Fluxo | Operação |
+| --- | --- |
+| Preparação | `GET/POST /v1/organizations/{id}/cycles`. A cliente define finalidade, elegíveis, distribuição opcional por setor, matriz, prazo, mensagem final e perguntas complementares. |
+| Operação pela cliente | `POST /v1/organizations/{id}/cycles/{cycleID}/{ação}`. Ações de preparação: `configure`, `test`, `schedule`, `cancel-schedule`, `open`. Ações da coleta: `rotate-invite`, `sector-invite`, `revoke-invites`, `extend`, `suspend`, `resume`, `close`. |
+| RH de acompanhamento | `GET /v1/organizations/{id}/monitors` lista as contas aptas para a administradora. `POST .../cycles/{cycleID}/monitor` recebe `accountId` e, para retirar o acesso, `revoke: true`. O RH consulta os contadores em `GET .../cycles`. |
+| Trabalhador | `GET /v1/survey` apresenta o instrumento congelado daquele convite. `POST /v1/survey/submissions` recebe consentimento, chave UUID da tentativa, setor quando aplicável, posições das opções a partir de zero, origens e respostas abertas opcionais. A credencial do convite segue no cabeçalho `Authorization: Survey <token>`. |
+
+O PostgreSQL guarda o resumo SHA-256 do token e registra o setor e o ciclo de cada submissão. A abertura, a troca de convite e as mudanças de estado usam o bloqueio do ciclo. Uma abertura agendada fica registrada no banco e é processada pela API de desenvolvimento, inclusive ao voltar de uma interrupção. O encerramento preserva os dados para a apuração da etapa 3.
+
+Com os três serviços ativos nos endereços locais padrão, execute o aceite HTTP e os testes Go. O aceite cria ciclos identificados como conferências com dados fictícios da Alfa e termina com esses ciclos encerrados.
+
+```sh
+python3 tests/instrumento_coleta.py
+python3 tests/coleta_demo.py
+docker compose exec -T api go test -tags rumo_demo ./...
+```
+
+Em `GET /v1/organizations/{id}/cycles/{cycleID}/history`, a administradora consulta a sequência de eventos, autoria e alterações de prazo. O questionário público e o perfil de acompanhamento recebem apenas os campos próprios de seus fluxos.
+
+## Apuração da etapa 3 em desenvolvimento
+
+Carregue o [perfil fictício de revisão técnica](../bd/README.md#apuração-da-etapa-3) e siga o [roteiro da interface](../app/README.md#conferir-a-apuração). No fechamento de um ciclo oficial, a API separa participação, base de pontuação e detecção de relatos. A gravação dos resultados agregados e das ações integra a transação do encerramento.
+
+As rotas abaixo partem de `/v1/organizations/{id}/cycles/{cycleID}/assessment` no build `rumo_demo`.
+
+| Operação | Acesso e efeito |
+| --- | --- |
+| `GET` | Revisão técnica atribuída consulta agregados protegidos. Administração da própria cliente recebe aviso e ações cabíveis e os produtos liberados. |
+| `POST /release` e `POST /reviews` | Revisão técnica libera ou retira cada produto e registra revisões com justificativa e evidência. |
+| `POST /reprocess` | Revisão técnica recalcula e confere a igualdade com a avaliação gravada, preservando revisões, ações e evidências. |
+| `POST /actions/{actionID}` e `GET /actions/{actionID}/evidence` | Administração cliente registra a medida ou conclui com arquivo. O download exige autorização para o ciclo. |
+| `GET /export/executivo` e `GET /export/tecnico` | Extratos HTML passam pela mesma projeção de autorização, liberação e confidencialidade da consulta. |
+
+Para verificar nos serviços locais com os três seeds fictícios aplicados, execute na raiz da API. O teste de transação usa ciclos criados pelo aceite HTTP e reverte sua própria massa de teste.
+
+```sh
+python3 -B tests/metodo_apuracao.py
+python3 -B tests/apuracao_demo.py
+docker compose exec -T -e RUMO_ACCEPTANCE_DB=1 api go test -count=1 -tags rumo_demo ./...
+```

@@ -1,0 +1,59 @@
+//go:build rumo_demo
+
+package main
+
+import (
+	"bytes"
+	"html/template"
+	"net/http"
+
+	"github.com/go-chi/chi/v5"
+)
+
+var assessmentExtract = template.Must(template.New("extract").Parse(`<!doctype html>
+<html lang="pt-BR"><meta charset="utf-8"><title>Extrato {{.Title}} de apuração</title>
+<h1>Extrato {{.Title}} de apuração</h1><p>Ciclo {{.Cycle}} · demonstração · consulta autorizada</p>
+{{with .View.Notice}}<p>{{.}}</p>{{end}}
+{{with .View.Version}}<p>Método {{.}}</p>{{end}}
+{{with .View.Participation}}<p>Empresa toda · {{.Completed}} concluídos · {{.Excluded}} excluídos da pontuação · {{.Valid}} válidos · {{.Eligible}} elegíveis</p>{{end}}
+{{range .View.Actions}}<section><h2>{{.Type}} · {{.Scope}}</h2>
+<p>Prioridade 1 · prazo {{.Due}} · {{if .Completed}}Concluída{{else}}Pendente{{end}}</p>
+{{with .Responsible}}<p>Responsável: {{.}}</p>{{end}}{{with .Measure}}<p>Medida: {{.}}</p>{{end}}
+{{with .Protection}}<p>{{.}}</p>{{end}}{{range $origin,$count:=.Origins}}<p>{{$origin}}: {{$count}}</p>{{end}}</section>{{end}}
+{{range .View.Scopes}}<section><h2>{{.Name}}</h2><p>Base válida: {{.Base}}</p>
+{{range .Reports}}<p>{{.Type}} · sob apuração</p>{{with .Protection}}<p>{{.}}</p>{{end}}{{range $origin,$count:=.Origins}}<p>{{$origin}}: {{$count}}</p>{{end}}{{end}}
+{{range .Indicators}}{{if or $.Technical .Domain (eq .Direction "exposicao")}}<p>{{.ID}} · {{.Name}} · {{.Class}} · base {{.Base}} · desfavorável {{.UnfavorablePercent}}%{{with .Mean}} · escore {{.}}{{end}}{{with .MeanSum}} · soma média {{.}}{{end}}</p>{{end}}{{end}}
+{{range .Risks}}<p>{{.Name}} · cálculo {{.Level}}{{if $.Technical}} · P {{.Probability}} × S {{.Severity}} · prevalência {{.Prevalence}}%{{end}}{{if .UnderReview}} · sob apuração{{end}}</p>{{end}}</section>{{end}}
+{{range .View.Reviews}}<p>Revisão {{.Revision}} · {{.Hazard}} · {{.ScopeName}} · {{.Level}} · {{.Author}}{{if $.Technical}} · {{.Source}} · {{.Justification}} · {{.Evidence}}{{end}}</p>{{end}}
+</html>`))
+
+func (api demoAPI) exportAssessment(w http.ResponseWriter, r *http.Request) {
+	format := chi.URLParam(r, "format")
+	if format != "tecnico" && format != "executivo" {
+		http.NotFound(w, r)
+		return
+	}
+	view, err := api.readAssessmentView(w, r)
+	if err != nil {
+		assessmentFailure(w, err)
+		return
+	}
+	title := "executivo"
+	if format == "tecnico" {
+		title = "técnico"
+	}
+	var buf bytes.Buffer
+	err = assessmentExtract.Execute(&buf, struct {
+		Title, Cycle string
+		Technical    bool
+		View         assessmentView
+	}{title, chi.URLParam(r, "cycleID"), format == "tecnico", view})
+	if err != nil {
+		apiError(w, err)
+		return
+	}
+	w.Header().Set("Content-Disposition", `attachment; filename="extrato-`+format+`.html"`)
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	_, _ = w.Write(buf.Bytes())
+}

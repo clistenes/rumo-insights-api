@@ -1,0 +1,66 @@
+//go:build rumo_demo
+
+package main
+
+import (
+	"context"
+	"errors"
+	"log"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+)
+
+// O agendamento permanece no PostgreSQL. Ao iniciar de novo, a API processa
+// também as aberturas que venceram enquanto o serviço estava desligado.
+func (api demoAPI) runCycleSchedule(ctx context.Context) {
+	ticker := time.NewTicker(2 * time.Second)
+	defer ticker.Stop()
+	for {
+		for ctx.Err() == nil {
+			processed, err := api.openNextScheduled(ctx)
+			if err != nil && ctx.Err() == nil {
+				log.Printf("falha ao abrir ciclo agendado (%T)", err)
+			}
+			if !processed || err != nil {
+				break
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+	}
+}
+
+func (api demoAPI) openNextScheduled(ctx context.Context) (bool, error) {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	err := pgx.BeginFunc(ctx, api.db, func(tx pgx.Tx) error {
+		var c cycleState
+		err := tx.QueryRow(ctx, `SELECT c.id,c.organization_id FROM rumo.cycles c
+            JOIN rumo.instrument_versions v ON v.id=c.instrument_version_id
+            JOIN rumo.instruments i ON i.id=v.instrument_id
+            WHERE c.status='scheduled' AND c.mode='official' AND c.scheduled_start_at<=clock_timestamp()
+                AND i.code='copsoq-ii-br-demo'
+            ORDER BY c.scheduled_start_at,c.id LIMIT 1 FOR UPDATE OF c SKIP LOCKED`).Scan(&c.ID, &c.Org)
+		if err != nil {
+			return err
+		}
+		if err = closeLinkedTest(ctx, tx, c, pgtype.UUID{}); err != nil {
+			return err
+		}
+		if err = freezeCycle(ctx, tx, c.ID); err != nil {
+			return err
+		}
+		_, err = tx.Exec(ctx, `INSERT INTO rumo.cycle_events (organization_id,cycle_id,event_type)
+            VALUES ($1,$2,'scheduled-open')`, c.Org, c.ID)
+		return err
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	return err == nil, err
+}

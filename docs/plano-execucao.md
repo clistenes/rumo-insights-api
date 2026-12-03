@@ -34,7 +34,38 @@ A V8 cobre a operação da Rumo, de suas clientes e parceiras, incluindo marca p
 
 O primeiro recorte da etapa 1 está disponível no ambiente de desenvolvimento. Ele cobre cadastro de clientes e parceiras, contatos da própria cliente, atribuição e revogação de carteira e auditoria das gravações. A validação local confirmou que a consultora perde acesso na requisição seguinte à revogação, com a mesma credencial. Para reproduzir no outro PC, suba os três containers e siga a carga e o roteiro de perfis fictícios. A conclusão da etapa ainda inclui autenticação real, convites, MFA, contratos, módulos e os demais perfis e fluxos de marca própria. [Carga de demonstração](../../bd/README.md#dados-fictícios-da-etapa-1) · [Roteiro de conferência](../../app/README.md#conferir-a-carteira-com-perfis-fictícios)
 
-A demonstração usa armazenamento no navegador. Autenticação, e-mail, guarda de originais, IA, assinatura e controle contratual exigem integrações verificadas para operação real. A evolução prevista inclui Central de Aprendizagem, cursos e certificados, pagamentos públicos, integrações avançadas, benchmarking e análises avançadas de retorno financeiro. A venda inicial é assistida.
+### Ponto de retomada de 02/12/2026 — etapa 2
+
+No ambiente Docker de desenvolvimento, a administradora da cliente pode preparar ciclos simultâneos, ensaiar com contadores separados, revisar as perguntas complementares e abrir ou agendar a coleta oficial. Cada abertura congela a versão do questionário, as opções, os textos, a matriz escolhida, a população e a abrangência. A empresa gera convite coletivo ou setorial, acompanha a adesão e concede ou revoga o acompanhamento por ciclo a uma conta de RH existente. A demonstração usa PostgreSQL para persistência e credenciais fictícias. [Roteiro da interface](../../app/README.md#conferir-a-coleta-e-a-adesão) · [Preparação do banco](../../bd/README.md#dados-fictícios-da-etapa-2)
+
+| Caso e ambiente | Perfil e dados | Resultado obtido |
+| --- | --- | --- |
+| Etapa 0, restauração local | Cópia lógica do volume fictício restaurada em PostgreSQL 19 descartável e isolado | Origem e cópia tinham cinco migrações, 24 ciclos, 24 submissões e 92 eventos no instante da cópia. O executor reconheceu os cinco hashes e não reaplicou migrações. |
+| C1, retomada após desligamento | Um envio oficial confirmado e um segundo ciclo agendado para o intervalo em que API e banco ficaram parados | O reenvio com a mesma chave conservou um concluído. Após a volta dos serviços, o segundo ciclo abriu uma única vez, com contador zero e evento de abertura automática. |
+| C1, API Go + PostgreSQL | Administração Alfa, Administração Beta e RH Alfa | A Alfa cria e configura o rascunho. O servidor recusa edição baseada em uma revisão antiga. O teste já aberto conserva o texto anterior. Beta não opera o ciclo da Alfa. O RH só consulta a adesão dos ciclos concedidos e perde a consulta após revogação com a mesma credencial. |
+| C1, API Go + PostgreSQL | Teste isolado, abertura agendada e dois setores fictícios da Alfa | Reiniciar o teste preserva o anterior e zera a nova base. A abertura oficial desativa o convite de teste. Vencimento, prorrogação, suspensão, retomada e encerramento alteram a aceitação do convite. A API rejeita setor de outra cliente e troca de setor em convite predefinido. |
+| C1, concorrência | Seis envios simultâneos com a mesma chave e as mesmas respostas | Uma submissão gravada. Reutilizar a chave com respostas diferentes retorna conflito. Uma nova pessoa com outra chave gera outra submissão. |
+| C1 e U1, Firefox local | Administração Alfa, duas pessoas fictícias em janela de 390 × 844 e RH Alfa | O convite apresentou QR Code. Duas pessoas responderam sucessivamente no mesmo navegador. A segunda recebeu formulário limpo. Após perda simulada da confirmação, o reenvio manteve a adesão em 2/10 (20%). |
+| Preparação de M1 | Definição em banco e posições das opções, inclusive 1B | Os 40 itens, sete escalas, duas abertas e textos conferem com a referência V8.1.12. Os testes Go distinguem primeiras, últimas e intermediárias iguais de 39/40 posições iguais. Uma submissão excluída da pontuação permanece registrada para adesão e futura detecção de relato. |
+
+A exportação estática do frontend e a compilação da imagem de produção da API passaram localmente. Os testes Go verificam a exclusão das rotas fictícias da compilação de produção. Na imagem de produção local, a verificação HTTP retornou 204 em `/healthz` e 404 em `/v1/survey`. Para a pausa das 16h50 (Fortaleza), os três serviços de desenvolvimento foram parados com o volume do PostgreSQL preservado. As alterações estão nas árvores de trabalho locais de API, frontend e banco.
+
+A verificação da etapa 2 em dois aparelhos e no Safari de um iPhone físico continua pendente. [Aceite HTTP da coleta](../tests/coleta_demo.py) · [Conferência do instrumento](../tests/instrumento_coleta.py)
+
+### Etapa 3 — apuração de ciclos oficiais no ambiente de desenvolvimento
+
+O encerramento grava a avaliação do COPSOQ II-Br V8.1.12 e os encaminhamentos em uma transação. Uma coleta oficial encerrada antes desta entrega recebe a apuração na primeira consulta autorizada. O perfil fictício **Revisão técnica Alfa** pode conferir o cálculo, registrar avaliação técnica e liberar separadamente resultados e matriz. A administradora da Alfa acompanha as ações, registra responsável e medida e anexa a evidência de conclusão. O perfil RH de acompanhamento continua restrito à adesão.
+
+| Aceite | Evidência com dados fictícios |
+| --- | --- |
+| R1 e R2 | Com 0 ou 4 válidas e relato em questionário excluído, API e tela oferecem somente o aviso geral e o banco guarda zero ações. Com 5 válidas e um excluído, a adesão registra 6, o cálculo usa 5 e os relatos do excluído geram encaminhamento. O teste setorial cobre 5+4 e 5+5. A proteção complementar também considera o que restaria após subtrair todos os setores exibidos. |
+| R3 | Origens de 5 e 3 pessoas suprimem a lista inteira. Com 5 e 5, a contagem contempla quem selecionou ambas. O Firefox abriu os extratos HTML técnico e executivo da empresa depois da liberação. O caso 5/3 apresentou a mensagem de confidencialidade em ambos, sem nomes ou contagens das origens. |
+| R4 | Reprocessar e repetir o encerramento preservam a ação e sua evidência. Uma falha provocada na última gravação do fechamento reverteu a mudança de estado, a apuração e as ações. A retentativa concluiu a transação. |
+| M1 | Conferência da definição versionada com o HTML de referência, escala invertida 1B, ausência de item, 39/40 e 40/40 posições iguais, cortes 33,33 e 66,67, quatro perigos compostos e produtos atingíveis das matrizes. O cálculo original permanece consultável após revisão. Uma alteração técnica retira a liberação da matriz até nova validação, preservando a liberação dos agregados. |
+
+**Ponto de retomada.** Prosseguir na escuta qualitativa da etapa 3 com agrupamento de temas, contagem por pessoa, proteção dos recortes e revisão humana antes da liberação da síntese. Os extratos HTML desta entrega são conferências da apuração de demonstração. Os documentos finais assinados, a pasta externa e os demais formatos seguem na etapa 5 e precisam repetir R3. A homologação metodológica independente continua necessária. [Aceite HTTP da apuração](../tests/apuracao_demo.py) · [Gabaritos de M1](../cmd/api/assessment_method_demo_test.go) · [Roteiro da interface](../../app/README.md#conferir-a-apuração)
+
+O protótipo de referência usa armazenamento no navegador. Autenticação, e-mail, guarda de originais, IA, assinatura e controle contratual exigem integrações verificadas para operação real. A evolução prevista inclui Central de Aprendizagem, cursos e certificados, pagamentos públicos, integrações avançadas, benchmarking e análises avançadas de retorno financeiro. A venda inicial é assistida.
 
 ## 3. Empresa, pessoas e coleta
 

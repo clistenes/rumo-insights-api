@@ -19,28 +19,51 @@ import (
 )
 
 var demoSubjects = map[string]string{
-	"rumo-demo-admin":    "rumo-admin",
-	"rumo-demo-alfa":     "client-alfa",
-	"rumo-demo-beta":     "client-beta",
-	"rumo-demo-parceira": "partner-consultant",
+	"rumo-demo-admin":       "rumo-admin",
+	"rumo-demo-alfa":        "client-alfa",
+	"rumo-demo-review-alfa": "review-alfa",
+	"rumo-demo-rh-alfa":     "rh-alfa",
+	"rumo-demo-beta":        "client-beta",
+	"rumo-demo-parceira":    "partner-consultant",
 }
 
 type demoAPI struct{ db *pgxpool.Pool }
 
 type actorKey struct{}
 
-func mountStageOne(r chi.Router, db *pgxpool.Pool, frontendOrigin string) {
+func mountDemo(ctx context.Context, r chi.Router, db *pgxpool.Pool, frontendOrigin string) {
 	api := demoAPI{db: db}
+	go api.runCycleSchedule(ctx)
 	r.Route("/v1", func(r chi.Router) {
-		r.Use(demoCORS(frontendOrigin), api.authenticate)
-		r.Get("/organizations", api.organizations)
-		r.Post("/organizations", api.createOrganization)
-		r.Get("/organizations/{id}", api.organization)
-		r.Get("/organizations/{id}/people", api.people)
-		r.Post("/organizations/{id}/people", api.createPerson)
-		r.Get("/portfolio", api.portfolio)
-		r.Post("/portfolio", api.assign)
-		r.Post("/portfolio/{id}/revoke", api.revoke)
+		r.Use(demoCORS(frontendOrigin))
+		r.Get("/survey", api.survey)
+		r.Post("/survey/submissions", api.submitSurvey)
+		r.Group(func(r chi.Router) {
+			r.Use(api.authenticate)
+			r.Get("/organizations/{id}/monitors", api.monitors)
+			r.Post("/organizations/{id}/cycles/{cycleID}/configure", api.configureCycle)
+			r.Post("/organizations/{id}/cycles/{cycleID}/monitor", api.changeMonitor)
+			r.Get("/organizations/{id}/sectors", api.sectors)
+			r.Get("/organizations/{id}/cycles/{cycleID}/assessment", api.assessmentView)
+			r.Get("/organizations/{id}/cycles/{cycleID}/assessment/export/{format}", api.exportAssessment)
+			r.Post("/organizations/{id}/cycles/{cycleID}/assessment/reprocess", api.reprocessAssessment)
+			r.Post("/organizations/{id}/cycles/{cycleID}/assessment/release", api.releaseAssessment)
+			r.Post("/organizations/{id}/cycles/{cycleID}/assessment/reviews", api.reviewRisk)
+			r.Post("/organizations/{id}/cycles/{cycleID}/assessment/actions/{actionID}", api.updateReportAction)
+			r.Get("/organizations/{id}/cycles/{cycleID}/assessment/actions/{actionID}/evidence", api.actionEvidence)
+			r.Get("/organizations/{id}/cycles/{cycleID}/history", api.cycleHistory)
+			r.Get("/organizations/{id}/cycles", api.cycles)
+			r.Post("/organizations/{id}/cycles", api.createCycle)
+			r.Post("/organizations/{id}/cycles/{cycleID}/{action}", api.changeCycle)
+			r.Get("/organizations", api.organizations)
+			r.Post("/organizations", api.createOrganization)
+			r.Get("/organizations/{id}", api.organization)
+			r.Get("/organizations/{id}/people", api.people)
+			r.Post("/organizations/{id}/people", api.createPerson)
+			r.Get("/portfolio", api.portfolio)
+			r.Post("/portfolio", api.assign)
+			r.Post("/portfolio/{id}/revoke", api.revoke)
+		})
 	})
 }
 
@@ -124,7 +147,7 @@ const visibleOrganization = `
 			WHERE pa.client_id = o.id AND pa.white_label AND pa.revoked_at IS NULL
 		))
 		OR (o.kind = 'client' AND EXISTS (
-			SELECT 1 FROM grants g WHERE g.organization_id = o.id AND g.role_code = 'client_admin'
+			SELECT 1 FROM grants g WHERE g.organization_id = o.id AND g.role_code IN ('client_admin', 'client_monitor','cycle_reviewer')
 		))
 		OR (o.kind = 'client' AND EXISTS (
 			SELECT 1 FROM grants g
@@ -350,13 +373,26 @@ func routeID(w http.ResponseWriter, r *http.Request) (pgtype.UUID, bool) {
 }
 
 func readJSON(w http.ResponseWriter, r *http.Request, target any) bool {
-	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192))
+	return readLimitedJSON(w, r, target, 8192)
+}
+
+func readLimitedJSON(w http.ResponseWriter, r *http.Request, target any, limit int64) bool {
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit))
 	decoder.DisallowUnknownFields()
-	if decoder.Decode(target) != nil || !errors.Is(decoder.Decode(new(any)), io.EOF) {
-		http.Error(w, "Corpo JSON inválido.", http.StatusBadRequest)
-		return false
+	err := decoder.Decode(target)
+	if err == nil {
+		err = decoder.Decode(new(any))
+		if errors.Is(err, io.EOF) {
+			return true
+		}
 	}
-	return true
+	var tooLarge *http.MaxBytesError
+	if errors.As(err, &tooLarge) {
+		http.Error(w, "O conteúdo excede o tamanho permitido para esta operação.", http.StatusRequestEntityTooLarge)
+	} else {
+		http.Error(w, "Corpo JSON inválido.", http.StatusBadRequest)
+	}
+	return false
 }
 
 func writeRows[T any](w http.ResponseWriter, rows pgx.Rows, err error) {
@@ -393,7 +429,7 @@ func apiError(w http.ResponseWriter, err error) {
 	case errors.As(err, &dbError) && dbError.Code == "23505":
 		http.Error(w, "Já existe um registro com esses dados.", http.StatusConflict)
 	default:
-		log.Printf("stage 1 database failure (%T)", err)
+		log.Printf("demo database failure (%T)", err)
 		http.Error(w, "Não foi possível concluir a operação.", http.StatusInternalServerError)
 	}
 }
