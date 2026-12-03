@@ -12,7 +12,8 @@ import (
 
 // New or unrecognized roles require MFA until classified.
 const individualRights = ` CROSS JOIN LATERAL (
-    SELECT count(*) AS roles,COALESCE(bool_or(g.role_code NOT IN ('journey_member','plan_member','client_monitor')),false) AS privileged,
+    SELECT count(*) AS roles,COALESCE(bool_or(g.role_code NOT IN ('journey_member','plan_member','client_monitor') OR (g.role_code='plan_member' AND
+            EXISTS(SELECT FROM rumo.plan_members pm WHERE pm.organization_id=g.organization_id AND pm.account_id=a.id AND pm.administer))),false) AS privileged,
         COALESCE(jsonb_agg(jsonb_build_object('organization',o.id,'name',o.name,'role',g.role_code) ORDER BY o.name,o.id,g.role_code),'[]') AS grants
     FROM (SELECT DISTINCT organization_id,role_code FROM rumo.access_grants WHERE account_id=a.id AND revoked_at IS NULL
         AND (expires_at IS NULL OR expires_at>statement_timestamp())) g JOIN rumo.organizations o ON o.id=g.organization_id AND o.archived_at IS NULL

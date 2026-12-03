@@ -42,14 +42,34 @@ func (a individualLogin) plan(page string) http.HandlerFunc {
 			return
 		}
 		var ac assessmentAccess
-		if ac.org.Scan(chi.URLParam(r, "id")) != nil || ac.cycle.Scan(chi.URLParam(r, "cycleID")) != nil {
+		if ac.org.Scan(chi.URLParam(r, "id")) != nil || page != "list" && ac.cycle.Scan(chi.URLParam(r, "cycleID")) != nil {
 			http.Error(w, "Identificador inválido.", 400)
 			return
 		}
+		var execution executionChange
+		var access planAccessChange
+		var measure, execID pgtype.UUID
 		var in measureDecision
 		var rec *recommendation
 		var link struct{ ID pgtype.UUID }
 		switch page {
+		case "execution":
+			var ok bool
+			execution, ok = readExecution(w, r)
+			if !ok {
+				return
+			}
+		case "access":
+			var ok bool
+			access, ok = readPlanAccess(w, r)
+			if !ok {
+				return
+			}
+		case "proof":
+			if measure.Scan(chi.URLParam(r, "measureID")) != nil || execID.Scan(chi.URLParam(r, "executionID")) != nil {
+				http.Error(w, "Identificador inválido.", 400)
+				return
+			}
 		case "decision":
 			var ok bool
 			in, rec, ok = readMeasureDecision(w, r)
@@ -68,6 +88,10 @@ func (a individualLogin) plan(page string) http.HandlerFunc {
 		ctx := r.Context()
 		writing := r.Method == http.MethodPost
 		var view preventionView
+		var plan executionPlanView
+		var cycles json.RawMessage
+		var filename string
+		var file []byte
 		err = pgx.BeginFunc(ctx, a.db, func(tx pgx.Tx) error {
 			profile, err := individualSession(ctx, tx, cookie.Value, a.config.Issuer)
 			if errors.Is(err, pgx.ErrNoRows) {
@@ -77,13 +101,35 @@ func (a individualLogin) plan(page string) http.HandlerFunc {
 				return err
 			}
 			ac.actor = profile.Account
+			if page == "list" {
+				return tx.QueryRow(ctx, accessSQL+` SELECT COALESCE((SELECT jsonb_agg(jsonb_build_object('id',c.id,'name',c.name,'canWrite',rumo.contract_access($2) IN ('active','warning'),
+                    'plan',`+planSummaryJSON+`) ORDER BY c.created_at DESC,c.id) FROM rumo.cycles c JOIN rumo.plan_summaries ps ON ps.cycle_id=c.id
+                    WHERE c.organization_id=$2 AND c.mode='official' AND (EXISTS(`+clientScope+`) OR EXISTS(SELECT FROM rumo.plan_account_access p
+                        WHERE p.cycle_id=c.id AND p.account_id=$1))),'[]')
+                    WHERE EXISTS(`+planRoleScope+`) AND rumo.contract_access($2) IN ('active','warning','read_only','export') AND
+                    EXISTS(SELECT FROM rumo.company_menu($2,`+publishedMenu+`) WHERE code='plano' AND available)`, ac.actor, ac.org).Scan(&cycles)
+			}
 			if err := planClientAccess(ctx, tx, &ac, writing); err != nil {
 				return err
+			}
+			if ac.planAdmin && !profile.MFA {
+				return errIndividualSession
+			}
+			switch page {
+			case "project":
+				plan, err = loadExecutionPlan(ctx, tx, ac)
+				return err
+			case "execution":
+				return savePlanExecution(ctx, tx, ac, execution)
+			case "proof":
+				return loadExecutionProof(ctx, tx, ac, measure, execID, &filename, &file)
 			}
 			if !ac.planAdmin {
 				return pgx.ErrNoRows
 			}
 			switch page {
+			case "access":
+				return savePlanAccess(ctx, tx, ac, access)
 			case "measures":
 				return loadPrevention(ctx, tx, ac, &view)
 			case "decision":
@@ -103,11 +149,20 @@ func (a individualLogin) plan(page string) http.HandlerFunc {
 			http.Error(w, conflict.Error(), 409)
 		case err != nil:
 			loginUnavailable(w)
+		case page == "proof":
+			downloadPrivate(w, filename, file)
 		case writing:
 			w.WriteHeader(http.StatusNoContent)
 		default:
 			w.Header().Set("Content-Type", "application/json")
-			_ = json.NewEncoder(w).Encode(view)
+			switch page {
+			case "list":
+				_, _ = w.Write(cycles)
+			case "project":
+				_ = json.NewEncoder(w).Encode(plan)
+			default:
+				_ = json.NewEncoder(w).Encode(view)
+			}
 		}
 	}
 }

@@ -199,6 +199,8 @@ A edição da Jornada oferece rascunho privado por pessoa, ciclo e atividade. O 
 
 A administração autenticada já pode usar um registro preliminar para criar uma medida própria ou decidir sobre uma das 104 recomendações, registrar justificativa e vincular medidas a outro ciclo autorizado. O [aceite de decisão preventiva](../cmd/api/individual_journey_integration_test.go) adaptou uma recomendação, repetiu o envio e depois adiou a medida. A consulta exibiu o original, o local observado, as duas decisões e a autoria.
 
+A equipe autenticada acessa o Plano por atribuição ao projeto ou responsabilidade por execução. O [aceite com duas contas](../cmd/api/individual_plan_integration_test.go) confirmou os modos restrito e geral, o aviso para edição alheia, a autoria distinta do responsável, o download do original e a revogação na sessão aberta. A promoção de um integrante a administrador do projeto também passou a exigir MFA.
+
 ## 3. Empresa, pessoas e coleta
 
 **Cadastro e carteira.** Manter identificadores estáveis para empresa, unidade, setor, função, pessoa e ciclo. Versionar população elegível, abrangência, grupos de exposição opcionais e responsáveis. Avisar sobre sobreposição de grupos ou de ciclos. Contar a pessoa uma vez no agregado sem exigir lista nominal de trabalhadores para responder. Permitir reavaliação localizada e consulta ao histórico após renomeação, desativação ou transferência autorizada.

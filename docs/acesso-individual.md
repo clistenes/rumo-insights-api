@@ -14,6 +14,8 @@ A API oferece login por código de autorização com PKCE S256. O navegador reto
 
 O pedido de login expira em cinco minutos e vale uma vez, no navegador que iniciou o fluxo. A sessão local expira após oito horas ou trinta minutos sem atividade autenticada. Os botões de saída permitem encerrar o acesso neste dispositivo ou em todos os dispositivos da conta. A desativação ou troca de identidade da conta também invalida as sessões existentes. Login e saídas explícitas têm registro de auditoria.
 
+A concessão de administração de um projeto do Plano a um integrante também exige autenticação com MFA. A conta básica acompanha os projetos aos quais foi vinculada ou em que responde por execuções.
+
 A administração da cliente pode escolher sua empresa e ciclo oficial, conferir a próxima atividade e os totais do plano, consultar as orientações e baixar o PDF do resumo já emitido. A API valida o contrato, os módulos, a permissão atual e a empresa da versão a cada consulta. A atualização automática da tela não renova o prazo de inatividade. O teste usa um emissor HTTPS local, chaves efêmeras e contas fictícias. A validação com o provedor e os domínios da implantação depende de sua configuração. Os comandos abaixo exercitam o aceite de identidade e a compilação sem os perfis da demonstração.
 
 ```sh
