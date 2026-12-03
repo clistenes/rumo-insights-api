@@ -215,6 +215,60 @@ func exerciseJourney(t *testing.T, db *pgxpool.Pool, router http.Handler, front,
 	if next != id || len(hist) != 2 || hist[0].Note != "Verificar ata" || hist[1].Status != "completed" {
 		t.Fatal("reabertura alterou a versão anterior")
 	}
+	t.Run("adaptacao_por_ciclo", func(t *testing.T) {
+		var task string
+		if err := db.QueryRow(t.Context(), `SELECT gen_random_uuid()`).Scan(&task); err != nil {
+			t.Fatal(err)
+		}
+		change := journeyStructureChange{Stage: "Preparar e planejar", Activity: task, Action: "save", Name: "Visitar a unidade", Guide: "Registrar a visita.", Evidence: "Ata", Revision: 0}
+		send := func(c *http.Cookie, want int) {
+			t.Helper()
+			b, err := json.Marshal(change)
+			if err != nil {
+				t.Fatal(err)
+			}
+			request("POST", "/structure", string(b), c, want)
+		}
+		send(one, 204)
+		send(two, 409)
+		change.Revision = 1
+		change.Action = "up"
+		change.Activity = "1.2"
+		send(two, 204)
+		var result struct {
+			Total, StructureRevision int
+			Next                     struct{ ID string }
+			Stages                   []adaptiveStage
+			Activities               []adaptiveTask
+		}
+		if err := json.Unmarshal(request("GET", "", "", one, 200).Body.Bytes(), &result); err != nil || result.Total != 41 || result.StructureRevision != 2 || result.Next.ID != "1.2" || len(result.Stages) != 8 || result.Stages[0].Outcome == "" {
+			t.Fatal("adaptação não conciliou etapas, total e próxima atividade")
+		}
+		var present bool
+		for _, a := range result.Activities {
+			if a.ID == task && a.Complementary && a.Guide == change.Guide {
+				present = true
+			}
+		}
+		if !present {
+			t.Fatal("atividade complementar ausente")
+		}
+		desk := strings.TrimSuffix(path, "/journey")
+		overview := individualRequest(router, "GET", desk, front, "", two)
+		var panel struct {
+			Journey struct {
+				Total int
+				Next  struct{ ID string }
+			}
+		}
+		if err := json.Unmarshal(overview.Body.Bytes(), &panel); err != nil || overview.Code != 200 || panel.Journey.Total != 41 || panel.Journey.Next.ID != "1.2" {
+			t.Fatal("painel divergente da jornada adaptada")
+		}
+		change.Revision = 2
+		change.Action = "save"
+		change.Activity = "1.1"
+		send(one, 400)
+	})
 }
 
 func exerciseTeamJourney(t *testing.T, db *pgxpool.Pool, router http.Handler, issuer, front, org, cycle string, owner *http.Cookie, signIn func(string, bool, int) *http.Cookie) {
@@ -239,6 +293,7 @@ func exerciseTeamJourney(t *testing.T, db *pgxpool.Pool, router http.Handler, is
 		}
 		return w.Body.String()
 	}
+	call("POST", strings.TrimSuffix(settings, "/permissions")+"/structure", `{"action":"up","stage":"Preparar e planejar","activity":"1.2"}`, session, 404)
 	post := func(mode string, rev int, ids []string) {
 		t.Helper()
 		payload, err := json.Marshal(map[string]any{"mode": mode, "revision": rev, "accounts": ids, "activity": "1.1"})

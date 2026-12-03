@@ -139,6 +139,7 @@ func configureLogin(ctx context.Context, r chi.Router, db *pgxpool.Pool, c login
 		r.Post("/organizations/{id}/journeys/{cycleID}/activities", login.scopedWorkspace("activity", true))
 		r.Get("/organizations/{id}/dashboard/{cycleID}/journey/permissions", login.workspace("permissions"))
 		r.Post("/organizations/{id}/dashboard/{cycleID}/journey/permissions", login.workspace("permissions"))
+		r.Post("/organizations/{id}/dashboard/{cycleID}/journey/structure", login.workspace("structure"))
 		r.Post("/organizations/{id}/dashboard/{cycleID}/journey/start", login.workspace("start"))
 		r.Post("/organizations/{id}/dashboard/{cycleID}/journey/activities", login.workspace("activity"))
 		r.Get("/organizations/{id}/dashboard/{cycleID}/journey", login.workspace("journey"))

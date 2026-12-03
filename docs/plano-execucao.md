@@ -209,6 +209,10 @@ A administração com acesso individual pode salvar uma seleção por versão, a
 
 No acesso individual, a administração emite e revoga convites externos por versão da seleção. O aceite em instalação local recebeu o link e o código de uso único por SMTP com TLS. O visitante consultou a prévia e baixou o original autorizado. A mesma sessão perdeu o acesso após vencimento, revogação ou substituição da seleção. A fila cancelou um convite ainda pendente cuja seleção já havia mudado. [Aceite do visitante](../cmd/api/document_guest_integration_test.go)
 
+A administração autenticada pode adaptar a sequência e acrescentar atividades complementares em cada ciclo. No teste com duas sessões, o Painel e a Jornada passaram de 40 para 41 atividades e mostraram a mesma próxima atividade após a mudança de ordem. A API recusou uma gravação em revisão antiga e protegeu o conteúdo técnico original. As oito etapas exibem propósito, resultado esperado, fundamento, exemplo e erro a evitar. [Aceite de adaptação por ciclo](../cmd/api/individual_journey_integration_test.go)
+
+Em 03/12/2026, uma restauração lógica do banco fictício em outro PostgreSQL conferiu 57 migrações, 798 originais, 577 documentos e 49 convites, além das seleções, permissões e registros de auditoria presentes na cópia. [Ensaio de restauração documental](../../bd/tests/restauracao_documental.py)
+
 ## 3. Empresa, pessoas e coleta
 
 **Cadastro e carteira.** Manter identificadores estáveis para empresa, unidade, setor, função, pessoa e ciclo. Versionar população elegível, abrangência, grupos de exposição opcionais e responsáveis. Avisar sobre sobreposição de grupos ou de ciclos. Contar a pessoa uma vez no agregado sem exigir lista nominal de trabalhadores para responder. Permitir reavaliação localizada e consulta ao histórico após renomeação, desativação ou transferência autorizada.
