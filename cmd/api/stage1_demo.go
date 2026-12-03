@@ -38,6 +38,10 @@ func mountDemo(ctx context.Context, r chi.Router, db *pgxpool.Pool, frontendOrig
 	go api.runCycleSchedule(ctx)
 	r.Route("/v1", func(r chi.Router) {
 		r.Use(demoCORS(frontendOrigin))
+		r.Post("/shared/{inviteID}/code", api.requestGuestCode)
+		r.Post("/shared/{inviteID}/verify", api.verifyGuestCode)
+		r.Get("/shared/documents", api.guestDocuments)
+		r.Get("/shared/documents/{docID}/{format}", api.guestOriginal)
 		r.Get("/survey", api.survey)
 		r.Post("/survey/submissions", api.submitSurvey)
 		r.Group(func(r chi.Router) {
@@ -65,6 +69,9 @@ func mountDemo(ctx context.Context, r chi.Router, db *pgxpool.Pool, frontendOrig
 			r.Post("/organizations/{id}/cycles/{cycleID}/plan/executions", api.saveExecution)
 			r.Get("/organizations/{id}/cycles/{cycleID}/plan/executions/{measureID}/{executionID}/evidence", api.executionProof)
 			r.Get("/organizations/{id}/cycles/{cycleID}/documents", api.documents)
+			r.Get("/organizations/{id}/cycles/{cycleID}/documents/invitations", api.inviteList)
+			r.Post("/organizations/{id}/cycles/{cycleID}/documents/invitations", api.createInvite)
+			r.Post("/organizations/{id}/cycles/{cycleID}/documents/invitations/{inviteID}/revoke", api.revokeInvite)
 			r.Get("/organizations/{id}/cycles/{cycleID}/documents/selection", api.selection)
 			r.Post("/organizations/{id}/cycles/{cycleID}/documents/selection", api.changeSelection)
 			r.Get("/organizations/{id}/cycles/{cycleID}/documents/selection/archive", api.selectionArchive)

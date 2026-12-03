@@ -112,3 +112,9 @@ A Jornada usa a carga fictícia da etapa 4 para exercitar Carlos e Joana. A API 
 O resumo do programa conserva no banco a prévia e o PDF da mesma geração, com o responsável geral, datas, situações e responsáveis das atividades. Para o teste que abre o PDF e confere o texto e as páginas, disponibilize `pdftotext` (Poppler) no computador que executa `tests/jornada_demo.py`.
 
 O roteiro do ciclo aceita atividades complementares e alteração de sequência. As versões da síntese já geradas conservam seu conteúdo. A visita à Jornada retorna até três eventos posteriores à visita anterior da mesma pessoa no mesmo ciclo. A preferência por atualizações é individual.
+
+### Conferir o convite documental em desenvolvimento
+
+Com as três aplicações e as cargas fictícias em execução, suba a caixa local com `docker compose up -d mailpit`. Na administração da empresa, abra os documentos de um ciclo oficial, salve a seleção de versões e crie um convite com destinatário fictício e validade futura. Abra o e-mail na [caixa de desenvolvimento](http://localhost:8025), siga o link e solicite o código. A segunda mensagem contém o código de uso único. A caixa recebe as mensagens deste ambiente. O convite e a seleção ficam no PostgreSQL.
+
+A partir deste repositório, `python3 -B tests/convite_documental_demo.py` verifica envio, código incorreto, expiração, consulta de versões, acesso direto ao original, troca de seleção e revogação. O painel do visitante usa a origem da interface configurada em `RUMO_FRONTEND_ORIGIN`.

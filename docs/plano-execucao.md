@@ -103,6 +103,8 @@ A administração pode registrar o percurso com PGR ou a dispensa já fundamenta
 
 O extrato do Plano em PDF registra a versão do inventário no percurso com PGR e a versão da AEP no percurso com dispensa. O teste abriu o PDF, conferiu nomes, prazos e situação da evidência, modificou a medida e recuperou os mesmos bytes do original. A retirada de uma liberação usada no inventário também bloqueou o extrato derivado.
 
+Na pasta compartilhada, a empresa escolhe cada versão para leitura ou download. A prévia e o ZIP usam a seleção salva. O ZIP contém os originais com download permitido e um manifesto com identificadores, versões e SHA-256. No desenvolvimento, o Mailpit recebeu o link individual e o código de uso único por SMTP. O aceite verificou a leitura, o download permitido, a recusa de código incorreto e a perda de acesso em sessão aberta após vencimento, revogação ou substituição da seleção. [Aceite do convite](../tests/convite_documental_demo.py)
+
 O resumo para o comitê conserva a prévia e o PDF original a cada geração. O aceite verificou o texto, a paginação, as datas e a preservação do PDF após a mudança de coordenação.
 
 ## 3. Empresa, pessoas e coleta
