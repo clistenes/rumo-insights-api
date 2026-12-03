@@ -22,20 +22,22 @@ type characterization struct {
 }
 
 type inventoryEntry struct {
-	Sector   string           `json:"sector"`
-	Hazard   string           `json:"hazard"`
-	Revision int              `json:"revision"`
-	Fields   characterization `json:"fields"`
-	Author   string           `json:"author"`
-	At       time.Time        `json:"at"`
+	Preliminary         string           `json:"preliminary,omitempty"`
+	PreliminaryLocation string           `json:"preliminaryLocation,omitempty"`
+	Sector              string           `json:"sector"`
+	Hazard              string           `json:"hazard"`
+	Revision            int              `json:"revision"`
+	Fields              characterization `json:"fields"`
+	Author              string           `json:"author"`
+	At                  time.Time        `json:"at"`
 }
 
 func loadInventory(ctx context.Context, tx pgx.Tx, cycle pgtype.UUID, history bool) ([]inventoryEntry, error) {
 	rows, err := tx.Query(ctx, `WITH versions AS (
         SELECT e.*,row_number() OVER (PARTITION BY sector_id,hazard ORDER BY revision DESC) AS position
         FROM rumo.inventory_entries e WHERE cycle_id=$1
-    ) SELECT COALESCE(e.sector_id::text,''),e.hazard,e.revision,e.characterization,p.name,e.recorded_at
-        FROM versions e JOIN rumo.accounts a ON a.id=e.author_id JOIN rumo.people p ON p.id=a.person_id
+    ) SELECT COALESCE(e.preliminary_id::text,''),COALESCE(h.location_activity,''),COALESCE(e.sector_id::text,''),e.hazard,e.revision,e.characterization,p.name,e.recorded_at
+        FROM versions e LEFT JOIN rumo.preliminary_hazards h ON h.id=e.preliminary_id AND h.cycle_id=e.cycle_id JOIN rumo.accounts a ON a.id=e.author_id JOIN rumo.people p ON p.id=a.person_id
         WHERE $2 OR position=1 ORDER BY e.id DESC`, cycle, history)
 	if err != nil {
 		return nil, err
@@ -59,6 +61,7 @@ func (a assessment) hazard(sector, name string) *risk {
 
 func (api demoAPI) saveInventory(w http.ResponseWriter, r *http.Request) {
 	var in struct {
+		Preliminary    *pgtype.UUID
 		Sector, Hazard string
 		Revision       int
 		Fields         characterization
@@ -94,8 +97,18 @@ func (api demoAPI) saveInventory(w http.ResponseWriter, r *http.Request) {
 		if current != in.Revision {
 			return cycleError("O inventário foi alterado. Consulte a nova revisão antes de salvar.")
 		}
-		_, err = tx.Exec(ctx, `INSERT INTO rumo.inventory_entries(organization_id,cycle_id,sector_id,hazard,revision,characterization,author_id)
-            VALUES($1,$2,NULLIF($3::text,'')::uuid,$4,$5,$6,$7)`, ac.org, ac.cycle, in.Sector, in.Hazard, current+1, f, ac.actor)
+		if in.Preliminary != nil {
+			var found bool
+			err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM rumo.preliminary_hazards WHERE cycle_id=$1 AND id=$2)`, ac.cycle, in.Preliminary).Scan(&found)
+			if err != nil {
+				return err
+			}
+			if !found {
+				return pgx.ErrNoRows
+			}
+		}
+		_, err = tx.Exec(ctx, `INSERT INTO rumo.inventory_entries(organization_id,cycle_id,sector_id,hazard,revision,characterization,author_id,preliminary_id)
+            VALUES($1,$2,NULLIF($3::text,'')::uuid,$4,$5,$6,$7,$8)`, ac.org, ac.cycle, in.Sector, in.Hazard, current+1, f, ac.actor, in.Preliminary)
 		if err != nil {
 			return err
 		}
