@@ -19,6 +19,7 @@ import (
 )
 
 var demoSubjects = map[string]string{
+	"rumo-demo-curator":     "library-curator",
 	"rumo-demo-carlos":      "carlos-alfa",
 	"rumo-demo-joana":       "joana-alfa",
 	"rumo-demo-admin":       "rumo-admin",
@@ -63,6 +64,12 @@ func mountDemo(ctx context.Context, r chi.Router, db *pgxpool.Pool, frontendOrig
 			r.Post("/organizations/{id}/cycles/{cycleID}/assessment/reviews", api.reviewRisk)
 			r.Post("/organizations/{id}/cycles/{cycleID}/assessment/actions/{actionID}", api.updateReportAction)
 			r.Get("/organizations/{id}/cycles/{cycleID}/assessment/actions/{actionID}/evidence", api.actionEvidence)
+			r.Get("/library/catalog", api.libraryCatalog)
+			r.Get("/library/curation", api.libraryDesk)
+			r.Post("/library/curation/{contributionID}", api.reviewContribution)
+			r.Get("/organizations/{id}/library", api.libraryDesk)
+			r.Post("/organizations/{id}/library", api.offerContribution)
+			r.Post("/organizations/{id}/library/{contributionID}", api.reviewContribution)
 			r.Get("/organizations/{id}/comparisons", api.comparisonCycles)
 			r.Get("/organizations/{id}/comparisons/{baseline}/{followup}", api.compareCycles)
 			r.Post("/organizations/{id}/comparisons/{baseline}/{followup}", api.compareCycles)
