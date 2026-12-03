@@ -141,6 +141,8 @@ O diretório responde à busca por nome com ou sem acento, CNPJ ou código e cal
 
 Na trilha de auditoria, empresa, gestão da parceira e comercial recebem projeções próprias. O aceite passou de uma página, filtrou por pessoa, ação e período de Fortaleza e comparou todas as chaves da consulta com o CSV. O PDF foi aberto pelo Poppler e continha os valores anteriores e novos das mudanças de marca. O aditivo contratual preservou o limite de 10 e o novo limite de 15 elegíveis. [Aceite da auditoria](../tests/auditoria_demo.py)
 
+O D1 agora usa duas empresas no aceite documental. A Alfa gera os anexos Word e Excel do percurso PGR. A Beta registra a dispensa, recupera a AEP original e emite o extrato PDF com seu nome, setor, responsável e ação. A credencial da Alfa recebeu 404 ao tentar baixar o PDF da Beta. [Aceite dos dois percursos](../tests/documentos_demo.py)
+
 ## 3. Empresa, pessoas e coleta
 
 **Cadastro e carteira.** Manter identificadores estáveis para empresa, unidade, setor, função, pessoa e ciclo. Versionar população elegível, abrangência, grupos de exposição opcionais e responsáveis. Avisar sobre sobreposição de grupos ou de ciclos. Contar a pessoa uma vez no agregado sem exigir lista nominal de trabalhadores para responder. Permitir reavaliação localizada e consulta ao histórico após renomeação, desativação ou transferência autorizada.

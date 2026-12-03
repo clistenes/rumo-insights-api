@@ -14,7 +14,7 @@ import uuid
 
 import plano_demo
 from apuracao_demo import TECH, download
-from coleta_demo import ADMIN, BETA, RH
+from coleta_demo import ADMIN, ALFA, BETA, RH
 
 
 class Documentos(unittest.TestCase):
@@ -53,55 +53,55 @@ class Documentos(unittest.TestCase):
             self.assertEqual(download(file,ADMIN),(200,contents))
 
     def test_extrato_da_dispensa_preserva_versao(self):
-        root=self.cycle("Extrato da dispensa")
+        root=self.cycle("Extrato da dispensa · Beta",collection=ALFA.replace("000002/cycles","000003/cycles"),owner=BETA)
         path=root+"/documents"
-        self.expect(204,path+"/pathway",ADMIN,"POST",{"pathway":"dispensa","grounds":"Referência fictícia","revision":0})
+        self.expect(204,path+"/pathway",BETA,"POST",{"pathway":"dispensa","grounds":"Referência fictícia","revision":0})
         generation={"id":str(uuid.uuid4()),"pathwayRevision":1}
-        self.expect(409,path+"/plan",ADMIN,"POST",generation)
-        self.expect(204,path+"/aep",ADMIN,"POST",{"id":str(uuid.uuid4()),"pathwayRevision":1,
+        self.expect(409,path+"/plan",BETA,"POST",generation)
+        self.expect(204,path+"/aep",BETA,"POST",{"id":str(uuid.uuid4()),"pathwayRevision":1,
             "title":"Avaliação de origem","file":{"name":"aep.txt","data":"QUVQ"}})
-        plan=self.expect(200,root+"/plan",ADMIN)
-        owner=next(p for p in plan["candidates"] if p["name"].startswith("Joana"))
+        plan=self.expect(200,root+"/plan",BETA)
+        owner=next(p for p in plan["candidates"] if p["name"]=="Administradora Beta")
         sector=plan["sectors"][0]
         measure={"id":str(uuid.uuid4()),"decision":"create","title":"Distribuir demandas","revision":0}
-        self.expect(204,root+"/prevention/decisions",ADMIN,"POST",measure)
+        self.expect(204,root+"/prevention/decisions",BETA,"POST",measure)
         row={"id":str(uuid.uuid4()),"measure":measure["id"],"sector":sector["id"],"accounts":[owner["id"]],
              "due":"2028-06-15","status":"completed","started":"2026-12-01","finished":"2026-12-02",
              "proof":{"name":"privado.txt","data":"QUVQ"},"revision":0}
-        self.expect(204,root+"/plan/executions",ADMIN,"POST",row)
-        for auth in (TECH,BETA,RH):
+        self.expect(204,root+"/plan/executions",BETA,"POST",row)
+        for auth in (TECH,ADMIN,RH):
             self.expect(404,path+"/plan",auth,"POST",generation)
         for _ in range(2):
-            self.expect(204,path+"/plan",ADMIN,"POST",generation)
-        doc,=[d for d in self.expect(200,path,ADMIN)["documents"] if d["kind"]=="plan"]
+            self.expect(204,path+"/plan",BETA,"POST",generation)
+        doc,=[d for d in self.expect(200,path,BETA)["documents"] if d["kind"]=="plan"]
         file=path+"/"+doc["id"]+"/pdf"
-        code,pdf=download(file,ADMIN)
+        code,pdf=download(file,BETA)
         self.assertEqual(code,200)
         self.assertEqual(hashlib.sha256(pdf).hexdigest(),doc["formats"][0]["sha256"])
         body=subprocess.run(["pdftotext","-","-"],input=pdf,capture_output=True,check=True).stdout.decode()
-        for expected in (owner["name"],sector["name"],"Distribuir demandas","15/06/2028","Registrada","Avaliação de origem"):
+        for expected in ("Empresa Beta",owner["name"],sector["name"],"Distribuir demandas","15/06/2028","Registrada","Avaliação de origem"):
             self.assertIn(expected,body)
         self.assertNotIn("privado.txt",body)
-        self.assertEqual(doc["details"]["counts"],self.expect(200,root+"/plan",ADMIN)["summary"])
+        self.assertEqual(doc["details"]["counts"],self.expect(200,root+"/plan",BETA)["summary"])
         proof={"id":str(uuid.uuid4()),"plan":doc["id"],"measure":measure["id"],"execution":row["id"]}
-        self.expect(204,root+"/plan/executions",ADMIN,"POST",{**row,"revision":1,"proof":{"name":"posterior.txt","data":"QkJC"}})
-        self.expect(404,path+"/evidence",ADMIN,"POST",{**proof,"execution":str(uuid.uuid4())})
+        self.expect(204,root+"/plan/executions",BETA,"POST",{**row,"revision":1,"proof":{"name":"posterior.txt","data":"QkJC"}})
+        self.expect(404,path+"/evidence",BETA,"POST",{**proof,"execution":str(uuid.uuid4())})
         self.expect(404,path+"/evidence",RH,"POST",proof)
         for _ in range(2):
-            self.expect(204,path+"/evidence",ADMIN,"POST",proof)
-        stored=next(d for d in self.expect(200,path,ADMIN)["documents"] if d["kind"]=="evidence")
+            self.expect(204,path+"/evidence",BETA,"POST",proof)
+        stored=next(d for d in self.expect(200,path,BETA)["documents"] if d["kind"]=="evidence")
         self.assertEqual(stored["details"]["executionRevision"],1)
-        self.assertEqual(download(path+"/"+stored["id"]+"/original",ADMIN),(200,b"AEP"))
+        self.assertEqual(download(path+"/"+stored["id"]+"/original",BETA),(200,b"AEP"))
         self.assertEqual(stored["formats"][0]["name"],"privado.txt")
-        self.expect(204,path+"/selection",ADMIN,"POST",{"revision":0,"items":[{"id":stored["id"],"download":True}]})
-        with zipfile.ZipFile(io.BytesIO(download(path+"/selection/archive?revision=1",ADMIN)[1])) as bundle:
+        self.expect(204,path+"/selection",BETA,"POST",{"revision":0,"items":[{"id":stored["id"],"download":True}]})
+        with zipfile.ZipFile(io.BytesIO(download(path+"/selection/archive?revision=1",BETA)[1])) as bundle:
             included,=json.loads(bundle.read("manifesto.json"))["documents"]
             self.assertEqual(included["sources"],[doc["id"]])
             self.assertEqual(bundle.read(included["formats"][0]["entry"]),b"AEP")
-        self.expect(204,root+"/prevention/decisions",ADMIN,"POST",{**measure,"title":"Novo título","revision":1})
-        self.expect(204,path+"/plan",ADMIN,"POST",{**generation,"id":str(uuid.uuid4())})
-        self.assertEqual(download(file,ADMIN),(200,pdf))
-        self.assertEqual(download(file,BETA)[0],404)
+        self.expect(204,root+"/prevention/decisions",BETA,"POST",{**measure,"title":"Novo título","revision":1})
+        self.expect(204,path+"/plan",BETA,"POST",{**generation,"id":str(uuid.uuid4())})
+        self.assertEqual(download(file,BETA),(200,pdf))
+        self.assertEqual(download(file,ADMIN)[0],404)
 
     def test_selecao_de_versoes_e_zip(self):
         path=self.cycle("Apresentação e portabilidade")+"/documents"

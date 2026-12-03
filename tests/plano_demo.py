@@ -15,13 +15,13 @@ from coleta_demo import ADMIN, ALFA, BETA, RH
 class Plano(unittest.TestCase):
     expect = coleta_demo.ColetaDemo.expect
 
-    def cycle(self,name, sectors=None):
+    def cycle(self,name,sectors=None,*,collection=ALFA,owner=ADMIN):
         body={"name":name,"purpose":"Plano fictício","eligible":10,"matrixSize":4,
               "deadline":(datetime.now(timezone.utc)+timedelta(days=3)).isoformat()}
         if sectors:
             body["sectors"]=sectors
             body["eligible"]=sum(s["eligible"] for s in sectors)
-        return ALFA+"/"+self.expect(201,ALFA,ADMIN,"POST",body)["id"]
+        return collection+"/"+self.expect(201,collection,owner,"POST",body)["id"]
 
     def test_biblioteca_decisoes_e_reavaliacao(self):
         first=self.cycle("Plano de prevenção")
