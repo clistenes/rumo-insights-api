@@ -118,3 +118,9 @@ O roteiro do ciclo aceita atividades complementares e alteração de sequência.
 Com as três aplicações e as cargas fictícias em execução, suba a caixa local com `docker compose up -d mailpit`. Na administração da empresa, abra os documentos de um ciclo oficial, salve a seleção de versões e crie um convite com destinatário fictício e validade futura. Abra o e-mail na [caixa de desenvolvimento](http://localhost:8025), siga o link e solicite o código. A segunda mensagem contém o código de uso único. A caixa recebe as mensagens deste ambiente. O convite e a seleção ficam no PostgreSQL.
 
 A partir deste repositório, `python3 -B tests/convite_documental_demo.py` verifica envio, código incorreto, expiração, consulta de versões, acesso direto ao original, troca de seleção e revogação. O painel do visitante usa a origem da interface configurada em `RUMO_FRONTEND_ORIGIN`.
+
+### Conferir a publicação de tutoriais
+
+Com as seis cargas fictícias aplicadas, a Administração Rumo edita o acervo em **Gestão de tutoriais e vídeos**. O rascunho conserva a edição já publicada para os leitores até que a nova versão seja publicada. A empresa encontra a transcrição em **Ajuda** e, quando há etapa associada, na Jornada. O aceite local é `python3 -B tests/ajuda_demo.py`.
+
+O player dos tutoriais operacionais carrega a referência externa do YouTube por escolha do leitor. Para material técnico, a configuração inicial permite publicar a transcrição protegida pelo contrato. O campo opcional `RUMO_PRIVATE_MEDIA_HOST` admite um hostname HTTPS de mídia privada. O operador precisa conferir que o provedor exige autenticação e controla cada acesso ao vídeo antes de configurar o hostname. A homologação com esse provedor permanece pendente.

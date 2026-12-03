@@ -18,6 +18,7 @@ services:
       PGUSER: rumo_dev
       PGPASSWORD: ${RUMO_DB_PASSWORD:-rumo_dev_local}
       PGSSLMODE: disable
+      RUMO_PRIVATE_MEDIA_HOST: ${RUMO_PRIVATE_MEDIA_HOST:-}
       FRONTEND_ORIGIN: ${RUMO_FRONTEND_ORIGIN:-http://localhost:3000}
     ports:
       - "127.0.0.1:${RUMO_API_PORT:-8080}:8080"
