@@ -19,6 +19,7 @@ import (
 )
 
 var demoSubjects = map[string]string{
+	"rumo-demo-method":      "method-editor",
 	"rumo-demo-curator":     "library-curator",
 	"rumo-demo-carlos":      "carlos-alfa",
 	"rumo-demo-joana":       "joana-alfa",
@@ -64,6 +65,10 @@ func mountDemo(ctx context.Context, r chi.Router, db *pgxpool.Pool, frontendOrig
 			r.Post("/organizations/{id}/cycles/{cycleID}/assessment/reviews", api.reviewRisk)
 			r.Post("/organizations/{id}/cycles/{cycleID}/assessment/actions/{actionID}", api.updateReportAction)
 			r.Get("/organizations/{id}/cycles/{cycleID}/assessment/actions/{actionID}/evidence", api.actionEvidence)
+			r.Get("/methods", api.methodRegistry)
+			r.Post("/methods", api.importMethod)
+			r.Post("/methods/{proposalID}", api.editMethod)
+			r.Get("/methods/{proposalID}/sources/{kind}", api.methodSource)
 			r.Get("/library/catalog", api.libraryCatalog)
 			r.Get("/library/curation", api.libraryDesk)
 			r.Post("/library/curation/{contributionID}", api.reviewContribution)

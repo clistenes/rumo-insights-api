@@ -123,6 +123,10 @@ O comparativo usa os instrumentos congelados, os setores divulgáveis em ambos o
 
 Na biblioteca colaborativa, a empresa confere o conteúdo e decide se autoriza o envio. No Firefox, as duas opções começaram desmarcadas e a recusa encerrou a edição sem enviar o texto. O teste HTTP verificou nova autorização para alteração material, revisão humana, publicação com identificador separado, retirada prévia e solicitação de remoção. [Aceite da biblioteca](../tests/biblioteca_demo.py)
 
+A pesquisa pulso aparece no monitoramento com a indicação “previsto” da V8. O banco conserva a abrangência, a periodicidade, a medida e a versão de cada pergunta do planejamento. O teste confere o isolamento entre empresas e a aprovação das perguntas complementares. [Teste do planejamento de pulso](../../bd/tests/pulso.sql)
+
+Na governança metodológica, a administração importa os originais, identifica os direitos de uso e confere itens, dimensões, regras e gabaritos. Fontes estruturadas em JSON preenchem o rascunho localmente. Para outros formatos, a equipe registra a definição no formulário. A publicação no catálogo técnico exige que outra pessoa revise a versão e que o motor reproduza os gabaritos. O aceite recuperou o original pelo hash e verificou os bloqueios por manual ausente, fórmula incompatível e resultado divergente. Os ciclos COPSOQ continuam usando sua versão específica. A homologação independente e o uso de outros métodos em coletas são verificações distintas. [Aceite da governança](../tests/governanca_metodo_demo.py)
+
 ## 3. Empresa, pessoas e coleta
 
 **Cadastro e carteira.** Manter identificadores estáveis para empresa, unidade, setor, função, pessoa e ciclo. Versionar população elegível, abrangência, grupos de exposição opcionais e responsáveis. Avisar sobre sobreposição de grupos ou de ciclos. Contar a pessoa uma vez no agregado sem exigir lista nominal de trabalhadores para responder. Permitir reavaliação localizada e consulta ao histórico após renomeação, desativação ou transferência autorizada.
