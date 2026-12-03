@@ -87,6 +87,7 @@ func configureLogin(ctx context.Context, r chi.Router, db *pgxpool.Pool, c login
 	r.Route("/auth", func(r chi.Router) {
 		r.Use(login.origins)
 		methodDesk{authorize: login.authorizeMethod}.routes(r)
+		methodDesk{authorize: login.authorizeMethod}.nativeRoutes(r)
 		r.Route("/guests", login.documentGuestRoutes)
 		r.Options("/*", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(204) })
 		r.Post("/login", login.begin)

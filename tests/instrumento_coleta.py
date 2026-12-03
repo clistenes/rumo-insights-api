@@ -22,6 +22,7 @@ class InstrumentoColeta(unittest.TestCase):
         expected["textos"] = {key: value for key, _, value in re.findall(r"(\w+):([`'])(.*?)\2", texts, re.S)}
         stored = json.loads(SEED.read_text(encoding="utf-8").split("$instrumento$")[1])
         self.assertEqual(expected, stored)
+        self.assertEqual(expected, json.loads((API_ROOT / "cmd/api/instrument_v8112.json").read_bytes()))
         self.assertEqual(len(stored["itens"]), 40)
         self.assertEqual(len(stored["escalas"]), 7)
         self.assertEqual([q["id"] for q in stored["abertas"]], ["OBS", "AB1"])

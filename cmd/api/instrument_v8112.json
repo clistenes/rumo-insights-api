@@ -1,0 +1,440 @@
+{
+  "itens": [
+    {
+      "id": "1A",
+      "texto": "Você atrasa a entrega do seu trabalho?",
+      "escala": "frequencia",
+      "valor_maximo": 4,
+      "antes": "Por favor, escolha a resposta que mais descreve seu ambiente psicossocial de trabalho."
+    },
+    {
+      "id": "1B",
+      "texto": "O tempo para realizar as suas tarefas no trabalho é suficiente?",
+      "escala": "frequencia_invertida",
+      "valor_maximo": 4
+    },
+    {
+      "id": "2A",
+      "texto": "É necessário manter um ritmo acelerado no trabalho?",
+      "escala": "frequencia",
+      "valor_maximo": 4
+    },
+    {
+      "id": "2B",
+      "texto": "Você trabalha em ritmo acelerado ao longo de toda jornada?",
+      "escala": "frequencia",
+      "valor_maximo": 4
+    },
+    {
+      "id": "3A",
+      "texto": "Seu trabalho coloca você em situações emocionalmente desgastantes?",
+      "escala": "frequencia",
+      "valor_maximo": 4
+    },
+    {
+      "id": "3B",
+      "texto": "Você tem que lidar com os problemas pessoais de outras pessoas como parte do seu trabalho?",
+      "escala": "frequencia",
+      "valor_maximo": 4
+    },
+    {
+      "id": "4A",
+      "texto": "Você tem um alto grau de influência nas decisões sobre o seu trabalho?",
+      "escala": "frequencia",
+      "valor_maximo": 4
+    },
+    {
+      "id": "4B",
+      "texto": "Você pode interferir na quantidade de trabalho atribuída a você?",
+      "escala": "frequencia",
+      "valor_maximo": 4
+    },
+    {
+      "id": "5A",
+      "texto": "Você tem a possibilidade de aprender coisas novas através do seu trabalho?",
+      "escala": "grau",
+      "valor_maximo": 4
+    },
+    {
+      "id": "5B",
+      "texto": "O seu trabalho exige que você tome iniciativas?",
+      "escala": "grau",
+      "valor_maximo": 4
+    },
+    {
+      "id": "6A",
+      "texto": "O seu trabalho é significativo?",
+      "escala": "grau",
+      "valor_maximo": 4
+    },
+    {
+      "id": "6B",
+      "texto": "Você sente que o trabalho que você faz é importante?",
+      "escala": "grau",
+      "valor_maximo": 4
+    },
+    {
+      "id": "7A",
+      "texto": "Você sente que o seu local de trabalho é muito importante para você?",
+      "escala": "grau",
+      "valor_maximo": 4
+    },
+    {
+      "id": "7B",
+      "texto": "Você recomendaria a um amigo que se candidatasse a uma vaga no seu local de trabalho?",
+      "escala": "grau",
+      "valor_maximo": 4
+    },
+    {
+      "id": "8A",
+      "texto": "No seu local de trabalho, você é informado antecipadamente sobre decisões importantes, mudanças ou planos para o futuro?",
+      "escala": "grau",
+      "valor_maximo": 4
+    },
+    {
+      "id": "8B",
+      "texto": "Você recebe toda a informação necessária para fazer bem o seu trabalho?",
+      "escala": "grau",
+      "valor_maximo": 4
+    },
+    {
+      "id": "9A",
+      "texto": "O seu trabalho é reconhecido e valorizado pelos seus superiores?",
+      "escala": "grau",
+      "valor_maximo": 4
+    },
+    {
+      "id": "9B",
+      "texto": "Você é tratado de forma justa no seu local de trabalho?",
+      "escala": "grau",
+      "valor_maximo": 4
+    },
+    {
+      "id": "10A",
+      "texto": "O seu trabalho tem objetivos/metas claros(as)?",
+      "escala": "grau",
+      "valor_maximo": 4
+    },
+    {
+      "id": "10B",
+      "texto": "Você sabe exatamente o que se espera de você no trabalho?",
+      "escala": "grau",
+      "valor_maximo": 4
+    },
+    {
+      "id": "11A",
+      "texto": "Você diria que o seu superior imediato dá alta prioridade para a satisfação com trabalho?",
+      "escala": "grau",
+      "valor_maximo": 4
+    },
+    {
+      "id": "11B",
+      "texto": "Você diria que o seu superior imediato é bom no planejamento do trabalho?",
+      "escala": "grau",
+      "valor_maximo": 4
+    },
+    {
+      "id": "12A",
+      "texto": "Com que frequência o seu superior imediato está disposto a ouvir os seus problemas no trabalho?",
+      "escala": "frequencia",
+      "valor_maximo": 4
+    },
+    {
+      "id": "12B",
+      "texto": "Com que frequência você recebe ajuda e suporte do seu superior imediato?",
+      "escala": "frequencia",
+      "valor_maximo": 4
+    },
+    {
+      "id": "13",
+      "texto": "Qual o seu nível de satisfação com o seu trabalho como um todo, considerando todos os aspectos?",
+      "escala": "satisfacao",
+      "valor_maximo": 3
+    },
+    {
+      "id": "14A",
+      "texto": "Você sente que o seu trabalho consome tanto sua energia que ele tem um efeito negativo na sua vida particular?",
+      "escala": "conflito",
+      "valor_maximo": 3,
+      "antes": "As próximas duas perguntas são sobre a forma como o seu trabalho afeta a sua vida particular e familiar."
+    },
+    {
+      "id": "14B",
+      "texto": "Você sente que o seu trabalho ocupa tanto tempo que ele tem um efeito negativo na sua vida particular?",
+      "escala": "conflito",
+      "valor_maximo": 3
+    },
+    {
+      "id": "15A",
+      "texto": "Você pode confiar nas informações que vêm dos seus superiores?",
+      "escala": "grau",
+      "valor_maximo": 4,
+      "antes": "As próximas quatro perguntas não são sobre o seu próprio trabalho, mas sobre a empresa em que você trabalha."
+    },
+    {
+      "id": "15B",
+      "texto": "Os seus superiores confiam que os funcionários farão bem seu trabalho?",
+      "escala": "grau",
+      "valor_maximo": 4
+    },
+    {
+      "id": "16A",
+      "texto": "Os conflitos são resolvidos de forma justa?",
+      "escala": "grau",
+      "valor_maximo": 4
+    },
+    {
+      "id": "16B",
+      "texto": "O trabalho é distribuído de forma justa?",
+      "escala": "grau",
+      "valor_maximo": 4
+    },
+    {
+      "id": "17",
+      "texto": "Em geral, você diria que a sua saúde é:",
+      "escala": "saude",
+      "valor_maximo": 4,
+      "antes": "As próximas cinco perguntas são sobre a sua própria saúde e bem-estar. Por favor, tente não distinguir entre sintomas que são causados pelo trabalho e sintomas que se devem a outras causas. Descreva como você está no geral. As perguntas são sobre a sua saúde e bem-estar nas últimas quatro semanas:"
+    },
+    {
+      "id": "18A",
+      "texto": "Com que frequência você tem se sentido fisicamente esgotado?",
+      "escala": "frequencia",
+      "valor_maximo": 4
+    },
+    {
+      "id": "18B",
+      "texto": "Com que frequência você tem se sentido emocionalmente esgotado?",
+      "escala": "frequencia",
+      "valor_maximo": 4
+    },
+    {
+      "id": "19A",
+      "texto": "Com que frequência você tem se sentido estressado?",
+      "escala": "frequencia",
+      "valor_maximo": 4
+    },
+    {
+      "id": "19B",
+      "texto": "Com que frequência você tem se sentido irritado?",
+      "escala": "frequencia",
+      "valor_maximo": 4
+    },
+    {
+      "id": "20",
+      "texto": "Você foi exposto a atenção sexual indesejada no seu local de trabalho durante os últimos 12 meses?",
+      "escala": "exposicao",
+      "valor_maximo": 4,
+      "comp": [
+        "Colegas",
+        "Gerente, supervisor",
+        "Subordinados",
+        "Clientes, fregueses, pacientes"
+      ]
+    },
+    {
+      "id": "21",
+      "texto": "Você foi exposto a ameaças de violência no seu local de trabalho nos últimos 12 meses?",
+      "escala": "exposicao",
+      "valor_maximo": 4,
+      "comp": [
+        "Colegas",
+        "Gerente, supervisor",
+        "Subordinados",
+        "Clientes, fregueses, pacientes"
+      ]
+    },
+    {
+      "id": "22",
+      "texto": "Você foi exposto a violência física em seu local de trabalho durante os últimos 12 meses?",
+      "escala": "exposicao",
+      "valor_maximo": 4,
+      "comp": [
+        "Colegas",
+        "Gerente, supervisor",
+        "Subordinados",
+        "Clientes, fregueses, pacientes"
+      ]
+    },
+    {
+      "id": "23",
+      "texto": "Você foi exposto a “bullying” no seu local de trabalho nos últimos 12 meses?",
+      "escala": "exposicao",
+      "valor_maximo": 4,
+      "antes": "“Bullying” significa que uma pessoa é repetidamente exposta a tratamento desagradável ou degradante, do qual a vítima tem dificuldade para se defender.",
+      "comp": [
+        "Colegas",
+        "Gerente, supervisor",
+        "Subordinados",
+        "Clientes, fregueses, pacientes"
+      ]
+    }
+  ],
+  "escalas": {
+    "frequencia": [
+      {
+        "rotulo": "Sempre",
+        "valor": 4
+      },
+      {
+        "rotulo": "Frequentemente",
+        "valor": 3
+      },
+      {
+        "rotulo": "Às vezes",
+        "valor": 2
+      },
+      {
+        "rotulo": "Raramente",
+        "valor": 1
+      },
+      {
+        "rotulo": "Nunca",
+        "valor": 0
+      }
+    ],
+    "frequencia_invertida": [
+      {
+        "rotulo": "Sempre",
+        "valor": 0
+      },
+      {
+        "rotulo": "Frequentemente",
+        "valor": 1
+      },
+      {
+        "rotulo": "Às vezes",
+        "valor": 2
+      },
+      {
+        "rotulo": "Raramente",
+        "valor": 3
+      },
+      {
+        "rotulo": "Nunca",
+        "valor": 4
+      }
+    ],
+    "grau": [
+      {
+        "rotulo": "Em grande parte",
+        "valor": 4
+      },
+      {
+        "rotulo": "Em boa parte",
+        "valor": 3
+      },
+      {
+        "rotulo": "De certa forma",
+        "valor": 2
+      },
+      {
+        "rotulo": "Pouco",
+        "valor": 1
+      },
+      {
+        "rotulo": "Muito pouco",
+        "valor": 0
+      }
+    ],
+    "satisfacao": [
+      {
+        "rotulo": "Muito satisfeito",
+        "valor": 3
+      },
+      {
+        "rotulo": "Satisfeito",
+        "valor": 2
+      },
+      {
+        "rotulo": "Insatisfeito",
+        "valor": 1
+      },
+      {
+        "rotulo": "Muito insatisfeito",
+        "valor": 0
+      }
+    ],
+    "conflito": [
+      {
+        "rotulo": "Sim, com certeza",
+        "valor": 3
+      },
+      {
+        "rotulo": "Sim, até certo ponto",
+        "valor": 2
+      },
+      {
+        "rotulo": "Sim, mas muito pouco",
+        "valor": 1
+      },
+      {
+        "rotulo": "Não, realmente não",
+        "valor": 0
+      }
+    ],
+    "saude": [
+      {
+        "rotulo": "Excelente",
+        "valor": 4
+      },
+      {
+        "rotulo": "Muito boa",
+        "valor": 3
+      },
+      {
+        "rotulo": "Boa",
+        "valor": 2
+      },
+      {
+        "rotulo": "Razoável",
+        "valor": 1
+      },
+      {
+        "rotulo": "Ruim",
+        "valor": 0
+      }
+    ],
+    "exposicao": [
+      {
+        "rotulo": "Sim, diariamente",
+        "valor": 4
+      },
+      {
+        "rotulo": "Sim, semanalmente",
+        "valor": 3
+      },
+      {
+        "rotulo": "Sim, mensalmente",
+        "valor": 2
+      },
+      {
+        "rotulo": "Sim, poucas vezes",
+        "valor": 1
+      },
+      {
+        "rotulo": "Não",
+        "valor": 0
+      }
+    ]
+  },
+  "abertas": [
+    {
+      "id": "OBS",
+      "texto": "Escreva sobre as suas condições de trabalho, estresse, saúde, etc."
+    },
+    {
+      "id": "AB1",
+      "texto": "Que sugestões você daria para melhorar as condições e o ambiente de trabalho?"
+    }
+  ],
+  "abertas_antes": "As duas perguntas a seguir são abertas e opcionais. Se quiser, escreva com suas palavras. Para proteger o anonimato, não escreva nomes de pessoas.",
+  "textos": {
+    "abertura": "Queremos conhecer seu dia a dia de trabalho\nVocê está convidado(a) a responder um questionário sobre seu dia a dia de trabalho, considerando aspectos como o ritmo, as tarefas, o ambiente, as relações com as pessoas e como essas condições podem afetar sua saúde e seu bem-estar.\n\nO objetivo é identificar situações que merecem atenção, compreender o que está funcionando bem e orientar ações de prevenção e melhoria.\n\nA avaliação é sobre as condições de trabalho, não sobre você.\n\nSua participação é voluntária e anônima. Não solicitamos nome, e-mail ou matrícula. As respostas são protegidas por um sistema que não permite o acesso a respostas individuais. Os resultados são apresentados apenas de forma agrupada, considerando grupos com pelo menos cinco participantes.\n\nResponda com sinceridade, considerando sua experiência no trabalho. Não existem respostas certas ou erradas.\n\nInformações importantes\n* Tempo estimado: aproximadamente 15 minutos. Procure responder de uma só vez.\n* Resultados: os resultados gerais serão compartilhados com os trabalhadores conforme os procedimentos de comunicação da empresa.\n* Saúde e segurança: esta pesquisa integra as ações de saúde e segurança no trabalho, no contexto das Normas Regulamentadoras NR-1 e NR-17.\n\nPara conhecer todas as informações sobre sua participação, privacidade e utilização dos resultados, acesse o Termo de Participação Voluntária e Informações de Privacidade.\n[Ler o Termo de Participação Voluntária e Informações de Privacidade]\n\nSua participação contribui para um ambiente de trabalho mais saudável e seguro.",
+    "termoTitulo": "Termo de Participação Voluntária e Informações de Privacidade",
+    "termo": "**TERMO DE PARTICIPAÇÃO**\n\n**Avaliação de Fatores de Risco Psicossociais Relacionados ao Trabalho**\n\n**Plataforma: Rumo Insights**\n\n**1. Objetivo da pesquisa**\n\nEsta pesquisa tem como objetivo conhecer as condições e a organização do trabalho, identificando situações que merecem atenção, compreender o que está funcionando bem e orientar ações de prevenção e melhoria.\n\nA avaliação integra as ações de Saúde e Segurança no Trabalho, no contexto das Normas Regulamentadoras NR-1 e NR-17.\n\nOs resultados poderão contribuir para a identificação e avaliação de riscos, o planejamento de medidas preventivas e o acompanhamento das condições de trabalho.\n\n**Esta pesquisa não é uma avaliação individual de desempenho, exame médico ou diagnóstico psicológico.** Seu foco está nas condições em que o trabalho é realizado.\n\n**2. Participação voluntária**\n\nSua participação é livre e voluntária.\n\nVocê pode escolher não participar, sem sofrer penalidades, constrangimentos ou prejuízos profissionais por essa decisão.\n\nO preenchimento leva aproximadamente 15 minutos.\n\nNão existem respostas certas ou erradas. Responda com sinceridade, considerando sua experiência real no trabalho.\n\n**3. Anonimato e proteção das respostas**\n\n**Sua participação é anônima.**\n\nNão solicitamos nome, e-mail, matrícula ou outras informações de identificação pessoal direta.\n\nA plataforma Rumo Insights adota mecanismos de proteção que impedem a identificação dos participantes e o acesso às respostas individuais.\n\nOs resultados são apresentados exclusivamente de forma agrupada, considerando grupos com pelo menos cinco participantes.\n\nA plataforma impede a identificação indireta por meio de cruzamentos de informações, filtros ou características dos grupos.\n\nGestores, lideranças e representantes da empresa não têm acesso às respostas individuais.\n\n**4. Informações coletadas**\n\nO questionário aborda diferentes aspectos do trabalho, incluindo:\n\n- Ritmo, volume de atividades e exigências do trabalho.\n- Autonomia, organização das tarefas e responsabilidades.\n- Relações profissionais, liderança e apoio recebido.\n- Reconhecimento, justiça e respeito.\n- Relação entre trabalho e vida pessoal.\n- Percepções sobre saúde, estresse, satisfação e bem-estar.\n- Situações de violência, assédio ou conflitos no trabalho.\n\nPoderão ser solicitadas informações gerais, como setor, função ou unidade, para permitir a análise das condições de trabalho de diferentes grupos.\n\nEssas informações serão utilizadas respeitando os mecanismos de anonimato da plataforma.\n\nQuando houver perguntas abertas, evite mencionar nomes ou detalhes que possam identificar você ou outras pessoas.\n\n**5. Utilização dos resultados**\n\nOs resultados serão utilizados para:\n\n- Identificar situações de trabalho que necessitam de atenção.\n- Reconhecer condições favoráveis à saúde e ao bem-estar.\n- Orientar ações de prevenção e melhoria.\n- Apoiar a gestão dos riscos relacionados ao trabalho.\n- Acompanhar mudanças e avaliar a efetividade das ações implementadas.\n\n**As informações não serão utilizadas para avaliações individuais de desempenho, punições, decisões disciplinares ou classificação pessoal dos trabalhadores.**\n\nOs resultados gerais serão compartilhados com os trabalhadores conforme os procedimentos de comunicação definidos pela empresa.\n\nA pesquisa não substitui os canais formais de denúncia, os procedimentos de investigação de situações de violência ou assédio, nem os atendimentos de saúde.\n\n**6. Privacidade e tratamento das informações**\n\nA coleta e o tratamento das informações observarão as disposições aplicáveis da Lei Geral de Proteção de Dados Pessoais — LGPD (Lei nº 13.709/2018).\n\nA plataforma adota medidas técnicas e administrativas para proteger as informações contra acessos não autorizados, divulgação indevida, alteração ou utilização incompatível com os objetivos da pesquisa.\n\nO acesso aos sistemas e aos resultados é restrito aos profissionais autorizados, conforme suas responsabilidades.\n\nAs informações serão utilizadas para as finalidades descritas neste termo.\n\nOs prazos de armazenamento, os procedimentos de eliminação e os eventuais compartilhamentos de dados deverão observar a legislação aplicável e as políticas de privacidade da plataforma e da empresa responsável pela avaliação.\n\nPara esclarecimentos sobre o tratamento de informações pessoais, os participantes poderão utilizar os canais de privacidade disponibilizados pela empresa responsável pela pesquisa.\n\n**7. Possíveis desconfortos**\n\nAlgumas perguntas podem abordar experiências difíceis ou situações desagradáveis vivenciadas no trabalho.\n\nCaso sinta desconforto, você poderá interromper o preenchimento antes de enviar suas respostas.\n\nSe precisar de apoio psicológico, orientação ou desejar comunicar uma situação específica, procure os serviços de saúde ou os canais apropriados disponibilizados pela empresa.\n\nO questionário não é um canal de atendimento individual ou de registro formal de denúncias.\n\n**8. Direitos dos participantes**\n\nVocê tem direito a:\n\n- Receber informações claras sobre os objetivos e procedimentos da pesquisa.\n- Decidir livremente se deseja participar.\n- Ter sua identidade protegida.\n- Conhecer as finalidades de utilização dos resultados.\n- Solicitar esclarecimentos sobre privacidade e proteção das informações.\n- Exercer os direitos previstos na LGPD, quando aplicáveis.\n\nComo as respostas não estão vinculadas à identidade dos participantes, após o envio não é possível localizar ou excluir uma resposta individual específica.\n\n**9. Declaração de ciência e consentimento**\n\nAo clicar no botão **“Iniciar questionário”**, na página inicial do questionário, você confirma que teve acesso a este termo, compreendeu as informações apresentadas e concorda em participar voluntariamente da pesquisa.\n\nSua decisão de participar não autoriza o uso das informações para finalidades diferentes das descritas neste documento.\n\n**Não é necessário assinar este termo nem fornecer dados pessoais de identificação.**\n\n\n**Responsáveis pela avaliação e proteção das informações**\n\nPlataforma: Rumo Insights.\n\nEmpresa responsável pela plataforma: Rumo Saudável, CNPJ 05.159.131/0001-30.\n\nEmpresa responsável pela avaliação: a empresa empregadora que disponibilizou o questionário aos trabalhadores.",
+    "aceite": "Ao clicar em Iniciar questionário, você concorda em participar, conforme o termo.",
+    "botao": "Iniciar questionário",
+    "apoio": "Agradecemos sua participação! Suas respostas vão ajudar a melhorar o trabalho de todos.\n\nSe você está passando por alguma dificuldade no trabalho ou precisa de apoio, procure o RH da sua empresa."
+  }
+}

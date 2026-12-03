@@ -95,6 +95,7 @@ func exerciseMethods(t *testing.T, db *pgxpool.Pool, router http.Handler, issuer
 	if !strings.Contains(call("GET", "", nil, editor, 200), published) {
 		t.Fatal("versão publicada ausente")
 	}
+	published = exerciseNativeMethod(t, db, call, editor, reviewer, client)
 	if _, err := db.Exec(ctx, `UPDATE rumo.access_grants SET revoked_at=clock_timestamp() WHERE account_id=$1 AND role_code='method_reviewer'`, peer); err != nil {
 		t.Fatal(err)
 	}
