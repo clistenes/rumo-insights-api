@@ -86,6 +86,7 @@ func configureLogin(ctx context.Context, r chi.Router, db *pgxpool.Pool, c login
 		oauth: oauth2.Config{ClientID: c.ClientID, ClientSecret: c.Secret, Endpoint: endpoint, RedirectURL: c.API + "/auth/callback", Scopes: []string{oidc.ScopeOpenID}}}
 	r.Route("/auth", func(r chi.Router) {
 		r.Use(login.origins)
+		r.Route("/guests", login.documentGuestRoutes)
 		r.Options("/*", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(204) })
 		r.Post("/login", login.begin)
 		r.Get("/organizations/{id}/invitations", login.invitations)
@@ -107,6 +108,9 @@ func configureLogin(ctx context.Context, r chi.Router, db *pgxpool.Pool, c login
 		r.Get("/organizations/{id}/plans/{cycleID}/prevention", login.plan("measures"))
 		r.Post("/organizations/{id}/plans/{cycleID}/prevention/decisions", login.plan("decision"))
 		r.Post("/organizations/{id}/plans/{cycleID}/prevention/link", login.plan("link"))
+		r.Get("/organizations/{id}/dashboard/{cycleID}/documents/invitations", login.documents("invites"))
+		r.Post("/organizations/{id}/dashboard/{cycleID}/documents/invitations", login.documents("invite"))
+		r.Post("/organizations/{id}/dashboard/{cycleID}/documents/invitations/{inviteID}/revoke", login.documents("revoke"))
 		r.Get("/organizations/{id}/dashboard/{cycleID}/documents/selection", login.documents("selection"))
 		r.Post("/organizations/{id}/dashboard/{cycleID}/documents/selection", login.documents("selection"))
 		r.Get("/organizations/{id}/dashboard/{cycleID}/documents/selection/archive", login.documents("archive"))

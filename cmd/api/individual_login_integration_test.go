@@ -262,7 +262,7 @@ func TestIndividualIdentityFlow(t *testing.T) {
 	t.Run("equipe_do_plano", func(t *testing.T) {
 		exerciseIndividualPlan(t, pool, router, provider.URL, front, org, cycle, account, one, signIn)
 	})
-	t.Run("originais_do_ciclo", func(t *testing.T) { exerciseDocuments(t, pool, router, front, org, cycle, account, one, two) })
+	t.Run("originais_do_ciclo", func(t *testing.T) { exerciseDocuments(t, pool, router, cfg, provider, org, cycle, account, one, two) })
 	file := workspace + "/" + cycle + "/summary/" + summary
 	pdf := call("GET", file, front, one, 200)
 	content, err := io.ReadAll(pdf.Body)

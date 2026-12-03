@@ -14,7 +14,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-func exerciseDocuments(t *testing.T, db *pgxpool.Pool, router http.Handler, front, org, cycle, account string, one, two *http.Cookie) {
+func exerciseDocuments(t *testing.T, db *pgxpool.Pool, router http.Handler, cfg loginConfig, provider *localProvider, org, cycle, account string, one, two *http.Cookie) {
+	front := cfg.Frontend
 	path := "/auth/organizations/" + org + "/dashboard/" + cycle + "/documents"
 	call := func(method, route string, body any, c *http.Cookie, want int) string {
 		t.Helper()
@@ -126,12 +127,13 @@ func exerciseDocuments(t *testing.T, db *pgxpool.Pool, router http.Handler, fron
 	if !original || len(z.File) != 3 {
 		t.Fatal("o ZIP deveria conter dois originais e o manifesto")
 	}
+	exerciseDocumentGuest(t, db, cfg, provider, router, path, one, aep, evidence, plan)
 	if _, err := db.Exec(t.Context(), `UPDATE rumo.cycle_releases SET revoked_at=clock_timestamp() WHERE id=$1`, release); err != nil {
 		t.Fatal(err)
 	}
 	call("GET", "/"+second+"/pdf", nil, two, 404)
 	call("GET", "/"+evidence+"/original", nil, two, 404)
-	call("GET", "/selection/archive?revision=1", nil, two, 409)
+	call("GET", "/selection/archive?revision=2", nil, two, 409)
 	if preview := call("GET", "/selection", nil, one, 200); strings.Contains(preview, evidence) || strings.Contains(preview, second) || !strings.Contains(preview, aep) {
 		t.Fatal("a apresentação manteve documento revogado")
 	}

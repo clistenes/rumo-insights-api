@@ -36,6 +36,7 @@ func (a individualLogin) documents(page string) http.HandlerFunc {
 		var aep AEPOriginal
 		var evidence evidenceSource
 		var selection selectionChange
+		var invitation documentInvitationInput
 		var archive *os.File
 		var expected int
 		defer func() {
@@ -50,6 +51,16 @@ func (a individualLogin) documents(page string) http.HandlerFunc {
 		}
 		var ok bool
 		switch page {
+		case "invite":
+			invitation, ok = readDocumentInvitation(w, r)
+			if !ok {
+				return
+			}
+		case "revoke":
+			if id.Scan(chi.URLParam(r, "inviteID")) != nil {
+				http.NotFound(w, r)
+				return
+			}
 		case "archive":
 			expected, err = strconv.Atoi(r.URL.Query().Get("revision"))
 			if err != nil || expected < 1 {
@@ -110,6 +121,14 @@ func (a individualLogin) documents(page string) http.HandlerFunc {
 				return err
 			}
 			switch page {
+			case "invites":
+				data, err = listDocumentInvitations(ctx, tx, ac.cycle, a.config.Issuer)
+				return err
+			case "invite":
+				_, err = storeDocumentInvitation(ctx, tx, ac, invitation, a.config.Issuer, individualDocumentVisible)
+				return err
+			case "revoke":
+				return revokeDocumentInvitation(ctx, tx, ac, id, a.config.Issuer)
 			case "selection", "archive":
 				if writing {
 					return saveSelection(ctx, tx, ac, selection, individualDocumentVisible)

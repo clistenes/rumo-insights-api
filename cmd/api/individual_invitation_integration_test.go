@@ -7,6 +7,7 @@ import (
 	"crypto/x509"
 	"encoding/json"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/textproto"
@@ -26,11 +27,7 @@ func testEnrollmentMail(t *testing.T, p *localProvider) (*enrollmentMailer, <-ch
 	}
 	t.Cleanup(func() { ln.Close() })
 	messages := make(chan string, 1)
-	go func() {
-		raw, err := ln.Accept()
-		if err != nil {
-			return
-		}
+	serve := func(raw net.Conn) {
 		defer raw.Close()
 		_ = raw.SetDeadline(time.Now().Add(8 * time.Second))
 		c := textproto.NewConn(raw)
@@ -54,6 +51,15 @@ func testEnrollmentMail(t *testing.T, p *localProvider) (*enrollmentMailer, <-ch
 			default:
 				return
 			}
+		}
+	}
+	go func() {
+		for {
+			raw, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			go serve(raw)
 		}
 	}()
 	roots := x509.NewCertPool()

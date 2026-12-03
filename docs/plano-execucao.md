@@ -207,6 +207,8 @@ A prévia autenticada do extrato permite guardar a evidência da execução na p
 
 A administração com acesso individual pode salvar uma seleção por versão, apresentar os documentos para leitura e exportar os originais autorizados para download. O teste abriu o ZIP, conferiu os bytes de dois originais e verificou que a AEP marcada apenas para leitura ficou fora do pacote. Também verificou o conflito entre duas edições e a retirada de acesso quando a liberação de origem foi revogada. [Aceite da pasta individual](../cmd/api/individual_documents_integration_test.go)
 
+No acesso individual, a administração emite e revoga convites externos por versão da seleção. O aceite em instalação local recebeu o link e o código de uso único por SMTP com TLS. O visitante consultou a prévia e baixou o original autorizado. A mesma sessão perdeu o acesso após vencimento, revogação ou substituição da seleção. A fila cancelou um convite ainda pendente cuja seleção já havia mudado. [Aceite do visitante](../cmd/api/document_guest_integration_test.go)
+
 ## 3. Empresa, pessoas e coleta
 
 **Cadastro e carteira.** Manter identificadores estáveis para empresa, unidade, setor, função, pessoa e ciclo. Versionar população elegível, abrangência, grupos de exposição opcionais e responsáveis. Avisar sobre sobreposição de grupos ou de ciclos. Contar a pessoa uma vez no agregado sem exigir lista nominal de trabalhadores para responder. Permitir reavaliação localizada e consulta ao histórico após renomeação, desativação ou transferência autorizada.

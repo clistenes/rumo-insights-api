@@ -54,6 +54,11 @@ func enrollmentMailEnvironment() (*enrollmentMailer, error) {
 }
 
 func (m *enrollmentMailer) deliver(ctx context.Context, to, company, link string, id pgtype.UUID) error {
+	body := fmt.Sprintf("A administração de %s convidou você para acessar a plataforma. Abra o convite e entre no provedor com o e-mail que recebeu esta mensagem.\r\n\r\n%s", company, link)
+	return m.send(ctx, to, "Convite de acesso individual", body, id.String())
+}
+
+func (m *enrollmentMailer) send(ctx context.Context, to, subject, body, messageID string) error {
 	if !inviteAddress(to) {
 		return errors.New("invalid recipient")
 	}
@@ -99,7 +104,7 @@ func (m *enrollmentMailer) deliver(ctx context.Context, to, company, link string
 		return err
 	}
 	fromDomain := m.from[strings.LastIndexByte(m.from, '@')+1:]
-	_, err = fmt.Fprintf(message, "From: Rumo Insights <%s>\r\nTo: %s\r\nDate: %s\r\nMessage-ID: <%s@%s>\r\nSubject: %s\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\nA administração de %s convidou você para acessar a plataforma. Abra o convite e entre no provedor com o e-mail que recebeu esta mensagem.\r\n\r\n%s\r\n", m.from, to, time.Now().UTC().Format(time.RFC1123Z), id.String(), fromDomain, mime.QEncoding.Encode("utf-8", "Convite de acesso individual"), company, link)
+	_, err = fmt.Fprintf(message, "From: Rumo Insights <%s>\r\nTo: %s\r\nDate: %s\r\nMessage-ID: <%s@%s>\r\nSubject: %s\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n%s\r\n", m.from, to, time.Now().UTC().Format(time.RFC1123Z), messageID, fromDomain, mime.QEncoding.Encode("utf-8", subject), body)
 	if err != nil {
 		return err
 	}
@@ -148,6 +153,10 @@ func (a individualLogin) runEnrollmentMail(ctx context.Context) {
 	for ctx.Err() == nil {
 		for i := 0; i < 50 && ctx.Err() == nil; i++ {
 			found, err := a.sendPendingInvitation(ctx)
+			if err == nil {
+				document, mailErr := a.sendPendingDocumentInvitation(ctx)
+				found, err = found || document, mailErr
+			}
 			if err != nil && ctx.Err() == nil {
 				log.Printf("falha ao consultar a fila de convites individuais (%T)", err)
 			}
