@@ -105,6 +105,8 @@ O extrato do Plano em PDF registra a versão do inventário no percurso com PGR 
 
 Na pasta compartilhada, a empresa escolhe cada versão para leitura ou download. A prévia e o ZIP usam a seleção salva. O ZIP contém os originais com download permitido e um manifesto com identificadores, versões e SHA-256. No desenvolvimento, o Mailpit recebeu o link individual e o código de uso único por SMTP. O aceite verificou a leitura, o download permitido, a recusa de código incorreto e a perda de acesso em sessão aberta após vencimento, revogação ou substituição da seleção. [Aceite do convite](../tests/convite_documental_demo.py)
 
+Na conferência de recuperação de 03/12/2026, a restauração em outro PostgreSQL 19 conservou os hashes de 74 arquivos, 68 versões documentais, os vínculos de origem, as permissões da seleção e os 1.179 eventos de ciclo da cópia. No Firefox em janela móvel, o visitante recebeu duas versões e um botão de download. Revogar o convite retirou o conteúdo na reconsulta. [Teste reproduzível de restauração](../../bd/tests/restauracao_documental.py)
+
 O resumo para o comitê conserva a prévia e o PDF original a cada geração. O aceite verificou o texto, a paginação, as datas e a preservação do PDF após a mudança de coordenação.
 
 ## 3. Empresa, pessoas e coleta
