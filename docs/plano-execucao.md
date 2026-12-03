@@ -67,6 +67,14 @@ O encerramento grava a avaliação do COPSOQ II-Br V8.1.12 e os encaminhamentos 
 
 O protótipo de referência usa armazenamento no navegador. Autenticação, e-mail, guarda de originais, IA, assinatura e controle contratual exigem integrações verificadas para operação real. A evolução prevista inclui Central de Aprendizagem, cursos e certificados, pagamentos públicos, integrações avançadas, benchmarking e análises avançadas de retorno financeiro. A venda inicial é assistida.
 
+### Escuta qualitativa das respostas abertas — 03/12/2026
+
+No ambiente de desenvolvimento, cada submissão conta uma vez por tema em todas as perguntas abertas. O agrupamento local usa palavras e expressões inteiras com rótulos neutros. A revisão humana registra a síntese e as fontes consideradas. O texto original permanece no banco da coleta. A consulta da cliente exige liberação da revisão atual. Retirar a liberação ou salvar outra revisão atualiza essa consulta. O escore, a matriz e as ações permanecem calculados a partir de suas fontes próprias.
+
+O aceite HTTP com dados fictícios conferiu o denominador de pessoas que escreveram, o questionário excluído da pontuação, setores com cinco e três pessoas que escreveram, repetição do tema nas duas abertas, proteção do texto original, isolamento entre perfis, revisão concorrente, liberação e retirada. [Aceite da escuta](../tests/escuta_demo.py)
+
+As fontes adicionais atualmente podem ser indicadas pelo revisor. A coleta estruturada dessas fontes, o agrupamento contextual com IA e a homologação humana permanecem em aberto. O agrupamento por palavras-chave identifica menções e requer interpretação da equipe técnica.
+
 ## 3. Empresa, pessoas e coleta
 
 **Cadastro e carteira.** Manter identificadores estáveis para empresa, unidade, setor, função, pessoa e ciclo. Versionar população elegível, abrangência, grupos de exposição opcionais e responsáveis. Avisar sobre sobreposição de grupos ou de ciclos. Contar a pessoa uma vez no agregado sem exigir lista nominal de trabalhadores para responder. Permitir reavaliação localizada e consulta ao histórico após renomeação, desativação ou transferência autorizada.
