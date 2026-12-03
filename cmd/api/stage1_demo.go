@@ -19,6 +19,8 @@ import (
 )
 
 var demoSubjects = map[string]string{
+	"rumo-demo-comercial":       "commercial",
+	"rumo-demo-suporte":         "support",
 	"rumo-demo-gestor-parceira": "partner-admin",
 	"rumo-demo-consultor":       "partner-technical",
 	"rumo-demo-method":          "method-editor",
@@ -147,6 +149,7 @@ func mountDemo(ctx context.Context, r chi.Router, db *pgxpool.Pool, frontendOrig
 			r.Get("/organizations/{id}/cycles", api.cycles)
 			r.Post("/organizations/{id}/cycles", api.createCycle)
 			r.Post("/organizations/{id}/cycles/{cycleID}/{action}", api.changeCycle)
+			r.Get("/directory", api.directory)
 			r.Get("/organizations", api.organizations)
 			r.Post("/organizations", api.createOrganization)
 			r.Get("/organizations/{id}", api.organization)
@@ -263,7 +266,7 @@ type organization struct {
 
 func (api demoAPI) organizations(w http.ResponseWriter, r *http.Request) {
 	rows, err := api.db.Query(r.Context(), accessSQL+
-		`SELECT o.id::text, o.kind, o.name FROM rumo.organizations o WHERE `+visibleOrganization+
+		`SELECT o.id::text, o.kind, o.name FROM rumo.organizations o WHERE `+directoryVisible+
 		` ORDER BY o.name, o.id`, actorID(r))
 	writeRows[organization](w, rows, err)
 }
@@ -275,7 +278,7 @@ func (api demoAPI) organization(w http.ResponseWriter, r *http.Request) {
 	}
 	var org organization
 	err := api.db.QueryRow(r.Context(), accessSQL+
-		`SELECT o.id::text, o.kind, o.name FROM rumo.organizations o WHERE o.id = $2 AND `+visibleOrganization,
+		`SELECT o.id::text, o.kind, o.name FROM rumo.organizations o WHERE o.id = $2 AND `+directoryVisible,
 		actorID(r), id).Scan(&org.ID, &org.Kind, &org.Name)
 	writeOne(w, http.StatusOK, org, err)
 }
@@ -396,7 +399,7 @@ func (api demoAPI) portfolio(w http.ResponseWriter, r *http.Request) {
 		JOIN rumo.organizations p ON p.id = pa.partner_id
 		JOIN rumo.organizations o ON o.id = pa.client_id
 		WHERE pa.revoked_at IS NULL AND NOT pa.white_label AND p.archived_at IS NULL
-			AND EXISTS (SELECT 1 FROM administrator) AND `+visibleOrganization+
+			AND (EXISTS (SELECT 1 FROM administrator) OR `+commercialActor+`) AND `+directoryVisible+
 		` ORDER BY p.name, o.name, pa.id`, actorID(r))
 	writeRows[assignment](w, rows, err)
 }

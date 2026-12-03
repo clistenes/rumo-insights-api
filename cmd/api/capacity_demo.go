@@ -16,12 +16,12 @@ import (
 
 const commercialDay = "(clock_timestamp() AT TIME ZONE 'America/Fortaleza')::date"
 const directContractScope = `SELECT o.id FROM rumo.organizations o WHERE o.id=$2 AND o.kind='client' AND o.archived_at IS NULL
-    AND EXISTS (SELECT FROM administrator) AND NOT EXISTS (SELECT FROM rumo.portfolio_assignments p WHERE p.client_id=o.id AND p.revoked_at IS NULL)`
+    AND (EXISTS (SELECT FROM administrator) OR ` + commercialActor + `) AND NOT EXISTS (SELECT FROM rumo.portfolio_assignments p WHERE p.client_id=o.id AND p.revoked_at IS NULL)`
 
 func (api demoAPI) commercialPlans(w http.ResponseWriter, r *http.Request) {
 	var plans json.RawMessage
 	err := api.db.QueryRow(r.Context(), accessSQL+` SELECT COALESCE(jsonb_agg(jsonb_build_object('id',id,'label',label) ORDER BY label),'[]')
-        FROM rumo.commercial_plans HAVING EXISTS(SELECT FROM administrator)`, actorID(r)).Scan(&plans)
+        FROM rumo.commercial_plans HAVING EXISTS(SELECT FROM administrator) OR `+commercialActor, actorID(r)).Scan(&plans)
 	writeOne(w, 200, plans, err)
 }
 
@@ -37,7 +37,7 @@ func (api demoAPI) addCommercialPlan(w http.ResponseWriter, r *http.Request) {
 	}
 	var id string
 	err := api.db.QueryRow(r.Context(), accessSQL+` INSERT INTO rumo.commercial_plans(label,created_by)
-        SELECT $2,$1 WHERE EXISTS(SELECT FROM administrator) RETURNING id::text`, actorID(r), in.Label).Scan(&id)
+        SELECT $2,$1 WHERE EXISTS(SELECT FROM administrator) OR `+commercialActor+` RETURNING id::text`, actorID(r), in.Label).Scan(&id)
 	writeOne(w, 201, map[string]string{"id": id}, err)
 }
 

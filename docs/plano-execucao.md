@@ -137,6 +137,8 @@ No Firefox, a Beta abriu a orientação em texto de **Preparar uma avaliação**
 
 A gestora da parceira cria a cliente da carteira e atribui cadastro, leitura ou edição técnica a cada consultor, com justificativa e histórico. O aceite A1 alternou a marca, conferiu a ocultação da identidade inclusive no editor de menus, registrou uma caracterização de inventário com o perfil expressamente autorizado e retirou a atribuição. A mesma credencial perdeu a consulta e o download na operação seguinte. A consulta à pasta documental e a liberação da matriz exigem suas próprias permissões. [Aceite da carteira parceira](../tests/carteira_parceira_demo.py)
 
+O diretório responde à busca por nome com ou sem acento, CNPJ ou código e calcula os totais antes da paginação. Sete perfis fictícios participaram do aceite: administração, revisão técnica, comercial, suporte, metodologia, consultor atribuído e cliente. A referência registra sete cenários sem detalhar a massa histórica. O novo teste usa empresas identificadas e de marca própria, compara submissão oficial com teste isolado e confere a omissão dos indicadores técnicos para o comercial. A 390 px, o Firefox localizou a Beta, alternou para cartões e limpou os filtros. [Aceite dos totais e da busca](../tests/diretorio_demo.py)
+
 ## 3. Empresa, pessoas e coleta
 
 **Cadastro e carteira.** Manter identificadores estáveis para empresa, unidade, setor, função, pessoa e ciclo. Versionar população elegível, abrangência, grupos de exposição opcionais e responsáveis. Avisar sobre sobreposição de grupos ou de ciclos. Contar a pessoa uma vez no agregado sem exigir lista nominal de trabalhadores para responder. Permitir reavaliação localizada e consulta ao histórico após renomeação, desativação ou transferência autorizada.
