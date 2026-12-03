@@ -22,7 +22,9 @@ import (
 const documentVisible = `(d.release_id IS NULL OR EXISTS(SELECT FROM rumo.cycle_releases cr
     WHERE cr.id=d.release_id AND cr.organization_id=d.organization_id AND cr.cycle_id=d.cycle_id AND cr.revoked_at IS NULL)) AND NOT EXISTS (SELECT FROM rumo.document_release_dependencies dep
     JOIN rumo.cycle_releases cr ON cr.id=dep.release_id WHERE dep.cycle_id=d.cycle_id AND dep.document_id=d.id
-    AND (cr.revoked_at IS NOT NULL OR cr.cycle_id<>d.cycle_id OR cr.organization_id<>d.organization_id))`
+    AND (cr.revoked_at IS NOT NULL OR cr.cycle_id<>d.cycle_id OR cr.organization_id<>d.organization_id))
+    AND (d.kind NOT IN ('technical_report','executive_report') OR COALESCE((SELECT pub.published FROM rumo.report_publications pub
+       WHERE pub.cycle_id=d.cycle_id AND pub.document_id=d.id ORDER BY revision DESC LIMIT 1),false))`
 
 func (api demoAPI) documents(w http.ResponseWriter, r *http.Request) {
 	var data json.RawMessage
@@ -98,7 +100,7 @@ func saveDocument(ctx context.Context, tx pgx.Tx, ac assessmentAccess, id pgtype
 		return err
 	}
 	_, err = tx.Exec(ctx, `INSERT INTO rumo.cycle_documents(organization_id,cycle_id,id,kind,title,version,pathway_revision,release_id,projection,author_id)
-        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`, ac.org, ac.cycle, id, kind, title, version, pathRevision, release, projection, ac.actor)
+        VALUES($1,$2,$3,$4,$5,$6,NULLIF($7::int,0),$8,$9,$10)`, ac.org, ac.cycle, id, kind, title, version, pathRevision, release, projection, ac.actor)
 	if err != nil {
 		return err
 	}

@@ -23,6 +23,7 @@ var demoSubjects = map[string]string{
 	"rumo-demo-joana":       "joana-alfa",
 	"rumo-demo-admin":       "rumo-admin",
 	"rumo-demo-alfa":        "client-alfa",
+	"rumo-demo-signer-alfa": "signer-alfa",
 	"rumo-demo-review-alfa": "review-alfa",
 	"rumo-demo-rh-alfa":     "rh-alfa",
 	"rumo-demo-beta":        "client-beta",
@@ -68,6 +69,9 @@ func mountDemo(ctx context.Context, r chi.Router, db *pgxpool.Pool, frontendOrig
 			r.Post("/organizations/{id}/cycles/{cycleID}/plan/access", api.planAccess)
 			r.Post("/organizations/{id}/cycles/{cycleID}/plan/executions", api.saveExecution)
 			r.Get("/organizations/{id}/cycles/{cycleID}/plan/executions/{measureID}/{executionID}/evidence", api.executionProof)
+			r.Get("/organizations/{id}/cycles/{cycleID}/reports", api.reportDesk)
+			r.Post("/organizations/{id}/cycles/{cycleID}/reports/publication", api.publishReport)
+			r.Post("/organizations/{id}/cycles/{cycleID}/reports/{kind}", api.changeReport)
 			r.Get("/organizations/{id}/cycles/{cycleID}/documents", api.documents)
 			r.Get("/organizations/{id}/cycles/{cycleID}/documents/invitations", api.inviteList)
 			r.Post("/organizations/{id}/cycles/{cycleID}/documents/invitations", api.createInvite)
