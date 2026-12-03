@@ -221,6 +221,8 @@ As equipes metodológicas com MFA podem guardar os originais de um instrumento, 
 
 A referência COPSOQ II-Br tem um pacote de conferência com questionário, escalas, regras de cálculo, proteção de divulgação, testes e manifesto SHA-256. O aceite comparou os 40 itens, as sete escalas e os textos de apresentação com a V8.1.12, guardou manual e direitos fictícios, exigiu parecer e evidência de uma segunda conta com MFA e recuperou os mesmos bytes após a publicação de teste. A homologação para dados reais continua a cargo da equipe responsável. [Aceite do pacote e da revisão](../cmd/api/native_method_integration_test.go) · [Conferência com a V8](../tests/instrumento_coleta.py)
 
+A administração individual pode preparar um ciclo oficial com a edição publicada do COPSOQ, finalidade, prazo, matriz e população da empresa ou dos setores. No teste, duas sessões recuperaram o mesmo ciclo após repetir a criação. A API recusou um setor externo e uma soma de elegíveis divergente. A Jornada foi iniciada no rascunho, com a coleta ainda fechada. [Aceite da preparação](../cmd/api/individual_cycle_integration_test.go)
+
 ## 3. Empresa, pessoas e coleta
 
 **Cadastro e carteira.** Manter identificadores estáveis para empresa, unidade, setor, função, pessoa e ciclo. Versionar população elegível, abrangência, grupos de exposição opcionais e responsáveis. Avisar sobre sobreposição de grupos ou de ciclos. Contar a pessoa uma vez no agregado sem exigir lista nominal de trabalhadores para responder. Permitir reavaliação localizada e consulta ao histórico após renomeação, desativação ou transferência autorizada.

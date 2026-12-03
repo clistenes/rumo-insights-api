@@ -10,7 +10,6 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -27,24 +26,6 @@ func cycleFailure(w http.ResponseWriter, err error) {
 		return
 	}
 	apiError(w, err)
-}
-
-type sectorPopulation struct {
-	ID       pgtype.UUID `json:"id"`
-	Eligible int32       `json:"eligible"`
-}
-
-func validPopulation(sectors []sectorPopulation, eligible int32) bool {
-	var total int64
-	seen := map[pgtype.UUID]bool{}
-	for _, sector := range sectors {
-		if !sector.ID.Valid || seen[sector.ID] || sector.Eligible < 1 {
-			return false
-		}
-		seen[sector.ID] = true
-		total += int64(sector.Eligible)
-	}
-	return len(sectors) == 0 || total == int64(eligible)
 }
 
 func (api demoAPI) sectors(w http.ResponseWriter, r *http.Request) {
@@ -119,35 +100,13 @@ func (api demoAPI) createCycle(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var in struct {
-		Name                string
-		Purpose             string
-		Eligible            int32
-		Deadline            time.Time
-		MatrixSize          int
-		ClosingMessage      string
-		Sectors             []sectorPopulation
-		AdditionalQuestions []string
-	}
+	var in cyclePreparation
 	if !readLimitedJSON(w, r, &in, 65536) {
 		return
 	}
-	in.Name, in.Purpose, in.ClosingMessage = strings.TrimSpace(in.Name), strings.TrimSpace(in.Purpose), strings.TrimSpace(in.ClosingMessage)
-	if strings.ContainsRune(in.Name+in.Purpose+in.ClosingMessage, 0) || in.Name == "" || utf8.RuneCountInString(in.Name) > 200 || in.Purpose == "" || utf8.RuneCountInString(in.Purpose) > 1000 ||
-		in.Eligible < 1 || !in.Deadline.After(time.Now()) || (in.MatrixSize != 4 && in.MatrixSize != 5) || utf8.RuneCountInString(in.ClosingMessage) > 2000 {
-		http.Error(w, "Revise o nome, a finalidade, a população, a matriz, a mensagem e o prazo futuro do ciclo.", http.StatusBadRequest)
-		return
-	}
-	if !validPopulation(in.Sectors, in.Eligible) {
-		http.Error(w, "Informe a população de cada setor e confira o total de elegíveis.", http.StatusBadRequest)
-		return
-	}
-	if in.Sectors == nil {
-		in.Sectors = []sectorPopulation{}
-	}
-	questions, err := cycleQuestions(in.AdditionalQuestions)
+	questions, err := in.prepare()
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		http.Error(w, err.Error(), 400)
 		return
 	}
 	var id string
@@ -170,18 +129,6 @@ func (api demoAPI) createCycle(w http.ResponseWriter, r *http.Request) {
         SELECT organization_id,id,'created',$1 FROM created
     ) SELECT id::text FROM created`, actorID(r), org, in.Name, in.Purpose, in.Eligible, in.Deadline, in.MatrixSize, in.ClosingMessage, in.Sectors, questions).Scan(&id)
 	writeOne(w, http.StatusCreated, map[string]string{"id": id}, err)
-}
-
-func cycleQuestions(labels []string) ([]openQuestion, error) {
-	questions := make([]openQuestion, 0, len(labels))
-	for i, text := range labels {
-		text = strings.TrimSpace(text)
-		if text == "" || utf8.RuneCountInString(text) > 500 || strings.ContainsRune(text, 0) {
-			return nil, errors.New("Revise o texto das perguntas complementares (até 500 caracteres cada).")
-		}
-		questions = append(questions, openQuestion{ID: "extra-" + strconv.Itoa(i+1), Text: text})
-	}
-	return questions, nil
 }
 
 func (api demoAPI) configureCycle(w http.ResponseWriter, r *http.Request) {
