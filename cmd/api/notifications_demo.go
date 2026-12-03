@@ -91,6 +91,21 @@ func (api demoAPI) noticeInbox(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	api.readNoticeInbox(w, r, org)
+}
+
+func (api demoAPI) personalNoticeInbox(w http.ResponseWriter, r *http.Request) {
+	var org pgtype.UUID
+	err := api.db.QueryRow(r.Context(), accessSQL+` SELECT p.organization_id FROM rumo.people p JOIN rumo.accounts a ON a.person_id=p.id
+        WHERE a.id=$1 AND EXISTS(SELECT FROM grants g WHERE g.organization_id=p.organization_id)`, actorID(r)).Scan(&org)
+	if err != nil {
+		apiError(w, err)
+		return
+	}
+	api.readNoticeInbox(w, r, org)
+}
+
+func (api demoAPI) readNoticeInbox(w http.ResponseWriter, r *http.Request, org pgtype.UUID) {
 	var result json.RawMessage
 	err := api.db.QueryRow(r.Context(), accessSQL+`, allowed AS (SELECT FROM grants WHERE organization_id=$2)
         SELECT COALESCE(jsonb_agg(to_jsonb(v) ORDER BY v.at DESC,v.id),'[]') FROM (
@@ -98,6 +113,8 @@ func (api demoAPI) noticeInbox(w http.ResponseWriter, r *http.Request) {
             JOIN rumo.notice_categories c ON c.code=e.category JOIN rumo.accounts a ON a.person_id=d.person_id
             WHERE d.organization_id=$2 AND a.id=$1 AND d.channel='internal' AND d.cancelled_at IS NULL AND d.due_at<=statement_timestamp()
             AND (e.category='contract' OR rumo.contract_access($2) NOT IN ('expired','signed_only'))
+            AND (e.category<>'ciclo90' OR EXISTS(SELECT FROM rumo.reevaluation_notice_targets t WHERE t.organization_id=d.organization_id AND t.source=e.source
+                AND (t.client_id=t.organization_id OR d.person_id=ANY(t.people))))
             ORDER BY e.created_at DESC,e.id LIMIT 100) v HAVING EXISTS(SELECT FROM allowed)`, actorID(r), org).Scan(&result)
 	writeOne(w, 200, result, err)
 }

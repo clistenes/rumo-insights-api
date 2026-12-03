@@ -167,6 +167,8 @@ O painel executivo abre na administração da cliente quando o contrato inclui o
 
 A administração pode selecionar os destinatários do aviso de designação e, depois de revisar o resumo do programa, enviar o PDF daquela versão ao comitê. No [aceite do envio](../tests/envio_jornada_demo.py), o contato institucional recebeu atividade, prazo e link. Outra pessoa recebeu apenas o resumo selecionado, com anexo idêntico ao PDF original. A fila conserva o pedido nas tentativas repetidas, verifica o cadastro antes de entregar e informa o resultado por destinatário. O transporte verificado é o Mailpit do ambiente de desenvolvimento.
 
+Após o encerramento da coleta oficial, a equipe autorizada pode confirmar, alterar ou retirar a data da reavaliação com justificativa. O [teste de agendamento](../tests/reavaliacao_demo.py) passou de 91 para 90 dias, encontrou um lembrete no painel da cliente e da gestão parceira e conferiu o e-mail no Mailpit. A retirada da data removeu o lembrete das duas caixas internas e preservou as três revisões. A sugestão inicial de data só passa a valer quando alguém confirma.
+
 ## 3. Empresa, pessoas e coleta
 
 **Cadastro e carteira.** Manter identificadores estáveis para empresa, unidade, setor, função, pessoa e ciclo. Versionar população elegível, abrangência, grupos de exposição opcionais e responsáveis. Avisar sobre sobreposição de grupos ou de ciclos. Contar a pessoa uma vez no agregado sem exigir lista nominal de trabalhadores para responder. Permitir reavaliação localizada e consulta ao histórico após renomeação, desativação ou transferência autorizada.
