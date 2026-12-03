@@ -173,6 +173,8 @@ A cliente ou a gestão autorizada de sua carteira pode solicitar novo ciclo e ac
 
 A Rumo e cada parceira administram seu próprio catálogo de venda assistida. As ofertas incluem avaliação avulsa, assinatura, adicional ou serviço independente, unidade de cobrança, preço em reais ou sob consulta e vigência. O [aceite de revenda](../tests/catalogo_comercial_demo.py) comparou as revisões em vigor com as futuras, testou duas alterações simultâneas e verificou que a Rumo não lê nem altera o preço particular da parceira. Não há valores comerciais reais pré-cadastrados.
 
+Na venda assistida, a proposta registra a referência, a validade, a revisão de cada oferta, a quantidade, o preço negociado quando sob consulta e o desconto por item em centavos. A empresa recebe a sua proposta e decide. O vendedor pode retirá-la enquanto estiver aberta. O [teste comercial](../tests/propostas_demo.py) confirmou os totais de dois itens, o preço original após reajuste, a reversão integral de um pedido com item inválido, o isolamento White Label e uma única decisão em duas solicitações simultâneas.
+
 ## 3. Empresa, pessoas e coleta
 
 **Cadastro e carteira.** Manter identificadores estáveis para empresa, unidade, setor, função, pessoa e ciclo. Versionar população elegível, abrangência, grupos de exposição opcionais e responsáveis. Avisar sobre sobreposição de grupos ou de ciclos. Contar a pessoa uma vez no agregado sem exigir lista nominal de trabalhadores para responder. Permitir reavaliação localizada e consulta ao histórico após renomeação, desativação ou transferência autorizada.
