@@ -46,6 +46,8 @@ func mountDemo(ctx context.Context, r chi.Router, db *pgxpool.Pool, frontendOrig
 			r.Get("/organizations/{id}/sectors", api.sectors)
 			r.Get("/organizations/{id}/cycles/{cycleID}/assessment/listening", api.listening)
 			r.Post("/organizations/{id}/cycles/{cycleID}/assessment/listening", api.changeListening)
+			r.Get("/organizations/{id}/cycles/{cycleID}/assessment/listening/fieldwork", api.fieldwork)
+			r.Post("/organizations/{id}/cycles/{cycleID}/assessment/listening/fieldwork", api.addFieldwork)
 			r.Get("/organizations/{id}/cycles/{cycleID}/assessment", api.assessmentView)
 			r.Get("/organizations/{id}/cycles/{cycleID}/assessment/export/{format}", api.exportAssessment)
 			r.Post("/organizations/{id}/cycles/{cycleID}/assessment/reprocess", api.reprocessAssessment)

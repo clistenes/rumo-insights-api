@@ -75,6 +75,34 @@ class Escuta(unittest.TestCase):
             self.expect(404, path, ap.TECH, "POST", {"action": "review", "sector": b,
                         "theme": "Autonomia", "revision": 0, "synthesis": "Texto fictício"})
 
+    def test_fontes_de_campo_e_base_distinta(self):
+        self.cycle("Caderno de campo")
+        self.write(5, "Autonomia")
+        self.close()
+        path = self.assessment + "/listening/fieldwork"
+        p, q = str(uuid.uuid4()), str(uuid.uuid4())
+        note = {"id": str(uuid.uuid4()), "source": "Entrevista", "theme": "Turnos",
+                "note": "Nota coletiva fictícia", "participants": [p], "sector": ""}
+        for auth in (ADMIN, BETA, RH):
+            self.expect(404, path, auth)
+            self.expect(404, path, auth, "POST", note)
+        self.expect(204, path, ap.TECH, "POST", note)
+        self.expect(204, path, ap.TECH, "POST", note)
+        self.expect(409, path, ap.TECH, "POST", {**note, "note": "Outra nota fictícia"})
+        self.expect(400, path, ap.TECH, "POST", {**note, "participants": ["Nome"]})
+        self.expect(404, path, ap.TECH, "POST", {**note, "sector": str(uuid.uuid4())})
+        for source, participants in [("Observação", [p]), ("Grupo de discussão", [p,q,q]), ("Análise documental", [])]:
+            self.expect(204, path, ap.TECH, "POST", {**note, "id": str(uuid.uuid4()),
+                                                     "source": source, "participants": participants})
+        self.expect(400, path, ap.TECH, "POST", {**note, "source": "Análise documental"})
+        field = self.expect(200, path, ap.TECH)
+        self.assertEqual((field["participants"], len(field["notes"])), (2,4))
+        theme, = field["themes"]
+        self.assertEqual((theme["theme"], theme["people"], len(theme["sources"])), ("Turnos", 2, 4))
+        auto, = self.expect(200, self.assessment + "/listening", ap.TECH)
+        self.assertEqual((auto["theme"], auto["people"]), ("Autonomia", 5))
+        self.assertEqual(self.expect(200, self.assessment + "/listening", ADMIN), [])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

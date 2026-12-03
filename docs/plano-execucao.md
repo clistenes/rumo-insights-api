@@ -73,7 +73,7 @@ No ambiente de desenvolvimento, cada submissão conta uma vez por tema em todas 
 
 O aceite HTTP com dados fictícios conferiu o denominador de pessoas que escreveram, o questionário excluído da pontuação, setores com cinco e três pessoas que escreveram, repetição do tema nas duas abertas, proteção do texto original, isolamento entre perfis, revisão concorrente, liberação e retirada. [Aceite da escuta](../tests/escuta_demo.py)
 
-As fontes adicionais atualmente podem ser indicadas pelo revisor. A coleta estruturada dessas fontes, o agrupamento contextual com IA e a homologação humana permanecem em aberto. O agrupamento por palavras-chave identifica menções e requer interpretação da equipe técnica.
+O caderno técnico registra entrevistas, observações, grupos de discussão e análises documentais, inclusive temas emergentes. Um código de campo permite contar participantes distintos no próprio ciclo. Um documento fornece contexto, sem acrescentar pessoas. O aceite confirmou que a mesma pessoa em três fontes contou uma vez, que repetir um envio preservou uma nota e que a cliente e o RH não consultaram o caderno. A publicação de sínteses baseadas exclusivamente em material de campo, o agrupamento contextual com IA e a homologação humana permanecem em aberto. O agrupamento por palavras-chave identifica menções e requer interpretação da equipe técnica.
 
 ## 3. Empresa, pessoas e coleta
 

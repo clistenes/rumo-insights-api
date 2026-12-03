@@ -1,0 +1,139 @@
+//go:build rumo_demo
+
+package main
+
+import (
+	"encoding/json"
+	"net/http"
+	"slices"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+)
+
+type fieldNote struct {
+	ID                          pgtype.UUID
+	Sector, Theme, Source, Note string
+	Participants                []string
+}
+
+func (n *fieldNote) valid() bool {
+	n.Theme = strings.Join(strings.Fields(n.Theme), " ")
+	n.Note = strings.TrimSpace(n.Note)
+	if !n.ID.Valid || n.Theme == "" || n.Note == "" || utf8.RuneCountInString(n.Theme) > 120 || utf8.RuneCountInString(n.Note) > 1500 ||
+		strings.ContainsRune(n.Theme+n.Note, 0) || !slices.Contains(listeningSources[1:], n.Source) || len(n.Participants) > 100 {
+		return false
+	}
+	if (n.Source == "Análise documental") != (len(n.Participants) == 0) {
+		return false
+	}
+	if n.Source == "Entrevista" && len(n.Participants) != 1 {
+		return false
+	}
+	for i, code := range n.Participants {
+		var id pgtype.UUID
+		if id.Scan(code) != nil || !id.Valid || id.Bytes[6]>>4 != 4 || id.Bytes[8]>>6 != 2 {
+			return false
+		}
+		n.Participants[i] = id.String()
+	}
+	slices.Sort(n.Participants)
+	n.Participants = slices.Compact(n.Participants)
+	return true
+}
+
+func (api demoAPI) addFieldwork(w http.ResponseWriter, r *http.Request) {
+	var note fieldNote
+	if !readJSON(w, r, &note) {
+		return
+	}
+	if !note.valid() {
+		http.Error(w, "Confira o tema, a nota e os códigos de campo. Entrevistas usam um código e documentos só registram contexto.", 400)
+		return
+	}
+	ctx := r.Context()
+	err := api.withAssessment(w, r, func(tx pgx.Tx, ac assessmentAccess) error {
+		if !ac.reviewer {
+			return pgx.ErrNoRows
+		}
+		calc, err := ensureAssessment(ctx, tx, ac.cycle)
+		if err != nil {
+			return err
+		}
+		if !slices.ContainsFunc(calc.Scopes, func(s scoredScope) bool { return s.ID == note.Sector }) {
+			return pgx.ErrNoRows
+		}
+		tag, err := tx.Exec(ctx, `INSERT INTO rumo.listening_fieldwork
+            (id,organization_id,cycle_id,sector_id,theme,source,context_note,author_id)
+            VALUES ($1,$2,$3,NULLIF($4::text,'')::uuid,$5,$6,$7,$8) ON CONFLICT (id) DO NOTHING`,
+			note.ID, ac.org, ac.cycle, note.Sector, note.Theme, note.Source, note.Note, ac.actor)
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() == 0 {
+			var same bool
+			err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM rumo.listening_fieldwork f
+                WHERE id=$1 AND organization_id=$2 AND cycle_id=$3 AND author_id=$4
+                AND sector_id IS NOT DISTINCT FROM NULLIF($5::text,'')::uuid AND theme=$6 AND source=$7 AND context_note=$8
+                AND ARRAY(SELECT participant_code::text FROM rumo.listening_fieldwork_participants WHERE fieldwork_id=f.id ORDER BY participant_code)=COALESCE($9::text[],'{}'))`,
+				note.ID, ac.org, ac.cycle, ac.actor, note.Sector, note.Theme, note.Source, note.Note, note.Participants).Scan(&same)
+			if err != nil {
+				return err
+			}
+			if !same {
+				return cycleError("O código do registro já foi utilizado. Confira a nota antes de repetir.")
+			}
+			return nil
+		}
+		_, err = tx.Exec(ctx, `INSERT INTO rumo.listening_fieldwork_participants(fieldwork_id,participant_code)
+            SELECT $1,p::uuid FROM unnest($2::text[]) AS p`, note.ID, note.Participants)
+		return err
+	})
+	if err != nil {
+		assessmentFailure(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// Only the technical role can read this notebook. Counts describe fieldwork
+// participants exclusively and never join or add to anonymous survey writers.
+func (api demoAPI) fieldwork(w http.ResponseWriter, r *http.Request) {
+	var result json.RawMessage
+	ctx := r.Context()
+	err := api.withAssessment(w, r, func(tx pgx.Tx, ac assessmentAccess) error {
+		if !ac.reviewer {
+			return pgx.ErrNoRows
+		}
+		calc, err := ensureAssessment(ctx, tx, ac.cycle)
+		if err != nil {
+			return err
+		}
+		if len(calc.Scopes) == 0 {
+			return pgx.ErrNoRows
+		}
+		return tx.QueryRow(ctx, `WITH notes AS (
+            SELECT f.*,p.name AS author FROM rumo.listening_fieldwork f JOIN rumo.accounts a ON a.id=f.author_id
+            JOIN rumo.people p ON p.id=a.person_id WHERE f.organization_id=$1 AND f.cycle_id=$2
+        ), people AS (
+            SELECT n.id,n.theme,p.participant_code FROM notes n JOIN rumo.listening_fieldwork_participants p ON p.fieldwork_id=n.id
+        ), totals AS (
+            SELECT lower(n.theme) AS key,min(n.theme) AS label,count(DISTINCT p.participant_code) AS people,
+                array_agg(DISTINCT n.source ORDER BY n.source) AS sources
+            FROM notes n LEFT JOIN people p ON p.id=n.id GROUP BY lower(n.theme)
+        ) SELECT jsonb_build_object(
+            'participants',(SELECT count(DISTINCT participant_code) FROM people),
+            'themes',COALESCE((SELECT jsonb_agg(jsonb_build_object('theme',label,'people',people,'sources',sources) ORDER BY key) FROM totals),'[]'),
+            'notes',COALESCE((SELECT jsonb_agg(jsonb_build_object('id',id,'sector',COALESCE(sector_id::text,''),'theme',theme,
+                'note',context_note,'author',author,'source',source,'at',registered_at,'codes',
+                ARRAY(SELECT participant_code FROM people p WHERE p.id=n.id ORDER BY participant_code)) ORDER BY registered_at DESC,id)
+                FROM notes n),'[]'))`, ac.org, ac.cycle).Scan(&result)
+	})
+	if err != nil {
+		assessmentFailure(w, err)
+		return
+	}
+	writeOne(w, http.StatusOK, result, nil)
+}
