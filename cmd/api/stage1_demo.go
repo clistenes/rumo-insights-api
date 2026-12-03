@@ -278,30 +278,6 @@ func actorID(r *http.Request) pgtype.UUID {
 	return r.Context().Value(actorKey{}).(pgtype.UUID)
 }
 
-// Re-read grants and assignments for every operation, including requests using an existing token.
-const accessSQL = `
-	WITH grants AS (
-		SELECT g.organization_id, g.role_code
-		FROM rumo.access_grants g
-		JOIN rumo.accounts a ON a.id = g.account_id
-		JOIN rumo.people p ON p.id = a.person_id
-		JOIN rumo.organizations home ON home.id = p.organization_id
-		WHERE g.account_id = $1 AND g.revoked_at IS NULL
-			AND (g.expires_at IS NULL OR g.expires_at > statement_timestamp())
-			AND a.disabled_at IS NULL AND p.archived_at IS NULL AND home.archived_at IS NULL
-	), partner_scope AS (
-        SELECT DISTINCT pa.client_id, CASE WHEN g.role_code='partner_admin' THEN 'directory' ELSE s.access_mode END AS access_mode
-        FROM grants g JOIN rumo.organizations p ON p.id=g.organization_id AND p.kind='partner' AND p.archived_at IS NULL
-        JOIN rumo.portfolio_assignments pa ON pa.partner_id=p.id AND pa.revoked_at IS NULL
-        JOIN rumo.organizations client ON client.id=pa.client_id AND client.archived_at IS NULL
-        LEFT JOIN rumo.current_portfolio_seats s ON s.assignment_id=pa.id AND s.account_id=$1
-        WHERE g.role_code='partner_admin' OR (g.role_code='partner_consultant' AND s.access_mode IN ('directory','read','edit'))
-    ), administrator AS (
-		SELECT 1 FROM grants g JOIN rumo.organizations o ON o.id = g.organization_id
-		WHERE g.role_code = 'rumo_admin' AND o.kind = 'rumo' AND o.archived_at IS NULL
-	)
-`
-
 const visibleOrganization = `
 	o.archived_at IS NULL AND (
 		(EXISTS (SELECT 1 FROM administrator) AND NOT EXISTS (
@@ -371,11 +347,6 @@ type person struct {
 	Name  string  `json:"name"`
 	Email *string `json:"email"`
 }
-
-const clientScope = `
-	SELECT o.id FROM rumo.organizations o JOIN grants g ON g.organization_id = o.id
-	WHERE o.id = $2 AND o.kind = 'client' AND o.archived_at IS NULL AND g.role_code = 'client_admin'
-`
 
 func (api demoAPI) people(w http.ResponseWriter, r *http.Request) {
 	id, ok := routeID(w, r)

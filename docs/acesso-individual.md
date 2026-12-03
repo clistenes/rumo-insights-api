@@ -14,7 +14,7 @@ A API oferece login por código de autorização com PKCE S256. O navegador reto
 
 O pedido de login expira em cinco minutos e vale uma vez, no navegador que iniciou o fluxo. A sessão local expira após oito horas ou trinta minutos sem atividade autenticada. Os botões de saída permitem encerrar o acesso neste dispositivo ou em todos os dispositivos da conta. A desativação ou troca de identidade da conta também invalida as sessões existentes. Login e saídas explícitas têm registro de auditoria.
 
-A primeira entrega cobre a entrada e a consulta dos acessos individuais. O teste usa um emissor HTTPS local, chaves efêmeras e contas fictícias. A validação com o provedor e os domínios da implantação depende de sua configuração. Os comandos abaixo exercitam o aceite de identidade e a compilação sem os perfis da demonstração.
+A administração da cliente pode escolher sua empresa e ciclo oficial, conferir a próxima atividade e os totais do plano, consultar as orientações e baixar o PDF do resumo já emitido. A API valida o contrato, os módulos, a permissão atual e a empresa da versão a cada consulta. A atualização automática da tela não renova o prazo de inatividade. O teste usa um emissor HTTPS local, chaves efêmeras e contas fictícias. A validação com o provedor e os domínios da implantação depende de sua configuração. Os comandos abaixo exercitam o aceite de identidade e a compilação sem os perfis da demonstração.
 
 ```sh
 docker compose exec -T api go test -count=1 -tags rumo_oidc_test -run TestIndividualIdentityFlow -v ./cmd/api

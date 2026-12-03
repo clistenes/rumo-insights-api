@@ -31,20 +31,45 @@ func recordLoginEvent(ctx context.Context, tx pgx.Tx, account, home pgtype.UUID,
 	return err
 }
 
+type sessionReader interface {
+	QueryRow(context.Context, string, ...any) pgx.Row
+}
+
+const identityAccounts = ` rumo.accounts a JOIN rumo.people p ON p.id=a.person_id JOIN rumo.organizations h ON h.id=p.organization_id ` + individualRights
+const activeIdentity = ` WHERE s.token_hash=$1 AND a.id=s.account_id AND a.identity_issuer=$2 AND a.identity_issuer=s.issuer AND a.identity_subject=s.subject
+        AND s.expires_at>statement_timestamp() AND s.last_seen>statement_timestamp()-interval '30 minutes'
+        AND a.disabled_at IS NULL AND p.archived_at IS NULL AND h.archived_at IS NULL AND rights.roles>0 AND (NOT rights.privileged OR s.mfa)`
+
+func individualSession(ctx context.Context, db sessionReader, handle, issuer string) (individualProfile, error) {
+	var p individualProfile
+	err := db.QueryRow(ctx, `SELECT a.id,p.name,s.mfa,rights.grants FROM rumo.individual_sessions s CROSS JOIN `+identityAccounts+activeIdentity+` FOR SHARE OF s`, tokenHash(handle), issuer).Scan(&p.Account, &p.Name, &p.MFA, &p.Grants)
+	return p, err
+}
+
+func (a individualLogin) activity(w http.ResponseWriter, r *http.Request) {
+	c, err := r.Cookie(sessionCookie)
+	if err != nil || !validLoginToken(c.Value) {
+		authFailure(w)
+		return
+	}
+	tag, err := a.db.Exec(r.Context(), `UPDATE rumo.individual_sessions s SET last_seen=clock_timestamp() FROM `+identityAccounts+activeIdentity, tokenHash(c.Value), a.config.Issuer)
+	if err != nil {
+		loginUnavailable(w)
+		return
+	}
+	if tag.RowsAffected() == 0 {
+		authFailure(w)
+		return
+	}
+	w.WriteHeader(204)
+}
 func (a individualLogin) session(w http.ResponseWriter, r *http.Request) {
 	cookie, err := r.Cookie(sessionCookie)
 	if err != nil || !validLoginToken(cookie.Value) {
 		authFailure(w)
 		return
 	}
-	var profile individualProfile
-	err = a.db.QueryRow(r.Context(), `UPDATE rumo.individual_sessions s SET last_seen=clock_timestamp()
-        FROM rumo.accounts a JOIN rumo.people p ON p.id=a.person_id JOIN rumo.organizations h ON h.id=p.organization_id
-        `+individualRights+` WHERE s.token_hash=$1 AND a.id=s.account_id AND a.identity_issuer=$2 AND a.identity_issuer=s.issuer AND a.identity_subject=s.subject
-        AND s.expires_at>statement_timestamp() AND s.last_seen>statement_timestamp()-interval '30 minutes'
-        AND a.disabled_at IS NULL AND p.archived_at IS NULL AND h.archived_at IS NULL
-        AND rights.roles>0 AND (NOT rights.privileged OR s.mfa) RETURNING a.id,p.name,s.mfa,rights.grants`, tokenHash(cookie.Value), a.config.Issuer).
-		Scan(&profile.Account, &profile.Name, &profile.MFA, &profile.Grants)
+	profile, err := individualSession(r.Context(), a.db, cookie.Value, a.config.Issuer)
 	if errors.Is(err, pgx.ErrNoRows) {
 		authFailure(w)
 		return

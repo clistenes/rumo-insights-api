@@ -179,6 +179,8 @@ A administração geral pode habilitar a identidade Método FAROL por parte cont
 
 O [acesso individual](acesso-individual.md) usa OpenID Connect com PKCE, cookie protegido e sessão revogável no banco. No provedor HTTPS de teste, a promoção de integrante para administração exigiu nova autenticação com MFA. A saída deste dispositivo preservou a segunda sessão, a saída de todos invalidou ambas e a desativação bloqueou novo login. O teste de compilação convencional também manteve fora do binário os perfis fixos da demonstração. A configuração do provedor definitivo e o aceite em seus domínios continuam pendentes.
 
+A sessão individual já dá acesso de consulta ao painel, às orientações da Jornada e ao PDF emitido do resumo do programa. A API usa a mesma projeção do painel de desenvolvimento. No [teste OIDC](../cmd/api/individual_login_integration_test.go), duas sessões perderam o acesso ao ciclo e ao original assim que a concessão de administração foi revogada. As consultas automáticas do painel conservaram a data da última interação da pessoa.
+
 ## 3. Empresa, pessoas e coleta
 
 **Cadastro e carteira.** Manter identificadores estáveis para empresa, unidade, setor, função, pessoa e ciclo. Versionar população elegível, abrangência, grupos de exposição opcionais e responsáveis. Avisar sobre sobreposição de grupos ou de ciclos. Contar a pessoa uma vez no agregado sem exigir lista nominal de trabalhadores para responder. Permitir reavaliação localizada e consulta ao histórico após renomeação, desativação ou transferência autorizada.

@@ -7,6 +7,7 @@ import (
 	"crypto/rand"
 	"crypto/rsa"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -198,6 +199,60 @@ func TestIndividualIdentityFlow(t *testing.T) {
 	call("GET", "/auth/session", front, first, 401)
 	signIn(subject, false, 401)
 	one, two := signIn(subject, true, 303), signIn(subject, true, 303)
+	query(`UPDATE rumo.individual_sessions SET last_seen=statement_timestamp()-interval '20 minutes' WHERE token_hash=$1`, tokenHash(one.Value))
+	call("GET", "/auth/session", front, one, 200)
+	var idle bool
+	if err = pool.QueryRow(ctx, `SELECT last_seen<statement_timestamp()-interval '19 minutes' FROM rumo.individual_sessions WHERE token_hash=$1`, tokenHash(one.Value)).Scan(&idle); err != nil || !idle {
+		t.Fatal("a consulta passiva reiniciou a inatividade")
+	}
+	call("POST", "/auth/activity", front, one, 204)
+	if err = pool.QueryRow(ctx, `SELECT last_seen<statement_timestamp()-interval '19 minutes' FROM rumo.individual_sessions WHERE token_hash=$1`, tokenHash(one.Value)).Scan(&idle); err != nil || idle {
+		t.Fatal("atividade não atualizou a sessão")
+	}
+	workspace := "/auth/organizations/" + org + "/dashboard"
+	call("GET", workspace, front, nil, 401)
+	call("GET", "/auth/organizations/10000000-0000-4000-8000-000000000003/dashboard", front, one, 404)
+	var cycle, summary string
+	err = pool.QueryRow(ctx, `WITH c AS (INSERT INTO rumo.cycles(organization_id,instrument_version_id,name,matrix_size)
+        SELECT $1,id,'Ciclo da conta de teste',4 FROM rumo.instrument_versions ORDER BY id LIMIT 1 RETURNING id),
+        j AS (INSERT INTO rumo.journeys(organization_id,cycle_id,version,stages,started_by) SELECT $1,id,'Aceite',
+        '[{"name":"Preparar","activities":[{"id":"1.1","name":"Definir responsáveis","guide":"Identificar a equipe","evidence":"Registro da designação"}]}]'::jsonb,$2 FROM c RETURNING cycle_id)
+        INSERT INTO rumo.program_summaries(organization_id,cycle_id,id,generated_by,projection,pdf)
+        SELECT $1,cycle_id,gen_random_uuid(),$2,'{"done":0,"total":1,"coordinator":"Comitê"}','original-ficticio'::bytea FROM j RETURNING cycle_id::text,id::text`, org, account).Scan(&cycle, &summary)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cycles []struct{ ID string }
+	if err = json.NewDecoder(call("GET", workspace, front, one, 200).Body).Decode(&cycles); err != nil || len(cycles) != 1 || cycles[0].ID != cycle {
+		t.Fatal("ciclo autorizado ausente")
+	}
+	var overview struct {
+		Journey struct {
+			Total int
+			Next  struct{ Name string }
+		}
+	}
+	if err = json.NewDecoder(call("GET", workspace+"/"+cycle, front, one, 200).Body).Decode(&overview); err != nil || overview.Journey.Total != 1 || overview.Journey.Next.Name != "Definir responsáveis" {
+		t.Fatal("projeção incorreta")
+	}
+	var journey struct {
+		Activities []struct{ Name string }
+		Summary    struct{ ID string }
+	}
+	if err = json.NewDecoder(call("GET", workspace+"/"+cycle+"/journey", front, one, 200).Body).Decode(&journey); err != nil || len(journey.Activities) != 1 || journey.Summary.ID != summary {
+		t.Fatal("Jornada ou versão do resumo incorretas")
+	}
+	file := workspace + "/" + cycle + "/summary/" + summary
+	pdf := call("GET", file, front, one, 200)
+	content, err := io.ReadAll(pdf.Body)
+	if err != nil || string(content) != "original-ficticio" || pdf.Header.Get("Content-Type") != "application/pdf" {
+		t.Fatal("original divergente")
+	}
+	query(`UPDATE rumo.access_grants SET revoked_at=clock_timestamp() WHERE account_id=$1 AND organization_id=$2 AND role_code='client_admin'`, account, org)
+	call("GET", file, front, one, 404)
+	call("GET", workspace, front, two, 404)
+	query(`UPDATE rumo.access_grants SET revoked_at=NULL WHERE account_id=$1 AND organization_id=$2 AND role_code='client_admin'`, account, org)
+
 	query(`UPDATE rumo.individual_sessions SET last_seen=statement_timestamp()-interval '31 minutes' WHERE token_hash=$1`, tokenHash(one.Value))
 	call("GET", "/auth/session", front, one, 401)
 	call("GET", "/auth/session", front, two, 200)

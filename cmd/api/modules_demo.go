@@ -11,7 +11,6 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const publishedMenu = `(SELECT rules FROM rumo.menu_revisions WHERE state='published' ORDER BY revision DESC LIMIT 1)`
 const visibleClient = `SELECT FROM rumo.organizations o WHERE o.kind='client' AND o.id=$2 AND ` + visibleOrganization
 
 func (api demoAPI) requireModule(code string) func(http.Handler) http.Handler {

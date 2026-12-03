@@ -13,8 +13,6 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const planSummaryJSON = `jsonb_build_object('measures',ps.measures,'executions',ps.executions,'completed',ps.completed,'overdue',ps.overdue,'pendingProof',ps.pending_proof)`
-
 type planSummary struct {
 	Measures     int `json:"measures"`
 	Executions   int `json:"executions"`
