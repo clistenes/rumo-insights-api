@@ -97,6 +97,12 @@ A biblioteca conserva as 104 recomendações da V8.1.12 nos 13 perigos. A decis�
 
 O aceite HTTP montou uma medida com dez execuções em sete setores. Painel, Plano e extrato usaram as mesmas contagens. Carlos e Joana exercitaram atribuição, retirada, administração do projeto, confirmação de edição alheia no modo geral, mudança de prazo, conclusão e download do original. A autoria da alteração permaneceu distinta da responsabilidade. O extrato desta etapa é um HTML de desenvolvimento. [Aceite do Plano](../tests/plano_demo.py)
 
+### Primeiros originais da etapa documental
+
+A administração pode registrar o percurso com PGR ou a dispensa já fundamentada e guardar cada versão da AEP. O inventário liberado no percurso com PGR gera originais DOCX e XLSX com referência à versão da AEP. Uma retirada de liberação usada no arquivo bloqueia sua consulta e download. O aceite comparou os hashes, os setores divulgáveis e a mensagem de confidencialidade nos dois formatos. No LibreOffice local, o Writer abriu o anexo fictício em A4 horizontal e repetiu o cabeçalho da tabela nas 15 páginas. O Calc abriu suas três abas e imprimiu o exemplo em seis páginas horizontais. [Aceite documental](../tests/documentos_demo.py)
+
+O resumo para o comitê conserva a prévia e o PDF original a cada geração. O aceite verificou o texto, a paginação, as datas e a preservação do PDF após a mudança de coordenação.
+
 ## 3. Empresa, pessoas e coleta
 
 **Cadastro e carteira.** Manter identificadores estáveis para empresa, unidade, setor, função, pessoa e ciclo. Versionar população elegível, abrangência, grupos de exposição opcionais e responsáveis. Avisar sobre sobreposição de grupos ou de ciclos. Contar a pessoa uma vez no agregado sem exigir lista nominal de trabalhadores para responder. Permitir reavaliação localizada e consulta ao histórico após renomeação, desativação ou transferência autorizada.

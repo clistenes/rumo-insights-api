@@ -20,7 +20,9 @@ import (
 // Used in the directory, preview and original download. A previously issued
 // matrix product inherits revocation of the specific release that authorized it.
 const documentVisible = `(d.release_id IS NULL OR EXISTS(SELECT FROM rumo.cycle_releases cr
-    WHERE cr.id=d.release_id AND cr.organization_id=d.organization_id AND cr.cycle_id=d.cycle_id AND cr.revoked_at IS NULL))`
+    WHERE cr.id=d.release_id AND cr.organization_id=d.organization_id AND cr.cycle_id=d.cycle_id AND cr.revoked_at IS NULL)) AND NOT EXISTS (SELECT FROM rumo.document_release_dependencies dep
+    JOIN rumo.cycle_releases cr ON cr.id=dep.release_id WHERE dep.cycle_id=d.cycle_id AND dep.document_id=d.id
+    AND (cr.revoked_at IS NOT NULL OR cr.cycle_id<>d.cycle_id OR cr.organization_id<>d.organization_id))`
 
 func (api demoAPI) documents(w http.ResponseWriter, r *http.Request) {
 	var data json.RawMessage

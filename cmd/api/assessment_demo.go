@@ -157,96 +157,100 @@ func (api demoAPI) readAssessmentView(w http.ResponseWriter, r *http.Request) (a
 	var view assessmentView
 	ctx := r.Context()
 	err := api.withAssessment(w, r, func(tx pgx.Tx, ac assessmentAccess) error {
-		calc, err := ensureAssessment(ctx, tx, ac.cycle)
-		if err != nil {
-			return err
-		}
-		view.Notice = calc.Notice
-		if len(calc.Scopes) == 0 {
-			return nil
-		}
-		view.Version = assessmentMethod.Version
-		view.Release = map[string]bool{"survey_results": false, "risk_matrix": false}
-		rows, err := tx.Query(ctx, `SELECT kind FROM rumo.cycle_releases WHERE cycle_id=$1 AND revoked_at IS NULL`, ac.cycle)
-		if err != nil {
-			return err
-		}
-		kinds, err := pgx.CollectRows(rows, pgx.RowTo[string])
-		if err != nil {
-			return err
-		}
-		for _, kind := range kinds {
-			view.Release[kind] = true
-		}
-		results, matrix := ac.reviewer || view.Release["survey_results"], ac.reviewer || view.Release["risk_matrix"]
-		if results || matrix {
-			var p participation
-			err = tx.QueryRow(ctx, `SELECT (SELECT count(*) FROM rumo_survey.submissions WHERE cycle_id=$1 AND organization_id=$2),
+		return loadAssessmentView(ctx, tx, ac, &view)
+	})
+	return view, err
+}
+
+func loadAssessmentView(ctx context.Context, tx pgx.Tx, ac assessmentAccess, view *assessmentView) error {
+	calc, err := ensureAssessment(ctx, tx, ac.cycle)
+	if err != nil {
+		return err
+	}
+	view.Notice = calc.Notice
+	if len(calc.Scopes) == 0 {
+		return nil
+	}
+	view.Version = assessmentMethod.Version
+	view.Release = map[string]bool{"survey_results": false, "risk_matrix": false}
+	rows, err := tx.Query(ctx, `SELECT kind FROM rumo.cycle_releases WHERE cycle_id=$1 AND revoked_at IS NULL`, ac.cycle)
+	if err != nil {
+		return err
+	}
+	kinds, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return err
+	}
+	for _, kind := range kinds {
+		view.Release[kind] = true
+	}
+	results, matrix := ac.reviewer || view.Release["survey_results"], ac.reviewer || view.Release["risk_matrix"]
+	if results || matrix {
+		var p participation
+		err = tx.QueryRow(ctx, `SELECT (SELECT count(*) FROM rumo_survey.submissions WHERE cycle_id=$1 AND organization_id=$2),
                     COALESCE((scope_snapshot->>'eligible')::int,eligible_count,0)
                     FROM rumo.cycles WHERE id=$1`, ac.cycle, ac.org).Scan(&p.Completed, &p.Eligible)
-			if err != nil {
-				return err
-			}
-			p.Valid = calc.Scopes[0].Base
-			p.Excluded = p.Completed - p.Valid
-			view.Participation = &p
-			for _, scope := range calc.Scopes {
-				if !results {
-					scope.Indicators = nil
-					scope.Reports = nil
-				}
-				if !matrix {
-					scope.Risks = nil
-				}
-				view.Scopes = append(view.Scopes, scope)
-			}
+		if err != nil {
+			return err
 		}
-		if matrix {
-			view.Reviews, err = loadReviews(ctx, tx, ac.cycle, ac.reviewer)
-			if err != nil {
-				return err
+		p.Valid = calc.Scopes[0].Base
+		p.Excluded = p.Completed - p.Valid
+		view.Participation = &p
+		for _, scope := range calc.Scopes {
+			if !results {
+				scope.Indicators = nil
+				scope.Reports = nil
 			}
-			view.Inventory, err = loadInventory(ctx, tx, ac.cycle, ac.reviewer)
-			if err != nil {
-				return err
+			if !matrix {
+				scope.Risks = nil
 			}
+			view.Scopes = append(view.Scopes, scope)
 		}
-		if len(view.Reviews) > 0 {
-			names := map[string]string{}
-			for _, scope := range view.Scopes {
-				names[scope.ID] = scope.Name
-			}
-			for i := range view.Reviews {
-				view.Reviews[i].ScopeName = names[view.Reviews[i].Sector]
-			}
+	}
+	if matrix {
+		view.Reviews, err = loadReviews(ctx, tx, ac.cycle, ac.reviewer)
+		if err != nil {
+			return err
 		}
-		var actions json.RawMessage
-		err = tx.QueryRow(ctx, `SELECT COALESCE(jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
+		view.Inventory, err = loadInventory(ctx, tx, ac.cycle, ac.reviewer)
+		if err != nil {
+			return err
+		}
+	}
+	if len(view.Reviews) > 0 {
+		names := map[string]string{}
+		for _, scope := range view.Scopes {
+			names[scope.ID] = scope.Name
+		}
+		for i := range view.Reviews {
+			view.Reviews[i].ScopeName = names[view.Reviews[i].Sector]
+		}
+	}
+	var actions json.RawMessage
+	err = tx.QueryRow(ctx, `SELECT COALESCE(jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
             'id',id,'type',report_type,'scope',scope_name,'sector',sector_id,'revision',revision,'priority',1,'due',due_at,
             'responsible',responsible,'measure',measure,'evidence',evidence_name,'completed',completed_at IS NOT NULL
         )) ORDER BY report_type,scope_name,id),'[]'::jsonb) FROM rumo.report_actions WHERE cycle_id=$1`, ac.cycle).Scan(&actions)
-		if err != nil {
-			return err
-		}
-		if err = json.Unmarshal(actions, &view.Actions); err != nil {
-			return err
-		}
-		if len(view.Actions) > 0 {
-			view.Alternatives = assessmentMethod.Alternatives
-		}
-		if results {
-			for i, a := range view.Actions {
-				for _, ref := range calc.Referrals {
-					if a.Type == ref.Type && a.Sector == ref.Sector {
-						view.Actions[i].Origins, view.Actions[i].Protection = ref.Origins, ref.Protection
-						break
-					}
+	if err != nil {
+		return err
+	}
+	if err = json.Unmarshal(actions, &view.Actions); err != nil {
+		return err
+	}
+	if len(view.Actions) > 0 {
+		view.Alternatives = assessmentMethod.Alternatives
+	}
+	if results {
+		for i, a := range view.Actions {
+			for _, ref := range calc.Referrals {
+				if a.Type == ref.Type && a.Sector == ref.Sector {
+					view.Actions[i].Origins, view.Actions[i].Protection = ref.Origins, ref.Protection
+					break
 				}
 			}
 		}
-		return nil
-	})
-	return view, err
+	}
+	return nil
 }
 
 func (api demoAPI) assessmentView(w http.ResponseWriter, r *http.Request) {
