@@ -159,6 +159,8 @@ O RH designado acompanha os totais, os dias restantes, a meta configurada e os r
 
 A navegação em Resultados reúne Adesão à coleta, Resultados do questionário e Matriz de risco conforme o perfil. No Firefox a 390 px, a revisão técnica abriu a matriz 5 × 5 do ciclo, selecionou um setor e usou Limpar filtros para voltar aos três recortes divulgáveis. O RH do mesmo ciclo abriu somente a adesão. A legenda usa a função de classificação da API e acompanha o tamanho de matriz gravado.
 
+No DEN-01, o gestor contratual registra vigência e a empresa configura o nome e o endereço HTTPS de seu canal ou prestador. A coleta e a ação obrigatória exibem o link vigente. O aceite confirmou a retirada após desativação e que o comercial não recebe a configuração privada da cliente. O teste utilizou um endereço fictício, sem contato com o fornecedor. [Aceite do canal externo](../tests/canal_externo_demo.py)
+
 ## 3. Empresa, pessoas e coleta
 
 **Cadastro e carteira.** Manter identificadores estáveis para empresa, unidade, setor, função, pessoa e ciclo. Versionar população elegível, abrangência, grupos de exposição opcionais e responsáveis. Avisar sobre sobreposição de grupos ou de ciclos. Contar a pessoa uma vez no agregado sem exigir lista nominal de trabalhadores para responder. Permitir reavaliação localizada e consulta ao histórico após renomeação, desativação ou transferência autorizada.

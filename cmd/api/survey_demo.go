@@ -88,7 +88,7 @@ func (api demoAPI) survey(w http.ResponseWriter, r *http.Request) {
          'sectors',COALESCE((SELECT jsonb_agg(jsonb_build_object('id',s->'id','name',s->'name') ORDER BY ord)
              FROM jsonb_array_elements(c.scope_snapshot->'sectors') WITH ORDINALITY AS items(s,ord)
              WHERE i.sector_id IS NULL OR s->>'id'=i.sector_id::text),'[]'::jsonb),
-        'presetSectorId',i.sector_id,'instrument',c.scope_snapshot->'instrument','closingMessage',COALESCE(c.scope_snapshot->>'closingMessage',c.settings->>'closingMessage'))`+surveyFrom, digest).Scan(&response)
+        'supportChannel',rumo.external_channel(c.organization_id),'presetSectorId',i.sector_id,'instrument',c.scope_snapshot->'instrument','closingMessage',COALESCE(c.scope_snapshot->>'closingMessage',c.settings->>'closingMessage'))`+surveyFrom, digest).Scan(&response)
 	if err != nil {
 		surveyFailure(w, err)
 		return

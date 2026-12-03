@@ -149,17 +149,18 @@ type participation struct {
 }
 
 type assessmentView struct {
-	MatrixLegend  [][]string       `json:"matrixLegend,omitempty"`
-	PartnerEditor bool             `json:"partnerEditor,omitempty"`
-	Inventory     []inventoryEntry `json:"inventory,omitempty"`
-	Participation *participation   `json:"participation,omitempty"`
-	Notice        string           `json:"notice,omitempty"`
-	Version       string           `json:"version,omitempty"`
-	Scopes        []scoredScope    `json:"scopes,omitempty"`
-	Actions       []actionView     `json:"actions,omitempty"`
-	Alternatives  []string         `json:"alternatives,omitempty"`
-	Release       map[string]bool  `json:"release,omitempty"`
-	Reviews       []riskReview     `json:"reviews,omitempty"`
+	SupportChannel *externalChannel `json:"supportChannel,omitempty"`
+	MatrixLegend   [][]string       `json:"matrixLegend,omitempty"`
+	PartnerEditor  bool             `json:"partnerEditor,omitempty"`
+	Inventory      []inventoryEntry `json:"inventory,omitempty"`
+	Participation  *participation   `json:"participation,omitempty"`
+	Notice         string           `json:"notice,omitempty"`
+	Version        string           `json:"version,omitempty"`
+	Scopes         []scoredScope    `json:"scopes,omitempty"`
+	Actions        []actionView     `json:"actions,omitempty"`
+	Alternatives   []string         `json:"alternatives,omitempty"`
+	Release        map[string]bool  `json:"release,omitempty"`
+	Reviews        []riskReview     `json:"reviews,omitempty"`
 }
 
 func (api demoAPI) readAssessmentView(w http.ResponseWriter, r *http.Request, partners bool) (assessmentView, error) {
@@ -260,6 +261,9 @@ func loadAssessmentView(ctx context.Context, tx pgx.Tx, ac assessmentAccess, vie
 	}
 	if len(view.Actions) > 0 {
 		view.Alternatives = assessmentMethod.Alternatives
+		if err = tx.QueryRow(ctx, `SELECT rumo.external_channel($1)`, ac.org).Scan(&view.SupportChannel); err != nil {
+			return err
+		}
 	}
 	if results {
 		for i, a := range view.Actions {
