@@ -1,6 +1,7 @@
 """Jornada por ciclo e projeção compartilhada com o Painel."""
 import base64
 import uuid
+import subprocess
 import concurrent.futures
 import unittest
 from datetime import datetime, timedelta, timezone
@@ -124,6 +125,40 @@ class Jornada(unittest.TestCase):
         self.expect(204,path+"/access",ADMIN,"POST",{**assign,"revision":1,"accounts":[]})
         self.assertEqual(download(evidence+"/"+file_id,carlos)[0],404)
         self.assertEqual(download(evidence+"/"+file_id,BETA)[0],404)
+
+    def test_resumo_pdf_ciclo_e_original(self):
+        body={"name":"Jornada do comitê São Luís","purpose":"Aceite com nomes fictícios","eligible":5,"matrixSize":4,
+              "deadline":(datetime.now(timezone.utc)+timedelta(days=1)).isoformat()}
+        root=ALFA+"/"+self.expect(201,ALFA,ADMIN,"POST",body)["id"]+"/journey"
+        path=root+"/summary"
+        ident={"id":str(uuid.uuid4())}
+        self.expect(409,path,ADMIN,"POST",ident)
+        self.expect(204,root+"/start",ADMIN,"POST")
+        self.expect(204,root+"/coordinator",ADMIN,"POST",{"coordinator":"Coordenação Alfa","revision":0})
+        update={"activity":"1.1","revision":0,"responsible":"Secretaria Alfa","due":"2026-12-08","started":"2026-12-01",
+                "finished":"2026-12-03","status":"completed","note":"Nota restrita de teste"}
+        self.expect(204,root+"/activities",ADMIN,"POST",update)
+        doc=self.expect(200,path,ADMIN,"POST",ident)
+        self.assertEqual(doc["coordinator"],"Coordenação Alfa")
+        self.assertEqual((doc["done"],doc["total"]),(1,40))
+        self.assertNotIn("Nota restrita",str(doc))
+        self.assertEqual(doc,self.expect(200,path,ADMIN))
+        file=path+"/"+ident["id"]+"/pdf"
+        status,pdf=download(file,ADMIN)
+        self.assertEqual(status,200)
+        self.assertTrue(pdf.startswith(b"%PDF-"))
+        text=subprocess.run(["pdftotext","-","-"],input=pdf,capture_output=True,check=True).stdout.decode()
+        for word in ("São Luís","Coordenação Alfa","Secretaria Alfa","Realizada","03/12/2026","08/12/2026"):
+            self.assertIn(word,text)
+        self.assertNotIn("Nota restrita",text)
+        self.assertGreater(text.count("\f"),1)
+        self.expect(204,root+"/coordinator",ADMIN,"POST",{"coordinator":"Outra coordenação","revision":1})
+        self.assertEqual(self.expect(200,path,ADMIN,"POST",ident),doc)
+        self.assertEqual(download(file,ADMIN)[1],pdf)
+        fresh=self.expect(200,path,ADMIN,"POST",{"id":str(uuid.uuid4())})
+        self.assertEqual(fresh["coordinator"],"Outra coordenação")
+        for profile in (BETA,RH,TECH,"Bearer rumo-demo-carlos"):
+            self.assertEqual(download(file,profile)[0],404)
 
 
 if __name__ == "__main__":

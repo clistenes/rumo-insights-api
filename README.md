@@ -108,3 +108,5 @@ Para reproduzir com credenciais e conteúdo fictícios, aplique as migrações d
 O levantamento preliminar pode começar no ciclo oficial em preparação. A administração registra local e atividade, situação, fonte e providência. Após o encerramento, a revisão técnica pode vincular a observação à caracterização de um perigo do mesmo ciclo. Execute `python3 -B tests/preliminar_demo.py` para reproduzir esse percurso.
 
 A Jornada usa a carga fictícia da etapa 4 para exercitar Carlos e Joana. A API confere, em cada gravação, o papel vigente, o modo de edição do ciclo e a designação da atividade. Consulte `python3 -B tests/jornada_demo.py` para o aceite dos três modos.
+
+O resumo do programa conserva no banco a prévia e o PDF da mesma geração, com o responsável geral, datas, situações e responsáveis das atividades. Para o teste que abre o PDF e confere o texto e as páginas, disponibilize `pdftotext` (Poppler) no computador que executa `tests/jornada_demo.py`.

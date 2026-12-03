@@ -135,6 +135,8 @@ func (api demoAPI) journey(w http.ResponseWriter, r *http.Request) {
         ) SELECT jsonb_build_object('version',version,'startedAt',started_at,'starter',starter,'stages',stages,
             'total',COALESCE(summary.total,(SELECT sum(jsonb_array_length(s->'activities')) FROM jsonb_array_elements(stages) s)),
             'done',COALESCE(summary.done,0),'next',CASE WHEN started_at IS NULL THEN stages->0->'activities'->0 ELSE summary.next END,
+            'coordinator',COALESCE((SELECT coordinator FROM rumo.journeys WHERE cycle_id=$1),''),
+            'coordinationRevision',COALESCE((SELECT coordination_revision FROM rumo.journeys WHERE cycle_id=$1),0),
             'editMode',COALESCE((SELECT edit_mode FROM rumo.journeys WHERE cycle_id=$1),'admin'),
             'accessRevision',COALESCE((SELECT access_revision FROM rumo.journeys WHERE cycle_id=$1),0),
             'assignedToMe',ARRAY(SELECT activity FROM rumo.journey_assignments WHERE cycle_id=$1 AND account_id=$4 ORDER BY activity),
