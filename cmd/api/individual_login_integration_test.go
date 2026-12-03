@@ -25,6 +25,8 @@ import (
 type testGrant struct {
 	nonce, challenge, subject string
 	strong                    bool
+	email                     string
+	verified                  bool
 }
 type localProvider struct {
 	*httptest.Server
@@ -63,6 +65,10 @@ func newLocalProvider(t *testing.T) *localProvider {
 			return
 		}
 		claims := map[string]any{"iss": p.URL, "sub": g.subject, "aud": "rumo-test", "nonce": g.nonce, "exp": time.Now().Add(time.Hour).Unix(), "iat": time.Now().Unix(), "amr": []string{"pwd"}}
+		if g.email != "" {
+			claims["email"] = g.email
+			claims["email_verified"] = g.verified
+		}
 		if g.strong {
 			claims["acr"] = "test:two-factors"
 		}
@@ -154,7 +160,7 @@ func TestIndividualIdentityFlow(t *testing.T) {
 		}
 		code := loginRandom()
 		provider.mu.Lock()
-		provider.codes[code] = testGrant{q.Get("nonce"), q.Get("code_challenge"), sub, mfa}
+		provider.codes[code] = testGrant{nonce: q.Get("nonce"), challenge: q.Get("code_challenge"), subject: sub, strong: mfa}
 		provider.mu.Unlock()
 		path := "/auth/callback?" + url.Values{"code": {code}, "state": {q.Get("state")}}.Encode()
 		cookie := start.Cookies()[0]
@@ -199,6 +205,7 @@ func TestIndividualIdentityFlow(t *testing.T) {
 	call("GET", "/auth/session", front, first, 401)
 	signIn(subject, false, 401)
 	one, two := signIn(subject, true, 303), signIn(subject, true, 303)
+	t.Run("convite_individual", func(t *testing.T) { exerciseEnrollment(t, pool, router, cfg, provider, org, one) })
 	query(`UPDATE rumo.individual_sessions SET last_seen=statement_timestamp()-interval '20 minutes' WHERE token_hash=$1`, tokenHash(one.Value))
 	call("GET", "/auth/session", front, one, 200)
 	var idle bool

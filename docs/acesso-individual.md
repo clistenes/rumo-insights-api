@@ -20,3 +20,9 @@ A administração da cliente pode escolher sua empresa e ciclo oficial, conferir
 docker compose exec -T api go test -count=1 -tags rumo_oidc_test -run TestIndividualIdentityFlow -v ./cmd/api
 docker compose exec -T api go test -count=1 ./...
 ```
+
+## Convite para a equipe da cliente
+
+Na sessão da administração, escolha a empresa e abra **Convidar pessoas para a empresa**. Informe nome, e-mail individual e papel. O painel mostra o link, a situação e a validade de sete dias. A administração pode revogar um convite pendente. No aceite, o provedor precisa confirmar o endereço convidado. A API confere novamente o contrato e a permissão de quem convidou antes de associar a identidade e conceder o vínculo. Para o papel de administração, o aceite exige MFA.
+
+Para enviar o link por e-mail, inclua também `compose.smtp.yml` na configuração da instalação. Configure o endereço e a porta em `RUMO_SMTP_ADDRESS`, o remetente em `RUMO_SMTP_FROM`, o usuário em `RUMO_SMTP_USER` e o caminho protegido da senha em `RUMO_SMTP_PASSWORD_FILE`. O modo `RUMO_SMTP_TLS` admite `starttls` e `implicit`. A fila verifica as condições do convite antes do envio. O estado de entrega registra o aceite pelo servidor SMTP. O teste automatizado usa um servidor TLS local.

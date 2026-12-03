@@ -1,0 +1,14 @@
+services:
+  api:
+    environment:
+      RUMO_SMTP_ADDRESS: ${RUMO_SMTP_ADDRESS:?Informe host e porta do relay SMTP}
+      RUMO_SMTP_FROM: ${RUMO_SMTP_FROM:?Informe o remetente dos convites}
+      RUMO_SMTP_TLS: ${RUMO_SMTP_TLS:-starttls}
+      RUMO_SMTP_USER: ${RUMO_SMTP_USER:?Informe o usuário do relay}
+      RUMO_SMTP_PASSWORD_FILE: /run/secrets/smtp_password
+    secrets:
+      - smtp_password
+
+secrets:
+  smtp_password:
+    file: ${RUMO_SMTP_PASSWORD_FILE:?Informe o caminho protegido da senha do relay}

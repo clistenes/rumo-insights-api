@@ -26,6 +26,7 @@ const browserCookie = "__Host-rumo-login"
 const sessionCookie = "__Host-rumo-session"
 
 type loginConfig struct {
+	Mail                                    *enrollmentMailer
 	Issuer, ClientID, Secret, API, Frontend string
 	MFAClasses                              []string
 }
@@ -54,7 +55,9 @@ func loginEnvironment(frontend string) (loginConfig, error) {
 			return c, errors.New("empty OIDC client secret")
 		}
 	}
-	return c, nil
+	var err error
+	c.Mail, err = enrollmentMailEnvironment()
+	return c, err
 }
 func trustedLoginURL(raw string, origin bool) bool {
 	u, err := url.Parse(raw)
@@ -83,7 +86,11 @@ func configureLogin(ctx context.Context, r chi.Router, db *pgxpool.Pool, c login
 		oauth: oauth2.Config{ClientID: c.ClientID, ClientSecret: c.Secret, Endpoint: endpoint, RedirectURL: c.API + "/auth/callback", Scopes: []string{oidc.ScopeOpenID}}}
 	r.Route("/auth", func(r chi.Router) {
 		r.Use(login.origins)
+		r.Options("/*", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(204) })
 		r.Post("/login", login.begin)
+		r.Get("/organizations/{id}/invitations", login.invitations)
+		r.Post("/organizations/{id}/invitations", login.invitations)
+		r.Post("/organizations/{id}/invitations/{invitation}/revoke", login.invitations)
 		r.Get("/callback", login.callback)
 		r.Get("/session", login.session)
 		r.Post("/activity", login.activity)
@@ -94,6 +101,9 @@ func configureLogin(ctx context.Context, r chi.Router, db *pgxpool.Pool, c login
 		r.Post("/logout", login.logout)
 		r.Post("/logout-all", login.logout)
 	})
+	if c.Mail != nil {
+		go login.runEnrollmentMail(ctx)
+	}
 	return nil
 }
 
@@ -104,13 +114,15 @@ func (a individualLogin) origins(next http.Handler) http.Handler {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Add("Vary", "Origin")
 		origin := r.Header.Get("Origin")
-		if r.Method == http.MethodPost && origin != a.config.Frontend {
+		if (r.Method == http.MethodPost || r.Method == http.MethodOptions) && origin != a.config.Frontend {
 			http.Error(w, "Origem não autorizada.", 403)
 			return
 		}
 		if origin == a.config.Frontend {
 			w.Header().Set("Access-Control-Allow-Origin", origin)
 			w.Header().Set("Access-Control-Allow-Credentials", "true")
+			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+			w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
 		}
 		next.ServeHTTP(w, r)
 	})
@@ -136,6 +148,16 @@ func loginUnavailable(w http.ResponseWriter) {
 }
 
 func (a individualLogin) begin(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, 2048)
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "Solicitação de acesso inválida.", 400)
+		return
+	}
+	var invite pgtype.UUID
+	if v := r.PostForm.Get("invitation"); v != "" && invite.Scan(v) != nil {
+		authFailure(w)
+		return
+	}
 	browser := loginRandom()
 	if c, err := r.Cookie(browserCookie); err == nil && validLoginToken(c.Value) {
 		browser = c.Value
@@ -149,19 +171,36 @@ func (a individualLogin) begin(w http.ResponseWriter, r *http.Request) {
 		if _, err := tx.Exec(ctx, `DELETE FROM rumo.individual_sessions WHERE expires_at<=statement_timestamp() OR last_seen<=statement_timestamp()-interval '30 minutes'`); err != nil {
 			return err
 		}
-		_, err := tx.Exec(ctx, `INSERT INTO rumo.login_challenges(state_hash,browser_hash,nonce,verifier) VALUES($1,$2,$3,$4)`, tokenHash(state), tokenHash(browser), nonce, verifier)
+		if invite.Valid {
+			var eligible bool
+			if err := tx.QueryRow(ctx, `SELECT true FROM rumo.usable_account_invitations WHERE id=$1 AND issuer=$2`, invite, a.config.Issuer).Scan(&eligible); err != nil {
+				return err
+			}
+		}
+		_, err := tx.Exec(ctx, `INSERT INTO rumo.login_challenges(state_hash,browser_hash,nonce,verifier,invitation_id) VALUES($1,$2,$3,$4,$5)`, tokenHash(state), tokenHash(browser), nonce, verifier, invite)
 		return err
 	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		authFailure(w)
+		return
+	}
 	if err != nil {
 		loginUnavailable(w)
 		return
 	}
 	loginCookie(w, browserCookie, browser, 300)
+	flow := a.oauth
+	if invite.Valid {
+		flow.Scopes = []string{oidc.ScopeOpenID, "email"}
+	}
 	opts := []oauth2.AuthCodeOption{oauth2.S256ChallengeOption(verifier), oidc.Nonce(nonce)}
+	if invite.Valid {
+		opts = append(opts, oauth2.SetAuthURLParam("prompt", "select_account"))
+	}
 	if len(a.config.MFAClasses) > 0 {
 		opts = append(opts, oauth2.SetAuthURLParam("acr_values", strings.Join(a.config.MFAClasses, " ")))
 	}
-	http.Redirect(w, r, a.oauth.AuthCodeURL(state, opts...), http.StatusSeeOther)
+	http.Redirect(w, r, flow.AuthCodeURL(state, opts...), http.StatusSeeOther)
 }
 
 func (a individualLogin) callback(w http.ResponseWriter, r *http.Request) {
@@ -173,9 +212,10 @@ func (a individualLogin) callback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var nonce, verifier string
+	var invite pgtype.UUID
 	ctx := oidc.ClientContext(r.Context(), a.httpClient)
-	err = a.db.QueryRow(ctx, `DELETE FROM rumo.login_challenges WHERE state_hash=$1 AND browser_hash=$2 AND expires_at>statement_timestamp() RETURNING nonce,verifier`,
-		tokenHash(state), tokenHash(cookie.Value)).Scan(&nonce, &verifier)
+	err = a.db.QueryRow(ctx, `DELETE FROM rumo.login_challenges WHERE state_hash=$1 AND browser_hash=$2 AND expires_at>statement_timestamp() RETURNING nonce,verifier,invitation_id`,
+		tokenHash(state), tokenHash(cookie.Value)).Scan(&nonce, &verifier, &invite)
 	if errors.Is(err, pgx.ErrNoRows) {
 		authFailure(w)
 		return
@@ -201,9 +241,11 @@ func (a individualLogin) callback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var claims struct {
-		AMR []string `json:"amr"`
-		ACR string   `json:"acr"`
-		AZP string   `json:"azp"`
+		Email    string   `json:"email"`
+		Verified bool     `json:"email_verified"`
+		AMR      []string `json:"amr"`
+		ACR      string   `json:"acr"`
+		AZP      string   `json:"azp"`
 	}
 	if err = id.Claims(&claims); err != nil || (len(id.Audience) > 1 || claims.AZP != "") && claims.AZP != a.config.ClientID || id.IssuedAt.IsZero() || id.IssuedAt.After(time.Now().Add(time.Minute)) {
 		authFailure(w)
@@ -212,6 +254,11 @@ func (a individualLogin) callback(w http.ResponseWriter, r *http.Request) {
 	mfa := slices.Contains(claims.AMR, "mfa") || claims.ACR != "" && slices.Contains(a.config.MFAClasses, claims.ACR)
 	handle := loginRandom()
 	err = pgx.BeginFunc(ctx, a.db, func(tx pgx.Tx) error {
+		if invite.Valid {
+			if err := acceptAccountInvitation(ctx, tx, invite, a.config.Issuer, id.Subject, claims.Email, claims.Verified, mfa); err != nil {
+				return err
+			}
+		}
 		var account, home pgtype.UUID
 		var privileged bool
 		err := tx.QueryRow(ctx, `SELECT a.id,p.organization_id,rights.privileged FROM rumo.accounts a JOIN rumo.people p ON p.id=a.person_id JOIN rumo.organizations h ON h.id=p.organization_id
