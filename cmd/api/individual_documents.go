@@ -1,0 +1,129 @@
+package main
+
+import (
+	"encoding/json"
+	"errors"
+	"mime"
+	"net/http"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+)
+
+// Each document also depends on its originating module and the release used when issued.
+const individualDocumentVisible = documentVisible + ` AND EXISTS(SELECT FROM rumo.company_menu(d.organization_id,` + publishedMenu + `) menu
+    WHERE menu.available AND menu.code=CASE d.kind WHEN 'aep' THEN 'fiscal' WHEN 'inventory' THEN 'inventario' WHEN 'plan' THEN 'plano'
+    WHEN 'evidence' THEN 'evidencias' WHEN 'technical_report' THEN 'relatorio' WHEN 'executive_report' THEN 'relatorio' WHEN 'feedback' THEN 'relatorio' END)`
+
+func (a individualLogin) documents(page string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		cookie, err := r.Cookie(sessionCookie)
+		if err != nil || !validLoginToken(cookie.Value) {
+			authFailure(w)
+			return
+		}
+		var ac assessmentAccess
+		var id pgtype.UUID
+		if ac.org.Scan(chi.URLParam(r, "id")) != nil || ac.cycle.Scan(chi.URLParam(r, "cycleID")) != nil ||
+			page == "original" && id.Scan(chi.URLParam(r, "docID")) != nil {
+			http.Error(w, "Identificador inválido.", 400)
+			return
+		}
+		var pathway PathwayRecord
+		var aep AEPOriginal
+		var plan struct {
+			ID              pgtype.UUID
+			PathwayRevision int
+		}
+		var ok bool
+		switch page {
+		case "pathway":
+			pathway, ok = readPathwayRecord(w, r)
+			if !ok {
+				return
+			}
+		case "aep":
+			aep, ok = readAEPOriginal(w, r)
+			if !ok {
+				return
+			}
+		case "plan":
+			if !readLimitedJSON(w, r, &plan, 8192) {
+				return
+			}
+			if !plan.ID.Valid {
+				http.Error(w, "Identificador inválido.", 400)
+				return
+			}
+		}
+		writing := r.Method == http.MethodPost
+		ctx := r.Context()
+		var data json.RawMessage
+		var f documentFormat
+		err = pgx.BeginFunc(ctx, a.db, func(tx pgx.Tx) error {
+			profile, err := individualSession(ctx, tx, cookie.Value, a.config.Issuer)
+			if errors.Is(err, pgx.ErrNoRows) {
+				return errIndividualSession
+			}
+			if err != nil {
+				return err
+			}
+			ac.actor = profile.Account
+			ac.client = true
+			ac.planAdmin = true
+			if err := authorizeWorkspace(ctx, tx, ac, "documents", false, writing, ""); err != nil {
+				return err
+			}
+			switch page {
+			case "pathway":
+				return storePathway(ctx, tx, ac, pathway)
+			case "aep":
+				return storeAEP(ctx, tx, ac, aep)
+			case "plan":
+				var allowed bool
+				if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT FROM rumo.company_menu($1,`+publishedMenu+`) WHERE code='plano' AND available)`, ac.org).Scan(&allowed); err != nil {
+					return err
+				}
+				if !allowed {
+					return pgx.ErrNoRows
+				}
+				return emitPlanDocument(ctx, tx, ac, plan.ID, plan.PathwayRevision)
+			case "original":
+				return tx.QueryRow(ctx, `SELECT f.name,f.media_type,f.content FROM rumo.document_originals f JOIN rumo.cycle_documents d ON d.cycle_id=f.cycle_id AND d.id=f.document_id
+                    WHERE d.organization_id=$1 AND d.cycle_id=$2 AND d.id=$3 AND f.format=$4 AND `+individualDocumentVisible, ac.org, ac.cycle, id, chi.URLParam(r, "format")).Scan(&f.Name, &f.Media, &f.Bytes)
+			case "list":
+				return tx.QueryRow(ctx, `WITH paths AS (SELECT e.revision,e.pathway,e.grounds,p.name AS author,e.recorded_at AS at FROM rumo.document_pathways e
+                    JOIN rumo.accounts a ON a.id=e.actor_id JOIN rumo.people p ON p.id=a.person_id WHERE e.organization_id=$1 AND e.cycle_id=$2)
+                    SELECT jsonb_build_object('pathway',(SELECT to_jsonb(p) FROM paths p ORDER BY revision DESC LIMIT 1),'history',COALESCE((SELECT jsonb_agg(to_jsonb(p) ORDER BY revision DESC) FROM paths p),'[]'),
+                    'planAvailable',EXISTS(SELECT FROM rumo.company_menu($1,`+publishedMenu+`) WHERE code='plano' AND available),
+                    'documents',COALESCE((SELECT jsonb_agg(jsonb_build_object('id',d.id,'title',d.title,'kind',d.kind,'version',d.version,'pathwayRevision',d.pathway_revision,
+                        'author',p.name,'at',d.created_at,'formats',(SELECT jsonb_agg(jsonb_build_object('format',f.format,'name',f.name,'size',octet_length(f.content),'sha256',f.sha256) ORDER BY f.format)
+                        FROM rumo.document_originals f WHERE f.cycle_id=d.cycle_id AND f.document_id=d.id)) ORDER BY d.created_at DESC,d.id)
+                        FROM rumo.cycle_documents d JOIN rumo.accounts a ON a.id=d.author_id JOIN rumo.people p ON p.id=a.person_id
+                        WHERE d.organization_id=$1 AND d.cycle_id=$2 AND `+individualDocumentVisible+`),'[]'))`, ac.org, ac.cycle).Scan(&data)
+			}
+			return pgx.ErrNoRows
+		})
+		var conflict cycleError
+		switch {
+		case errors.Is(err, errIndividualSession):
+			authFailure(w)
+		case errors.Is(err, pgx.ErrNoRows):
+			http.Error(w, "Recurso indisponível.", 404)
+		case errors.As(err, &conflict):
+			http.Error(w, conflict.Error(), 409)
+		case err != nil:
+			loginUnavailable(w)
+		case writing:
+			w.WriteHeader(http.StatusNoContent)
+		case page == "original":
+			w.Header().Set("Content-Type", f.Media)
+			w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": f.Name}))
+			_, _ = w.Write(f.Bytes)
+		default:
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write(data)
+		}
+	}
+}

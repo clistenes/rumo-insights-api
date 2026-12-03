@@ -194,7 +194,9 @@ func authorizeWorkspace(ctx context.Context, tx pgx.Tx, ac assessmentAccess, pag
 		}
 	}
 	module := "v7journey"
-	if page == "preliminary" {
+	if page == "documents" {
+		module = "fiscal"
+	} else if page == "preliminary" {
 		module = "inventario"
 	}
 	var allowed bool

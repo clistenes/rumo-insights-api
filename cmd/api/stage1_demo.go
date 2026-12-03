@@ -17,6 +17,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+const documentPageLabel = "Desenvolvimento · Página "
+
 var demoSubjects = map[string]string{
 	"rumo-demo-comercial":       "commercial",
 	"rumo-demo-suporte":         "support",

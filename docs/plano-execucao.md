@@ -201,6 +201,8 @@ A administração autenticada já pode usar um registro preliminar para criar um
 
 A equipe autenticada acessa o Plano por atribuição ao projeto ou responsabilidade por execução. O [aceite com duas contas](../cmd/api/individual_plan_integration_test.go) confirmou os modos restrito e geral, o aviso para edição alheia, a autoria distinta do responsável, o download do original e a revogação na sessão aberta. A promoção de um integrante a administrador do projeto também passou a exigir MFA.
 
+A pasta documental da sessão individual registra o enquadramento, guarda o original da AEP e emite o extrato do Plano em PDF. O [aceite documental](../cmd/api/individual_documents_integration_test.go) abriu o original em outra sessão, confirmou a mesma versão após repetir a emissão e verificou os dois percursos. A retirada da liberação do inventário bloqueou o extrato derivado. O extrato anterior baseado na AEP conservou os mesmos bytes.
+
 ## 3. Empresa, pessoas e coleta
 
 **Cadastro e carteira.** Manter identificadores estáveis para empresa, unidade, setor, função, pessoa e ciclo. Versionar população elegível, abrangência, grupos de exposição opcionais e responsáveis. Avisar sobre sobreposição de grupos ou de ciclos. Contar a pessoa uma vez no agregado sem exigir lista nominal de trabalhadores para responder. Permitir reavaliação localizada e consulta ao histórico após renomeação, desativação ou transferência autorizada.
