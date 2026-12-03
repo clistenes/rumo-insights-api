@@ -1,0 +1,938 @@
+[
+  {
+    "id": "M01-01",
+    "hazard": "Excesso de demandas (sobrecarga)",
+    "title": "Revisar metas e a distribuição de tarefas com a equipe, ajustando o volume ao efetivo",
+    "kind": "Organização do trabalho",
+    "responsible": "Gerente do setor",
+    "implementation": "Levantar o volume de tarefas por pessoa, comparar com o efetivo e redistribuir ou repactuar metas em reunião com a equipe.",
+    "indicator": "Menos de 25% das pessoas em vermelho em Demandas no próximo ciclo; horas extras por pessoa em queda."
+  },
+  {
+    "id": "M01-02",
+    "hazard": "Excesso de demandas (sobrecarga)",
+    "title": "Programar pausas e acompanhar horas extras por equipe",
+    "kind": "Organização do trabalho",
+    "responsible": "Supervisão do setor",
+    "implementation": "Definir escala de pausas por turno, com cobertura, e acompanhar mensalmente as horas extras de cada equipe.",
+    "indicator": "Pausas cumpridas em pelo menos 90% dos turnos; horas extras dentro do limite definido."
+  },
+  {
+    "id": "M01-03",
+    "hazard": "Excesso de demandas (sobrecarga)",
+    "title": "Dimensionar o efetivo pela demanda real e repor ausências",
+    "kind": "Organização do trabalho",
+    "responsible": "Gerente do setor",
+    "implementation": "Usar os dados de produção dos últimos 6 meses para calcular o efetivo necessário e definir regra de reposição de faltas e férias.",
+    "indicator": "Efetivo ajustado ao dimensionamento; turnos sem cobertura em queda."
+  },
+  {
+    "id": "M01-04",
+    "hazard": "Excesso de demandas (sobrecarga)",
+    "title": "Priorizar tarefas e retirar atividades sem valor do fluxo",
+    "kind": "Organização do trabalho",
+    "responsible": "Gerente do setor",
+    "implementation": "Mapear as tarefas da semana com a equipe, classificar por prioridade e eliminar ou adiar as que não agregam resultado.",
+    "indicator": "Lista de tarefas eliminadas ou adiadas registrada; queixas de sobrecarga em queda."
+  },
+  {
+    "id": "M01-05",
+    "hazard": "Excesso de demandas (sobrecarga)",
+    "title": "Planejar picos de demanda com antecedência",
+    "kind": "Organização do trabalho",
+    "responsible": "Gerente do setor",
+    "implementation": "Identificar no calendário os períodos de pico e prever reforço de equipe, banco de horas ou ajuste de prazos.",
+    "indicator": "Picos do ano com plano de reforço definido antes de começar."
+  },
+  {
+    "id": "M01-06",
+    "hazard": "Excesso de demandas (sobrecarga)",
+    "title": "Melhorar ferramentas e processos que geram retrabalho",
+    "kind": "Coletiva",
+    "responsible": "Gerente do setor e TI",
+    "implementation": "Levantar com a equipe as principais causas de retrabalho e corrigir sistemas, formulários ou fluxos.",
+    "indicator": "Causas de retrabalho mapeadas e corrigidas; tempo de execução das tarefas em queda."
+  },
+  {
+    "id": "M01-07",
+    "hazard": "Excesso de demandas (sobrecarga)",
+    "title": "Capacitar lideranças em gestão de carga de trabalho",
+    "kind": "Administrativa (capacitação)",
+    "responsible": "RH",
+    "implementation": "Formação prática sobre distribuição de tarefas, definição de prioridades e acompanhamento de horas.",
+    "indicator": "Todas as lideranças do setor capacitadas no prazo."
+  },
+  {
+    "id": "M01-08",
+    "hazard": "Excesso de demandas (sobrecarga)",
+    "title": "Política de limite de horas extras e de banco de horas",
+    "kind": "Administrativa (política e canal)",
+    "responsible": "RH",
+    "implementation": "Definir limite mensal de horas extras por pessoa, com aprovação prévia e acompanhamento pelo RH.",
+    "indicator": "Política publicada; casos acima do limite com justificativa registrada."
+  },
+  {
+    "id": "M02-01",
+    "hazard": "Trabalho emocionalmente exigente",
+    "title": "Rodízio entre atendimento direto e tarefas de retaguarda",
+    "kind": "Organização do trabalho",
+    "responsible": "Gerente do setor",
+    "implementation": "Montar escala que alterne períodos de atendimento ao público com tarefas internas ao longo da semana.",
+    "indicator": "Rodízio aplicado em pelo menos 90% das escalas; menos pessoas em vermelho em Demandas emocionais."
+  },
+  {
+    "id": "M02-02",
+    "hazard": "Trabalho emocionalmente exigente",
+    "title": "Rodas de apoio quinzenais conduzidas por psicólogo",
+    "kind": "Coletiva",
+    "responsible": "RH",
+    "implementation": "Encontros em grupo, em horário de trabalho, para discutir situações difíceis do atendimento.",
+    "indicator": "Rodas realizadas conforme o calendário; participação de pelo menos 60% da equipe."
+  },
+  {
+    "id": "M02-03",
+    "hazard": "Trabalho emocionalmente exigente",
+    "title": "Pausa de recuperação após atendimentos difíceis",
+    "kind": "Organização do trabalho",
+    "responsible": "Supervisão do setor",
+    "implementation": "Garantir uma pausa curta, com cobertura, depois de atendimentos com conflito, agressividade ou sofrimento intenso.",
+    "indicator": "Pausas registradas após ocorrências; relatos de esgotamento em queda."
+  },
+  {
+    "id": "M02-04",
+    "hazard": "Trabalho emocionalmente exigente",
+    "title": "Protocolo para atendimentos com conflito ou sofrimento intenso",
+    "kind": "Organização do trabalho",
+    "responsible": "Gerente do setor",
+    "implementation": "Definir quando e como acionar a supervisão ou transferir o atendimento, para que ninguém lide sozinho com situações críticas.",
+    "indicator": "Protocolo publicado e conhecido pela equipe; ocorrências críticas com apoio registrado."
+  },
+  {
+    "id": "M02-05",
+    "hazard": "Trabalho emocionalmente exigente",
+    "title": "Limitar o tempo contínuo em atendimento de alta carga emocional",
+    "kind": "Organização do trabalho",
+    "responsible": "Gerente do setor",
+    "implementation": "Fixar um limite de horas seguidas nesse tipo de atendimento por turno.",
+    "indicator": "Limite respeitado em pelo menos 90% dos turnos."
+  },
+  {
+    "id": "M02-06",
+    "hazard": "Trabalho emocionalmente exigente",
+    "title": "Espaço reservado para pausa e recuperação",
+    "kind": "Coletiva",
+    "responsible": "Gerente do setor",
+    "implementation": "Disponibilizar local tranquilo, longe do público, para as pausas.",
+    "indicator": "Espaço disponível e usado pela equipe."
+  },
+  {
+    "id": "M02-07",
+    "hazard": "Trabalho emocionalmente exigente",
+    "title": "Capacitação em manejo de emoções e comunicação no atendimento",
+    "kind": "Administrativa (capacitação)",
+    "responsible": "RH",
+    "implementation": "Treinamento prático sobre comunicação com o público e cuidado com as próprias emoções.",
+    "indicator": "Equipe de atendimento capacitada no prazo."
+  },
+  {
+    "id": "M02-08",
+    "hazard": "Trabalho emocionalmente exigente",
+    "title": "Acesso a apoio psicológico individual",
+    "kind": "Administrativa (política e canal)",
+    "responsible": "RH",
+    "implementation": "Oferecer atendimento psicológico sigiloso, próprio ou conveniado, com divulgação à equipe.",
+    "indicator": "Serviço disponível e divulgado; uso acompanhado sem identificação."
+  },
+  {
+    "id": "M03-01",
+    "hazard": "Baixo controle e baixa autonomia",
+    "title": "Envolver a equipe no planejamento do trabalho e na definição das metas",
+    "kind": "Organização do trabalho",
+    "responsible": "Gerente do setor",
+    "implementation": "Reunião periódica em que a equipe participa da definição de metas e da organização do trabalho.",
+    "indicator": "Reuniões realizadas; menos pessoas em vermelho em Influência e desenvolvimento."
+  },
+  {
+    "id": "M03-02",
+    "hazard": "Baixo controle e baixa autonomia",
+    "title": "Dar autonomia para organizar a sequência das tarefas do turno",
+    "kind": "Organização do trabalho",
+    "responsible": "Supervisão do setor",
+    "implementation": "Definir quais decisões sobre a ordem e o ritmo das tarefas cabem a cada pessoa.",
+    "indicator": "Regras de autonomia publicadas; relatos de controle excessivo em queda."
+  },
+  {
+    "id": "M03-03",
+    "hazard": "Baixo controle e baixa autonomia",
+    "title": "Revisar procedimentos excessivamente rígidos",
+    "kind": "Organização do trabalho",
+    "responsible": "Gerente do setor",
+    "implementation": "Identificar com a equipe regras que não são necessárias e flexibilizá-las.",
+    "indicator": "Procedimentos revisados e comunicados."
+  },
+  {
+    "id": "M03-04",
+    "hazard": "Baixo controle e baixa autonomia",
+    "title": "Plano de desenvolvimento individual",
+    "kind": "Organização do trabalho",
+    "responsible": "Lideranças do setor",
+    "implementation": "Conversa anual com cada pessoa para definir objetivos de aprendizagem e oportunidades no trabalho.",
+    "indicator": "Pelo menos 80% das pessoas com plano registrado."
+  },
+  {
+    "id": "M03-05",
+    "hazard": "Baixo controle e baixa autonomia",
+    "title": "Rodízio de funções e participação em projetos",
+    "kind": "Coletiva",
+    "responsible": "Gerente do setor",
+    "implementation": "Abrir oportunidades de rodízio e de participação em projetos internos.",
+    "indicator": "Número de pessoas que participaram de rodízio ou projeto no período."
+  },
+  {
+    "id": "M03-06",
+    "hazard": "Baixo controle e baixa autonomia",
+    "title": "Grupo de melhoria contínua com representantes da equipe",
+    "kind": "Coletiva",
+    "responsible": "Gerente do setor",
+    "implementation": "Grupo que propõe e acompanha melhorias no processo de trabalho.",
+    "indicator": "Propostas apresentadas e implantadas no período."
+  },
+  {
+    "id": "M03-07",
+    "hazard": "Baixo controle e baixa autonomia",
+    "title": "Capacitar lideranças em delegação e gestão participativa",
+    "kind": "Administrativa (capacitação)",
+    "responsible": "RH",
+    "implementation": "Formação prática sobre delegar decisões e ouvir a equipe.",
+    "indicator": "Lideranças capacitadas no prazo."
+  },
+  {
+    "id": "M03-08",
+    "hazard": "Baixo controle e baixa autonomia",
+    "title": "Política de treinamento e desenvolvimento acessível a todos",
+    "kind": "Administrativa (política e canal)",
+    "responsible": "RH",
+    "implementation": "Definir horas anuais de capacitação por pessoa e critérios claros de acesso.",
+    "indicator": "Horas de capacitação por pessoa registradas."
+  },
+  {
+    "id": "M04-01",
+    "hazard": "Má gestão de mudanças e comunicação",
+    "title": "Reunião mensal para comunicar mudanças com antecedência e ouvir a equipe",
+    "kind": "Organização do trabalho",
+    "responsible": "Gerente do setor",
+    "implementation": "Apresentar as mudanças previstas, os motivos e os prazos, e registrar as dúvidas da equipe.",
+    "indicator": "Reuniões realizadas; menos pessoas em vermelho em Previsibilidade."
+  },
+  {
+    "id": "M04-02",
+    "hazard": "Má gestão de mudanças e comunicação",
+    "title": "Canal permanente para dúvidas sobre mudanças, com resposta em até 5 dias",
+    "kind": "Coletiva",
+    "responsible": "RH",
+    "implementation": "Canal escrito para perguntas sobre mudanças, com prazo de resposta acompanhado.",
+    "indicator": "Perguntas respondidas no prazo."
+  },
+  {
+    "id": "M04-03",
+    "hazard": "Má gestão de mudanças e comunicação",
+    "title": "Planejar as mudanças com quem será afetado",
+    "kind": "Organização do trabalho",
+    "responsible": "Gerente do setor",
+    "implementation": "Incluir representantes da equipe no planejamento de mudanças de processo, escala ou estrutura.",
+    "indicator": "Mudanças do período com participação registrada."
+  },
+  {
+    "id": "M04-04",
+    "hazard": "Má gestão de mudanças e comunicação",
+    "title": "Antecedência mínima para comunicar mudanças de escala e rotina",
+    "kind": "Organização do trabalho",
+    "responsible": "Supervisão do setor",
+    "implementation": "Definir prazo mínimo de aviso antes de qualquer mudança de escala ou de rotina.",
+    "indicator": "Mudanças comunicadas dentro do prazo."
+  },
+  {
+    "id": "M04-05",
+    "hazard": "Má gestão de mudanças e comunicação",
+    "title": "Período de transição e apoio nas mudanças",
+    "kind": "Organização do trabalho",
+    "responsible": "Gerente do setor",
+    "implementation": "Prever tempo de adaptação, ajuste de metas e apoio durante a implantação.",
+    "indicator": "Mudanças com período de transição definido."
+  },
+  {
+    "id": "M04-06",
+    "hazard": "Má gestão de mudanças e comunicação",
+    "title": "Mural ou boletim com as decisões que afetam o setor",
+    "kind": "Coletiva",
+    "responsible": "RH",
+    "implementation": "Publicar regularmente as decisões e mudanças, em linguagem simples.",
+    "indicator": "Publicações em dia."
+  },
+  {
+    "id": "M04-07",
+    "hazard": "Má gestão de mudanças e comunicação",
+    "title": "Capacitar lideranças em comunicação de mudanças",
+    "kind": "Administrativa (capacitação)",
+    "responsible": "RH",
+    "implementation": "Formação sobre como comunicar mudanças, ouvir objeções e acompanhar a adaptação.",
+    "indicator": "Lideranças capacitadas no prazo."
+  },
+  {
+    "id": "M04-08",
+    "hazard": "Má gestão de mudanças e comunicação",
+    "title": "Política de gestão de mudanças",
+    "kind": "Administrativa (política e canal)",
+    "responsible": "RH",
+    "implementation": "Definir etapas obrigatórias para mudanças relevantes: comunicação, consulta e acompanhamento.",
+    "indicator": "Política publicada e aplicada às mudanças do período."
+  },
+  {
+    "id": "M05-01",
+    "hazard": "Baixa clareza de papel",
+    "title": "Descrever atribuições e metas de cada função e apresentar à equipe",
+    "kind": "Organização do trabalho",
+    "responsible": "Gerente do setor",
+    "implementation": "Documento simples por função, com responsabilidades, metas e a quem recorrer.",
+    "indicator": "Funções do setor descritas e apresentadas; menos pessoas em vermelho em Clareza de papel."
+  },
+  {
+    "id": "M05-02",
+    "hazard": "Baixa clareza de papel",
+    "title": "Integração estruturada para quem muda de função",
+    "kind": "Administrativa (capacitação)",
+    "responsible": "RH",
+    "implementation": "Roteiro de integração com apresentação da função, das metas e das pessoas de referência.",
+    "indicator": "Todas as mudanças de função com integração registrada."
+  },
+  {
+    "id": "M05-03",
+    "hazard": "Baixa clareza de papel",
+    "title": "Definir quem decide o quê no setor",
+    "kind": "Organização do trabalho",
+    "responsible": "Gerente do setor",
+    "implementation": "Matriz simples de responsabilidades para as decisões mais frequentes.",
+    "indicator": "Matriz publicada e conhecida pela equipe."
+  },
+  {
+    "id": "M05-04",
+    "hazard": "Baixa clareza de papel",
+    "title": "Alinhar expectativas entre chefia e cada pessoa",
+    "kind": "Organização do trabalho",
+    "responsible": "Lideranças do setor",
+    "implementation": "Conversa individual para confirmar o que se espera de cada pessoa e esclarecer dúvidas.",
+    "indicator": "Conversas realizadas com toda a equipe."
+  },
+  {
+    "id": "M05-05",
+    "hazard": "Baixa clareza de papel",
+    "title": "Eliminar ordens conflitantes de chefias diferentes",
+    "kind": "Organização do trabalho",
+    "responsible": "Gerente do setor",
+    "implementation": "Definir uma chefia de referência para cada pessoa e um caminho para resolver ordens que se contradizem.",
+    "indicator": "Relatos de ordens conflitantes em queda."
+  },
+  {
+    "id": "M05-06",
+    "hazard": "Baixa clareza de papel",
+    "title": "Manual de procedimentos do setor acessível",
+    "kind": "Coletiva",
+    "responsible": "Gerente do setor",
+    "implementation": "Reunir os procedimentos principais em um material de consulta fácil.",
+    "indicator": "Manual disponível e atualizado."
+  },
+  {
+    "id": "M05-07",
+    "hazard": "Baixa clareza de papel",
+    "title": "Capacitar lideranças em definição de metas e feedback",
+    "kind": "Administrativa (capacitação)",
+    "responsible": "RH",
+    "implementation": "Formação sobre como definir metas claras e dar retorno sobre o desempenho.",
+    "indicator": "Lideranças capacitadas no prazo."
+  },
+  {
+    "id": "M05-08",
+    "hazard": "Baixa clareza de papel",
+    "title": "Revisar a descrição de cargos da empresa",
+    "kind": "Administrativa (política e canal)",
+    "responsible": "RH",
+    "implementation": "Atualizar as descrições de cargo para refletir o trabalho real.",
+    "indicator": "Descrições revisadas e publicadas."
+  },
+  {
+    "id": "M06-01",
+    "hazard": "Baixas recompensas e reconhecimento",
+    "title": "Rotina de feedback e reconhecimento pelas lideranças",
+    "kind": "Organização do trabalho",
+    "responsible": "Lideranças do setor",
+    "implementation": "Feedback individual periódico e reconhecimento público de resultados e esforços.",
+    "indicator": "Feedbacks realizados conforme a rotina; menos pessoas em vermelho em Reconhecimento."
+  },
+  {
+    "id": "M06-02",
+    "hazard": "Baixas recompensas e reconhecimento",
+    "title": "Revisar e divulgar critérios de promoção e premiação",
+    "kind": "Administrativa (política e canal)",
+    "responsible": "RH",
+    "implementation": "Publicar critérios objetivos de promoção, aumento e premiação.",
+    "indicator": "Critérios publicados; dúvidas sobre critérios em queda."
+  },
+  {
+    "id": "M06-03",
+    "hazard": "Baixas recompensas e reconhecimento",
+    "title": "Comparar salários e benefícios com o mercado",
+    "kind": "Administrativa (política e canal)",
+    "responsible": "RH",
+    "implementation": "Pesquisa salarial e plano de ajuste para as funções abaixo da referência.",
+    "indicator": "Pesquisa concluída e plano de ajuste aprovado."
+  },
+  {
+    "id": "M06-04",
+    "hazard": "Baixas recompensas e reconhecimento",
+    "title": "Reconhecer resultados de equipe nas reuniões",
+    "kind": "Organização do trabalho",
+    "responsible": "Gerente do setor",
+    "implementation": "Incluir nas reuniões um momento para reconhecer resultados e contribuições.",
+    "indicator": "Reconhecimentos registrados nas atas."
+  },
+  {
+    "id": "M06-05",
+    "hazard": "Baixas recompensas e reconhecimento",
+    "title": "Plano de carreira com etapas claras",
+    "kind": "Administrativa (política e canal)",
+    "responsible": "RH",
+    "implementation": "Definir trilhas de carreira por função, com requisitos de cada etapa.",
+    "indicator": "Trilhas publicadas para as funções do setor."
+  },
+  {
+    "id": "M06-06",
+    "hazard": "Baixas recompensas e reconhecimento",
+    "title": "Valorizar sugestões que forem implantadas",
+    "kind": "Coletiva",
+    "responsible": "Gerente do setor",
+    "implementation": "Dar retorno e reconhecimento a quem propôs melhorias implantadas.",
+    "indicator": "Sugestões implantadas com retorno ao autor."
+  },
+  {
+    "id": "M06-07",
+    "hazard": "Baixas recompensas e reconhecimento",
+    "title": "Capacitar lideranças em reconhecimento e feedback",
+    "kind": "Administrativa (capacitação)",
+    "responsible": "RH",
+    "implementation": "Formação prática sobre dar feedback e reconhecer a contribuição de cada pessoa.",
+    "indicator": "Lideranças capacitadas no prazo."
+  },
+  {
+    "id": "M06-08",
+    "hazard": "Baixas recompensas e reconhecimento",
+    "title": "Avaliação de desempenho com critérios transparentes",
+    "kind": "Administrativa (política e canal)",
+    "responsible": "RH",
+    "implementation": "Avaliação com critérios conhecidos previamente e conversa de retorno.",
+    "indicator": "Avaliações realizadas com retorno registrado."
+  },
+  {
+    "id": "M07-01",
+    "hazard": "Falta de suporte da liderança",
+    "title": "Reuniões individuais periódicas entre gestor e cada pessoa da equipe",
+    "kind": "Organização do trabalho",
+    "responsible": "Lideranças do setor",
+    "implementation": "Conversa individual, pelo menos mensal, sobre dificuldades, prioridades e apoio necessário.",
+    "indicator": "Reuniões realizadas com toda a equipe; menos pessoas em vermelho em Liderança."
+  },
+  {
+    "id": "M07-02",
+    "hazard": "Falta de suporte da liderança",
+    "title": "Programa de desenvolvimento de lideranças com prática acompanhada",
+    "kind": "Administrativa (capacitação)",
+    "responsible": "RH",
+    "implementation": "Formação com encontros práticos e acompanhamento do líder no dia a dia.",
+    "indicator": "Lideranças concluíram o programa; melhora em Qualidade da liderança no próximo ciclo."
+  },
+  {
+    "id": "M07-03",
+    "hazard": "Falta de suporte da liderança",
+    "title": "Ajustar o número de pessoas por líder",
+    "kind": "Organização do trabalho",
+    "responsible": "Gerente do setor",
+    "implementation": "Revisar a estrutura para que cada líder tenha uma equipe que consiga acompanhar.",
+    "indicator": "Equipes dentro do tamanho definido."
+  },
+  {
+    "id": "M07-04",
+    "hazard": "Falta de suporte da liderança",
+    "title": "Reservar tempo da liderança para apoiar a equipe",
+    "kind": "Organização do trabalho",
+    "responsible": "Gerente do setor",
+    "implementation": "Liberar parte da agenda do líder de tarefas operacionais para acompanhamento da equipe.",
+    "indicator": "Agenda do líder com tempo reservado."
+  },
+  {
+    "id": "M07-05",
+    "hazard": "Falta de suporte da liderança",
+    "title": "Canal para a equipe pedir apoio à chefia",
+    "kind": "Coletiva",
+    "responsible": "Gerente do setor",
+    "implementation": "Definir como e quando cada pessoa pode pedir ajuda, com resposta acompanhada.",
+    "indicator": "Pedidos respondidos no prazo."
+  },
+  {
+    "id": "M07-06",
+    "hazard": "Falta de suporte da liderança",
+    "title": "Avaliação da liderança pela equipe",
+    "kind": "Coletiva",
+    "responsible": "RH",
+    "implementation": "Avaliação anônima periódica do líder pela equipe, com plano de melhoria.",
+    "indicator": "Avaliações realizadas e planos de melhoria registrados."
+  },
+  {
+    "id": "M07-07",
+    "hazard": "Falta de suporte da liderança",
+    "title": "Mentoria para novos líderes",
+    "kind": "Administrativa (capacitação)",
+    "responsible": "RH",
+    "implementation": "Acompanhamento de novos líderes por um líder experiente nos primeiros meses.",
+    "indicator": "Novos líderes com mentoria registrada."
+  },
+  {
+    "id": "M07-08",
+    "hazard": "Falta de suporte da liderança",
+    "title": "Política de conduta e responsabilidades da liderança",
+    "kind": "Administrativa (política e canal)",
+    "responsible": "RH",
+    "implementation": "Documento com o que se espera dos líderes no apoio e no tratamento da equipe.",
+    "indicator": "Política publicada e conhecida pelas lideranças."
+  },
+  {
+    "id": "M08-01",
+    "hazard": "Baixa justiça organizacional",
+    "title": "Publicar critérios de distribuição de tarefas, escalas e folgas",
+    "kind": "Organização do trabalho",
+    "responsible": "Gerente do setor",
+    "implementation": "Critérios escritos e conhecidos para distribuir tarefas, escalas e folgas.",
+    "indicator": "Critérios publicados; menos pessoas em vermelho em Justiça."
+  },
+  {
+    "id": "M08-02",
+    "hazard": "Baixa justiça organizacional",
+    "title": "Procedimento de resolução de conflitos com instância neutra",
+    "kind": "Administrativa (política e canal)",
+    "responsible": "RH",
+    "implementation": "Caminho definido para levar conflitos a uma instância que não esteja envolvida.",
+    "indicator": "Conflitos registrados e resolvidos no prazo."
+  },
+  {
+    "id": "M08-03",
+    "hazard": "Baixa justiça organizacional",
+    "title": "Explicar as decisões que afetam a equipe",
+    "kind": "Organização do trabalho",
+    "responsible": "Gerente do setor",
+    "implementation": "Comunicar os motivos das decisões sobre metas, escalas e prioridades.",
+    "indicator": "Decisões comunicadas com justificativa."
+  },
+  {
+    "id": "M08-04",
+    "hazard": "Baixa justiça organizacional",
+    "title": "Revisar a distribuição de tarefas com a equipe",
+    "kind": "Organização do trabalho",
+    "responsible": "Supervisão do setor",
+    "implementation": "Verificar periodicamente se a carga está distribuída de forma equilibrada.",
+    "indicator": "Distribuição revisada no período."
+  },
+  {
+    "id": "M08-05",
+    "hazard": "Baixa justiça organizacional",
+    "title": "Canal para contestar decisões com resposta",
+    "kind": "Coletiva",
+    "responsible": "RH",
+    "implementation": "Permitir que as pessoas questionem decisões e recebam resposta fundamentada.",
+    "indicator": "Contestações respondidas no prazo."
+  },
+  {
+    "id": "M08-06",
+    "hazard": "Baixa justiça organizacional",
+    "title": "Comissão com participação dos trabalhadores",
+    "kind": "Coletiva",
+    "responsible": "RH",
+    "implementation": "Grupo com representantes para discutir regras que afetam a equipe.",
+    "indicator": "Reuniões realizadas e propostas registradas."
+  },
+  {
+    "id": "M08-07",
+    "hazard": "Baixa justiça organizacional",
+    "title": "Capacitar lideranças em tratamento justo e imparcial",
+    "kind": "Administrativa (capacitação)",
+    "responsible": "RH",
+    "implementation": "Formação sobre critérios, imparcialidade e comunicação de decisões.",
+    "indicator": "Lideranças capacitadas no prazo."
+  },
+  {
+    "id": "M08-08",
+    "hazard": "Baixa justiça organizacional",
+    "title": "Política de conduta e de tratamento igualitário",
+    "kind": "Administrativa (política e canal)",
+    "responsible": "RH",
+    "implementation": "Documento com regras de tratamento igualitário e respeitoso.",
+    "indicator": "Política publicada e conhecida."
+  },
+  {
+    "id": "M09-01",
+    "hazard": "Jornada que invade a vida pessoal",
+    "title": "Revisar escalas e limitar horas extras e contatos fora do horário",
+    "kind": "Organização do trabalho",
+    "responsible": "Gerente do setor",
+    "implementation": "Ajustar as escalas e definir regras para horas extras e para contatos fora do horário.",
+    "indicator": "Horas extras e contatos fora do horário em queda; menos pessoas em vermelho em Conflito trabalho-família."
+  },
+  {
+    "id": "M09-02",
+    "hazard": "Jornada que invade a vida pessoal",
+    "title": "Política de desconexão fora da jornada",
+    "kind": "Administrativa (política e canal)",
+    "responsible": "RH",
+    "implementation": "Regra escrita sobre mensagens e ligações fora do horário de trabalho.",
+    "indicator": "Política publicada; relatos de contato fora do horário em queda."
+  },
+  {
+    "id": "M09-03",
+    "hazard": "Jornada que invade a vida pessoal",
+    "title": "Escalas publicadas com antecedência",
+    "kind": "Organização do trabalho",
+    "responsible": "Supervisão do setor",
+    "implementation": "Publicar a escala com antecedência mínima definida.",
+    "indicator": "Escalas publicadas no prazo."
+  },
+  {
+    "id": "M09-04",
+    "hazard": "Jornada que invade a vida pessoal",
+    "title": "Flexibilidade de horário quando a função permitir",
+    "kind": "Organização do trabalho",
+    "responsible": "Gerente do setor",
+    "implementation": "Definir em quais funções é possível flexibilizar o horário de entrada e saída.",
+    "indicator": "Funções com flexibilidade definida."
+  },
+  {
+    "id": "M09-05",
+    "hazard": "Jornada que invade a vida pessoal",
+    "title": "Respeitar intervalos e folgas",
+    "kind": "Organização do trabalho",
+    "responsible": "Supervisão do setor",
+    "implementation": "Acompanhar o cumprimento de intervalos e folgas.",
+    "indicator": "Intervalos e folgas cumpridos em pelo menos 95% dos casos."
+  },
+  {
+    "id": "M09-06",
+    "hazard": "Jornada que invade a vida pessoal",
+    "title": "Troca de turnos organizada entre a equipe",
+    "kind": "Coletiva",
+    "responsible": "Supervisão do setor",
+    "implementation": "Regra simples para trocas de turno entre colegas, com aprovação da supervisão.",
+    "indicator": "Trocas registradas e aprovadas."
+  },
+  {
+    "id": "M09-07",
+    "hazard": "Jornada que invade a vida pessoal",
+    "title": "Capacitar lideranças em gestão de jornada",
+    "kind": "Administrativa (capacitação)",
+    "responsible": "RH",
+    "implementation": "Formação sobre limites legais de jornada e organização de escalas.",
+    "indicator": "Lideranças capacitadas no prazo."
+  },
+  {
+    "id": "M09-08",
+    "hazard": "Jornada que invade a vida pessoal",
+    "title": "Apoio a demandas familiares",
+    "kind": "Administrativa (política e canal)",
+    "responsible": "RH",
+    "implementation": "Regras para ausências por motivos familiares e para ajustes temporários de horário.",
+    "indicator": "Regras publicadas."
+  },
+  {
+    "id": "M10-01",
+    "hazard": "Assédio moral",
+    "title": "Política de prevenção ao assédio e canal de denúncia com apuração independente",
+    "kind": "Administrativa (política e canal)",
+    "responsible": "RH e Jurídico",
+    "implementation": "Política escrita, canal sigiloso e apuração por instância independente, com proteção a quem denuncia.",
+    "indicator": "Política publicada; denúncias apuradas no prazo."
+  },
+  {
+    "id": "M10-02",
+    "hazard": "Assédio moral",
+    "title": "Revisar práticas de cobrança de metas do setor com as lideranças",
+    "kind": "Organização do trabalho",
+    "responsible": "Gerente do setor",
+    "implementation": "Rever como as metas são cobradas, eliminando exposição, humilhação ou ameaça.",
+    "indicator": "Práticas revisadas; relatos de assédio em queda."
+  },
+  {
+    "id": "M10-03",
+    "hazard": "Assédio moral",
+    "title": "Protocolo de acolhimento e proteção a quem relata",
+    "kind": "Organização do trabalho",
+    "responsible": "RH",
+    "implementation": "Definir como acolher, proteger de retaliação e acompanhar quem relata.",
+    "indicator": "Protocolo publicado e aplicado nos casos."
+  },
+  {
+    "id": "M10-04",
+    "hazard": "Assédio moral",
+    "title": "Separar as pessoas envolvidas durante a apuração",
+    "kind": "Organização do trabalho",
+    "responsible": "RH",
+    "implementation": "Prever mudança temporária de chefia ou de local enquanto o caso é apurado.",
+    "indicator": "Medidas de proteção aplicadas nos casos."
+  },
+  {
+    "id": "M10-05",
+    "hazard": "Assédio moral",
+    "title": "Comunicação clara sobre condutas inaceitáveis",
+    "kind": "Coletiva",
+    "responsible": "RH",
+    "implementation": "Campanha interna com exemplos de condutas que configuram assédio.",
+    "indicator": "Campanha realizada; conhecimento do canal pela equipe."
+  },
+  {
+    "id": "M10-06",
+    "hazard": "Assédio moral",
+    "title": "Acompanhamento das denúncias e das medidas adotadas",
+    "kind": "Coletiva",
+    "responsible": "RH e Jurídico",
+    "implementation": "Registro de cada caso, das medidas e dos prazos, com relatório periódico à direção.",
+    "indicator": "Relatório periódico entregue."
+  },
+  {
+    "id": "M10-07",
+    "hazard": "Assédio moral",
+    "title": "Treinamento sobre assédio moral para lideranças e equipes",
+    "kind": "Administrativa (capacitação)",
+    "responsible": "RH",
+    "implementation": "Formação sobre o que é assédio, como prevenir e como agir.",
+    "indicator": "Pessoas treinadas no prazo."
+  },
+  {
+    "id": "M10-08",
+    "hazard": "Assédio moral",
+    "title": "Medidas disciplinares previstas para condutas comprovadas",
+    "kind": "Administrativa (política e canal)",
+    "responsible": "RH e Jurídico",
+    "implementation": "Prever na política as consequências para condutas comprovadas.",
+    "indicator": "Política com consequências definidas."
+  },
+  {
+    "id": "M11-01",
+    "hazard": "Assédio sexual",
+    "title": "Política, canal de denúncia sigiloso e protocolo de proteção a quem denuncia",
+    "kind": "Administrativa (política e canal)",
+    "responsible": "RH e Jurídico",
+    "implementation": "Política escrita, canal sigiloso e protocolo de proteção, com apuração independente.",
+    "indicator": "Política publicada; denúncias apuradas no prazo."
+  },
+  {
+    "id": "M11-02",
+    "hazard": "Assédio sexual",
+    "title": "Treinamento obrigatório sobre assédio sexual para todas as lideranças",
+    "kind": "Administrativa (capacitação)",
+    "responsible": "RH",
+    "implementation": "Formação obrigatória sobre prevenção, acolhimento e encaminhamento.",
+    "indicator": "Todas as lideranças treinadas no prazo."
+  },
+  {
+    "id": "M11-03",
+    "hazard": "Assédio sexual",
+    "title": "Protocolo de acolhimento imediato a quem relata",
+    "kind": "Organização do trabalho",
+    "responsible": "RH",
+    "implementation": "Definir quem acolhe, em quanto tempo e como proteger quem relata.",
+    "indicator": "Protocolo publicado e aplicado nos casos."
+  },
+  {
+    "id": "M11-04",
+    "hazard": "Assédio sexual",
+    "title": "Afastar as pessoas envolvidas durante a apuração",
+    "kind": "Organização do trabalho",
+    "responsible": "RH",
+    "implementation": "Prever separação imediata enquanto o caso é apurado.",
+    "indicator": "Medidas de proteção aplicadas nos casos."
+  },
+  {
+    "id": "M11-05",
+    "hazard": "Assédio sexual",
+    "title": "Revisar locais e situações de risco",
+    "kind": "Organização do trabalho",
+    "responsible": "SST",
+    "implementation": "Identificar locais isolados, turnos e situações que facilitam o assédio e corrigi-los.",
+    "indicator": "Locais e situações revisados e corrigidos."
+  },
+  {
+    "id": "M11-06",
+    "hazard": "Assédio sexual",
+    "title": "Campanha sobre condutas inaceitáveis e sobre o canal",
+    "kind": "Coletiva",
+    "responsible": "RH",
+    "implementation": "Comunicação periódica sobre o que é assédio sexual e como denunciar.",
+    "indicator": "Campanha realizada; conhecimento do canal pela equipe."
+  },
+  {
+    "id": "M11-07",
+    "hazard": "Assédio sexual",
+    "title": "Treinamento para toda a equipe",
+    "kind": "Administrativa (capacitação)",
+    "responsible": "RH",
+    "implementation": "Formação para todas as pessoas sobre respeito e prevenção.",
+    "indicator": "Equipe treinada no prazo."
+  },
+  {
+    "id": "M11-08",
+    "hazard": "Assédio sexual",
+    "title": "Medidas disciplinares e encaminhamento legal",
+    "kind": "Administrativa (política e canal)",
+    "responsible": "RH e Jurídico",
+    "implementation": "Prever na política as consequências e os encaminhamentos legais.",
+    "indicator": "Política com consequências definidas."
+  },
+  {
+    "id": "M12-01",
+    "hazard": "Violência física",
+    "title": "Protocolo de prevenção e resposta a agressões de clientes ou terceiros",
+    "kind": "Organização do trabalho",
+    "responsible": "SST",
+    "implementation": "Definir como prevenir, como reagir e quem acionar em caso de agressão.",
+    "indicator": "Protocolo publicado; ocorrências com resposta registrada."
+  },
+  {
+    "id": "M12-02",
+    "hazard": "Violência física",
+    "title": "Apoio psicológico após incidentes e registro de cada ocorrência",
+    "kind": "Coletiva",
+    "responsible": "SST",
+    "implementation": "Garantir apoio após incidentes e registrar cada ocorrência para análise.",
+    "indicator": "Ocorrências registradas; apoio oferecido em todos os casos."
+  },
+  {
+    "id": "M12-03",
+    "hazard": "Violência física",
+    "title": "Revisar o layout e a segurança dos locais de atendimento",
+    "kind": "Organização do trabalho",
+    "responsible": "SST",
+    "implementation": "Avaliar rotas de saída, barreiras, iluminação e meios de chamar ajuda.",
+    "indicator": "Ajustes de segurança implantados."
+  },
+  {
+    "id": "M12-04",
+    "hazard": "Violência física",
+    "title": "Evitar atendimento sozinho em situações de risco",
+    "kind": "Organização do trabalho",
+    "responsible": "Gerente do setor",
+    "implementation": "Definir situações em que o atendimento deve ser feito em dupla ou com apoio.",
+    "indicator": "Regra aplicada nas situações definidas."
+  },
+  {
+    "id": "M12-05",
+    "hazard": "Violência física",
+    "title": "Botão ou canal de chamada de emergência",
+    "kind": "Coletiva",
+    "responsible": "SST",
+    "implementation": "Instalar meio rápido de pedir ajuda nos postos expostos.",
+    "indicator": "Meio de chamada instalado e testado."
+  },
+  {
+    "id": "M12-06",
+    "hazard": "Violência física",
+    "title": "Análise de cada ocorrência para evitar repetição",
+    "kind": "Organização do trabalho",
+    "responsible": "SST",
+    "implementation": "Investigar as causas de cada agressão e adotar medidas.",
+    "indicator": "Ocorrências analisadas com medidas registradas."
+  },
+  {
+    "id": "M12-07",
+    "hazard": "Violência física",
+    "title": "Treinamento de prevenção e manejo de situações de risco",
+    "kind": "Administrativa (capacitação)",
+    "responsible": "SST",
+    "implementation": "Formação prática sobre prevenção e reação a agressões.",
+    "indicator": "Equipe exposta treinada no prazo."
+  },
+  {
+    "id": "M12-08",
+    "hazard": "Violência física",
+    "title": "Política de tolerância zero à violência e comunicação ao público",
+    "kind": "Administrativa (política e canal)",
+    "responsible": "RH e SST",
+    "implementation": "Política escrita e aviso ao público sobre as regras de conduta.",
+    "indicator": "Política publicada e aviso afixado."
+  },
+  {
+    "id": "M13-01",
+    "hazard": "Ameaças de violência",
+    "title": "Protocolo de registro e resposta a ameaças, com afastamento do agressor quando terceiro",
+    "kind": "Organização do trabalho",
+    "responsible": "SST",
+    "implementation": "Definir como registrar, quem acionar e quais medidas tomar diante de ameaças.",
+    "indicator": "Protocolo publicado; ameaças registradas com resposta."
+  },
+  {
+    "id": "M13-02",
+    "hazard": "Ameaças de violência",
+    "title": "Treinamento de desescalada para quem atende público",
+    "kind": "Administrativa (capacitação)",
+    "responsible": "SST",
+    "implementation": "Formação prática sobre como reduzir a tensão em atendimentos difíceis.",
+    "indicator": "Equipe de atendimento treinada no prazo."
+  },
+  {
+    "id": "M13-03",
+    "hazard": "Ameaças de violência",
+    "title": "Apoio da supervisão em atendimentos tensos",
+    "kind": "Organização do trabalho",
+    "responsible": "Supervisão do setor",
+    "implementation": "Definir como acionar a supervisão quando um atendimento se torna ameaçador.",
+    "indicator": "Acionamentos registrados."
+  },
+  {
+    "id": "M13-04",
+    "hazard": "Ameaças de violência",
+    "title": "Revisar a segurança dos postos de atendimento",
+    "kind": "Organização do trabalho",
+    "responsible": "SST",
+    "implementation": "Avaliar barreiras, visibilidade e meios de pedir ajuda.",
+    "indicator": "Ajustes implantados."
+  },
+  {
+    "id": "M13-05",
+    "hazard": "Ameaças de violência",
+    "title": "Registro e análise de todas as ameaças",
+    "kind": "Coletiva",
+    "responsible": "SST",
+    "implementation": "Registrar cada ameaça e analisar padrões para prevenir novas ocorrências.",
+    "indicator": "Ameaças registradas e analisadas."
+  },
+  {
+    "id": "M13-06",
+    "hazard": "Ameaças de violência",
+    "title": "Apoio a quem foi ameaçado",
+    "kind": "Coletiva",
+    "responsible": "RH",
+    "implementation": "Oferecer acolhimento e, se necessário, apoio psicológico e jurídico.",
+    "indicator": "Apoio oferecido em todos os casos."
+  },
+  {
+    "id": "M13-07",
+    "hazard": "Ameaças de violência",
+    "title": "Capacitar lideranças para agir diante de ameaças",
+    "kind": "Administrativa (capacitação)",
+    "responsible": "RH",
+    "implementation": "Formação sobre como acolher, registrar e encaminhar ameaças.",
+    "indicator": "Lideranças capacitadas no prazo."
+  },
+  {
+    "id": "M13-08",
+    "hazard": "Ameaças de violência",
+    "title": "Política de tolerância zero a ameaças",
+    "kind": "Administrativa (política e canal)",
+    "responsible": "RH e SST",
+    "implementation": "Política escrita sobre ameaças, com consequências e encaminhamentos.",
+    "indicator": "Política publicada."
+  }
+]
