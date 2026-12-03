@@ -153,6 +153,8 @@ A central de avisos registra destinatários com e sem conta, canal interno, e-ma
 
 A transferência de carteira conserva a empresa, os ciclos e os originais. A cliente anexa sua autorização formal, identifica o destino e pode cancelar enquanto o pedido está pendente. A efetivação requer outra pessoa autorizada no destino. O teste transferiu uma cliente de marca própria para contratação direta e depois de volta à parceira. O consultor perdeu a consulta na mesma sessão, a nova carteira começou sem atribuição técnica e a cliente recuperou a mesma AEP nos dois percursos. A aplicação registra a decisão contratual informada. [Aceite de transferência](../tests/transferencia_demo.py)
 
+A administração da cliente versiona unidades, setores, funções e grupos de exposição. A abrangência do rascunho reúne setores uma única vez, inclusive quando dois grupos compartilham o mesmo setor. O teste contabilizou nove elegíveis e uma submissão e confirmou o nome histórico do setor no questionário e no pacote após a renomeação. Grupos configurados neste recorte abrangem setores inteiros. A atribuição individual de trabalhadores a grupos exige a validação metodológica e de privacidade prevista na Rev5.1. [Aceite da estrutura e da sobreposição](../tests/estrutura_demo.py)
+
 ## 3. Empresa, pessoas e coleta
 
 **Cadastro e carteira.** Manter identificadores estáveis para empresa, unidade, setor, função, pessoa e ciclo. Versionar população elegível, abrangência, grupos de exposição opcionais e responsáveis. Avisar sobre sobreposição de grupos ou de ciclos. Contar a pessoa uma vez no agregado sem exigir lista nominal de trabalhadores para responder. Permitir reavaliação localizada e consulta ao histórico após renomeação, desativação ou transferência autorizada.

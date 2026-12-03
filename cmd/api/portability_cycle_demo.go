@@ -15,7 +15,7 @@ import (
 const portableCycleSnapshot = `SELECT c.id::text,c.name,extract(year FROM c.created_at AT TIME ZONE 'America/Fortaleza')::int,
     jsonb_build_object('status',c.status,'created',c.created_at,'opened',c.opened_at,'closed',c.closed_at,
     'purpose',c.purpose,'instrumentId',v.id,'instrument',i.name,'instrumentVersion',v.version,
-    'matrixSize',c.matrix_size,'eligible',c.eligible_count,'sectors',COALESCE(c.scope_snapshot->'sectors',` + cycleSectorSnapshot + `),
+    'selection',COALESCE(c.scope_snapshot->'selection',c.settings->'scope'),'structure',CASE WHEN c.scope_snapshot IS NULL THEN rumo.cycle_structure(c.id) ELSE c.scope_snapshot->'structure' END,'matrixSize',c.matrix_size,'eligible',c.eligible_count,'sectors',COALESCE(c.scope_snapshot->'sectors',` + cycleSectorSnapshot + `),
     'method',COALESCE(a.method_version,c.scope_snapshot->>'method'),'journeyEdition',c.journey_edition,
     'participation',jsonb_build_object('completed',(SELECT count(*) FROM rumo_survey.submissions WHERE cycle_id=c.id AND organization_id=c.organization_id),
         'eligible',c.eligible_count),
