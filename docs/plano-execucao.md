@@ -205,6 +205,8 @@ A pasta documental da sessão individual registra o enquadramento, guarda o orig
 
 A prévia autenticada do extrato permite guardar a evidência da execução na pasta documental. O [teste de originais](../cmd/api/individual_documents_integration_test.go) alterou o anexo da execução depois de emitir o PDF, arquivou o original que constava na revisão emitida e verificou que a retirada da liberação também bloqueia o novo documento.
 
+A administração com acesso individual pode salvar uma seleção por versão, apresentar os documentos para leitura e exportar os originais autorizados para download. O teste abriu o ZIP, conferiu os bytes de dois originais e verificou que a AEP marcada apenas para leitura ficou fora do pacote. Também verificou o conflito entre duas edições e a retirada de acesso quando a liberação de origem foi revogada. [Aceite da pasta individual](../cmd/api/individual_documents_integration_test.go)
+
 ## 3. Empresa, pessoas e coleta
 
 **Cadastro e carteira.** Manter identificadores estáveis para empresa, unidade, setor, função, pessoa e ciclo. Versionar população elegível, abrangência, grupos de exposição opcionais e responsáveis. Avisar sobre sobreposição de grupos ou de ciclos. Contar a pessoa uma vez no agregado sem exigir lista nominal de trabalhadores para responder. Permitir reavaliação localizada e consulta ao histórico após renomeação, desativação ou transferência autorizada.

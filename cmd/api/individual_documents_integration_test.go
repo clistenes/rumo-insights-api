@@ -3,7 +3,10 @@
 package main
 
 import (
+	"archive/zip"
+	"bytes"
 	"encoding/json"
+	"io"
 	"net/http"
 	"strings"
 	"testing"
@@ -89,11 +92,49 @@ func exerciseDocuments(t *testing.T, db *pgxpool.Pool, router http.Handler, fron
 	if call("GET", "/"+evidence+"/original", nil, two, 200) != "Ata" {
 		t.Fatal("documento recuperou a revisão posterior da execução")
 	}
+	selected := map[string]any{"revision": 0, "items": []map[string]any{{"id": aep, "download": false}, {"id": second, "download": true}, {"id": evidence, "download": true}}}
+	call("POST", "/selection", selected, one, 204)
+	call("POST", "/selection", selected, two, 409)
+	call("GET", "/selection/archive?revision=2", nil, two, 409)
+	view := call("GET", "/selection", nil, two, 200)
+	if !strings.Contains(view, aep) || !strings.Contains(view, evidence) {
+		t.Fatal("a seleção salva não mostra todos os itens")
+	}
+	bundle := []byte(call("GET", "/selection/archive?revision=1", nil, two, 200))
+	z, err := zip.NewReader(bytes.NewReader(bundle), int64(len(bundle)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	original := false
+	for _, f := range z.File {
+		if strings.Contains(f.Name, aep) {
+			t.Fatal("o ZIP incluiu o arquivo liberado somente para apresentação")
+		}
+		if strings.Contains(f.Name, evidence) {
+			r, err := f.Open()
+			if err != nil {
+				t.Fatal(err)
+			}
+			b, err := io.ReadAll(r)
+			r.Close()
+			if err != nil || string(b) != "Ata" {
+				t.Fatal("bytes do original no ZIP divergentes")
+			}
+			original = true
+		}
+	}
+	if !original || len(z.File) != 3 {
+		t.Fatal("o ZIP deveria conter dois originais e o manifesto")
+	}
 	if _, err := db.Exec(t.Context(), `UPDATE rumo.cycle_releases SET revoked_at=clock_timestamp() WHERE id=$1`, release); err != nil {
 		t.Fatal(err)
 	}
 	call("GET", "/"+second+"/pdf", nil, two, 404)
 	call("GET", "/"+evidence+"/original", nil, two, 404)
+	call("GET", "/selection/archive?revision=1", nil, two, 409)
+	if preview := call("GET", "/selection", nil, one, 200); strings.Contains(preview, evidence) || strings.Contains(preview, second) || !strings.Contains(preview, aep) {
+		t.Fatal("a apresentação manteve documento revogado")
+	}
 	catalog := call("GET", "", nil, one, 200)
 	if strings.Contains(catalog, inventory) || strings.Contains(catalog, second) || !strings.Contains(catalog, plan) {
 		t.Fatal("catálogo divergente após revogação")

@@ -5,6 +5,8 @@ import (
 	"errors"
 	"mime"
 	"net/http"
+	"os"
+	"strconv"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
@@ -33,12 +35,34 @@ func (a individualLogin) documents(page string) http.HandlerFunc {
 		var pathway PathwayRecord
 		var aep AEPOriginal
 		var evidence evidenceSource
+		var selection selectionChange
+		var archive *os.File
+		var expected int
+		defer func() {
+			if archive != nil {
+				archive.Close()
+				os.Remove(archive.Name())
+			}
+		}()
 		var plan struct {
 			ID              pgtype.UUID
 			PathwayRevision int
 		}
 		var ok bool
 		switch page {
+		case "archive":
+			expected, err = strconv.Atoi(r.URL.Query().Get("revision"))
+			if err != nil || expected < 1 {
+				http.Error(w, "Informe a revisão da seleção.", 400)
+				return
+			}
+		case "selection":
+			if r.Method == http.MethodPost {
+				selection, ok = readSelectionChange(w, r)
+				if !ok {
+					return
+				}
+			}
 		case "evidence":
 			evidence, ok = readEvidenceSource(w, r)
 			if !ok {
@@ -67,7 +91,11 @@ func (a individualLogin) documents(page string) http.HandlerFunc {
 		ctx := r.Context()
 		var data json.RawMessage
 		var f documentFormat
-		err = pgx.BeginFunc(ctx, a.db, func(tx pgx.Tx) error {
+		options := pgx.TxOptions{}
+		if page == "archive" {
+			options.IsoLevel = pgx.RepeatableRead
+		}
+		err = pgx.BeginTxFunc(ctx, a.db, options, func(tx pgx.Tx) error {
 			profile, err := individualSession(ctx, tx, cookie.Value, a.config.Issuer)
 			if errors.Is(err, pgx.ErrNoRows) {
 				return errIndividualSession
@@ -82,6 +110,33 @@ func (a individualLogin) documents(page string) http.HandlerFunc {
 				return err
 			}
 			switch page {
+			case "selection", "archive":
+				if writing {
+					return saveSelection(ctx, tx, ac, selection, individualDocumentVisible)
+				}
+				revision, err := selectionRevision(ctx, tx, ac.cycle)
+				if err != nil {
+					return err
+				}
+				if page == "selection" {
+					docs, err := selectedVersionsVisible(ctx, tx, ac.cycle, revision, individualDocumentVisible)
+					if err != nil {
+						return err
+					}
+					data, err = json.Marshal(selectionView{Revision: revision, Documents: docs})
+					return err
+				}
+				if revision != expected {
+					return cycleError("Confira a seleção atual antes de exportar.")
+				}
+				archive, err = os.CreateTemp("", "rumo-selecao-*.zip")
+				if err != nil {
+					return err
+				}
+				if err := writeSelectionArchive(ctx, tx, ac, revision, archive, individualDocumentVisible); err != nil {
+					return err
+				}
+				return recordAssessmentEvent(ctx, tx, ac, "document.selection_exported", map[string]int{"revision": revision})
 			case "pathway":
 				return storePathway(ctx, tx, ac, pathway)
 			case "aep":
@@ -130,6 +185,8 @@ func (a individualLogin) documents(page string) http.HandlerFunc {
 			loginUnavailable(w)
 		case writing:
 			w.WriteHeader(http.StatusNoContent)
+		case page == "archive":
+			sendSelectionArchive(w, archive, expected)
 		case page == "original":
 			w.Header().Set("Content-Type", f.Media)
 			w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": f.Name}))
