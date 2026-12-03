@@ -83,6 +83,21 @@ class Documentos(unittest.TestCase):
             self.assertIn(expected,body)
         self.assertNotIn("privado.txt",body)
         self.assertEqual(doc["details"]["counts"],self.expect(200,root+"/plan",ADMIN)["summary"])
+        proof={"id":str(uuid.uuid4()),"plan":doc["id"],"measure":measure["id"],"execution":row["id"]}
+        self.expect(204,root+"/plan/executions",ADMIN,"POST",{**row,"revision":1,"proof":{"name":"posterior.txt","data":"QkJC"}})
+        self.expect(404,path+"/evidence",ADMIN,"POST",{**proof,"execution":str(uuid.uuid4())})
+        self.expect(404,path+"/evidence",RH,"POST",proof)
+        for _ in range(2):
+            self.expect(204,path+"/evidence",ADMIN,"POST",proof)
+        stored=next(d for d in self.expect(200,path,ADMIN)["documents"] if d["kind"]=="evidence")
+        self.assertEqual(stored["details"]["executionRevision"],1)
+        self.assertEqual(download(path+"/"+stored["id"]+"/original",ADMIN),(200,b"AEP"))
+        self.assertEqual(stored["formats"][0]["name"],"privado.txt")
+        self.expect(204,path+"/selection",ADMIN,"POST",{"revision":0,"items":[{"id":stored["id"],"download":True}]})
+        with zipfile.ZipFile(io.BytesIO(download(path+"/selection/archive?revision=1",ADMIN)[1])) as bundle:
+            included,=json.loads(bundle.read("manifesto.json"))["documents"]
+            self.assertEqual(included["sources"],[doc["id"]])
+            self.assertEqual(bundle.read(included["formats"][0]["entry"]),b"AEP")
         self.expect(204,root+"/prevention/decisions",ADMIN,"POST",{**measure,"title":"Novo título","revision":1})
         self.expect(204,path+"/plan",ADMIN,"POST",{**generation,"id":str(uuid.uuid4())})
         self.assertEqual(download(file,ADMIN),(200,pdf))
@@ -173,6 +188,9 @@ class Documentos(unittest.TestCase):
             if target:=os.environ.get("RUMO_OFFICE_FIXTURE_DIR"):
                 (Path(target)/("inventario."+fmt)).write_bytes(original)
             self.assertEqual(download(file+fmt,BETA)[0],404)
+        action=result["actions"][0]
+        self.expect(204,f.assessment+"/actions/"+action["id"],ADMIN,"POST",{"revision":1,"responsible":"Coordenação",
+            "measure":"Encaminhamento coletivo","complete":True,"evidence":{"name":"comprovante.txt","data":"QUVQ"}})
         plan_id=str(uuid.uuid4())
         self.expect(204,path+"/plan",ADMIN,"POST",{"id":plan_id,"pathwayRevision":1})
         plan_file=path+"/"+plan_id+"/pdf"
@@ -180,11 +198,15 @@ class Documentos(unittest.TestCase):
         self.assertIn("Inventário",plan["details"]["source"])
         self.assertTrue(any(m["decision"]=="Obrigatória" for m in plan["details"]["measures"]))
         self.assertTrue(download(plan_file,ADMIN)[1].startswith(b"%PDF"))
+        proof_id=str(uuid.uuid4())
+        self.expect(204,path+"/evidence",ADMIN,"POST",{"id":proof_id,"plan":plan_id,"measure":action["id"],"execution":action["id"]})
+        self.assertEqual(download(path+"/"+proof_id+"/original",ADMIN),(200,b"AEP"))
         selected=path+"/selection"
-        self.expect(204,selected,ADMIN,"POST",{"revision":0,"items":[{"id":doc["id"],"download":True},{"id":plan_id,"download":True}]})
+        self.expect(204,selected,ADMIN,"POST",{"revision":0,"items":[{"id":doc["id"],"download":True},{"id":plan_id,"download":True},{"id":proof_id,"download":True}]})
         self.expect(204,f.assessment+"/release",TECH,"POST",{"kind":"survey_results","release":False})
         self.assertEqual(self.expect(200,selected,ADMIN)["documents"],[])
         self.assertEqual(download(selected+"/archive?revision=1",ADMIN)[0],409)
+        self.assertEqual(download(path+"/"+proof_id+"/original",ADMIN)[0],404)
         self.assertEqual(download(plan_file,ADMIN)[0],404)
         self.assertEqual(download(file+"docx",ADMIN)[0],404)
         self.assertFalse(any(d["kind"]=="inventory" for d in self.expect(200,path,ADMIN)["documents"]))

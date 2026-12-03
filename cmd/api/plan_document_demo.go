@@ -16,6 +16,8 @@ import (
 )
 
 type planDocExecution struct {
+	ID       string `json:"id,omitempty"`
+	Revision int    `json:"revision,omitempty"`
 	Scope    string `json:"scope"`
 	Status   string `json:"status"`
 	Owners   string `json:"owners"`
@@ -178,10 +180,10 @@ func emitPlanDocument(ctx context.Context, tx pgx.Tx, ac assessmentAccess, id pg
 			owners = "A definir"
 		}
 		m := byID[r.Measure]
-		m.Rows = append(m.Rows, planDocExecution{Scope: r.Scope, Status: planStatusLabels[r.Status], Owners: owners, Planned: r.Planned, Due: r.Due, Started: r.Started, Finished: r.Finished,
+		m.Rows = append(m.Rows, planDocExecution{ID: r.ID, Revision: r.Revision, Scope: r.Scope, Status: planStatusLabels[r.Status], Owners: owners, Planned: r.Planned, Due: r.Due, Started: r.Started, Finished: r.Finished,
 			Proof: r.Proof != "", Overdue: r.Overdue})
 	}
-	rows, err := tx.Query(ctx, `SELECT id::text,scope_name,COALESCE(measure,'Encaminhamento obrigatório'),COALESCE(responsible,'A definir'),
+	rows, err := tx.Query(ctx, `SELECT id::text,revision,scope_name,COALESCE(measure,'Encaminhamento obrigatório'),COALESCE(responsible,'A definir'),
         to_char(due_at AT TIME ZONE 'America/Fortaleza','YYYY-MM-DD'),COALESCE(to_char(completed_at AT TIME ZONE 'America/Fortaleza','YYYY-MM-DD'),''),
         completed_at IS NULL AND due_at<statement_timestamp() FROM rumo.report_actions WHERE organization_id=$1 AND cycle_id=$2 ORDER BY due_at,id`, ac.org, ac.cycle)
 	if err != nil {
@@ -191,9 +193,10 @@ func emitPlanDocument(ctx context.Context, tx pgx.Tx, ac assessmentAccess, id pg
 	for rows.Next() {
 		var m planDocMeasure
 		var ex planDocExecution
-		if err = rows.Scan(&m.ID, &ex.Scope, &m.Title, &ex.Owners, &ex.Due, &ex.Finished, &ex.Overdue); err != nil {
+		if err = rows.Scan(&m.ID, &ex.Revision, &ex.Scope, &m.Title, &ex.Owners, &ex.Due, &ex.Finished, &ex.Overdue); err != nil {
 			return err
 		}
+		ex.ID = m.ID
 		ex.Status = "Pendente"
 		if ex.Finished != "" {
 			ex.Status = "Concluída"
@@ -217,13 +220,8 @@ func emitPlanDocument(ctx context.Context, tx pgx.Tx, ac assessmentAccess, id pg
 	if err = saveDocument(ctx, tx, ac, id, "plan", "Extrato do Plano de ação", pathRevision, guard, doc, []documentFormat{{Key: "pdf", Name: fmt.Sprintf("plano-v%d.pdf", doc.Version), Media: "application/pdf", Bytes: pdf}}); err != nil {
 		return err
 	}
-	_, err = tx.Exec(ctx, `INSERT INTO rumo.document_sources(cycle_id,document_id,source_id) VALUES($1,$2,$3)`, ac.cycle, id, source)
-	if err != nil {
-		return err
-	}
-	_, err = tx.Exec(ctx, `INSERT INTO rumo.document_release_dependencies(cycle_id,document_id,release_id)
-        SELECT cycle_id,$2,release_id FROM rumo.document_release_dependencies WHERE cycle_id=$1 AND document_id=$3`, ac.cycle, id, source)
-	return err
+	return linkDocumentSource(ctx, tx, ac.cycle, id, source)
+
 }
 
 func (api demoAPI) planDocument(w http.ResponseWriter, r *http.Request) {

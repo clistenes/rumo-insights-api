@@ -90,6 +90,7 @@ type selectedFormat struct {
 	Entry  string `json:"entry,omitempty"`
 }
 type selectedDocument struct {
+	Sources  []string         `json:"sources,omitempty" db:"-"`
 	ID       string           `json:"id"`
 	Kind     string           `json:"kind"`
 	Title    string           `json:"title"`
@@ -148,6 +149,10 @@ func writeSelectionArchive(ctx context.Context, tx pgx.Tx, ac assessmentAccess, 
 	for _, doc := range docs {
 		if !doc.Download {
 			continue
+		}
+		err = tx.QueryRow(ctx, `SELECT ARRAY(SELECT source_id::text FROM rumo.document_sources WHERE cycle_id=$1 AND document_id=$2 ORDER BY source_id)`, ac.cycle, doc.ID).Scan(&doc.Sources)
+		if err != nil {
+			return err
 		}
 		for i, f := range doc.Formats {
 			var content []byte

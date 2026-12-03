@@ -111,6 +111,16 @@ func saveDocument(ctx context.Context, tx pgx.Tx, ac assessmentAccess, id pgtype
 	return recordAssessmentEvent(ctx, tx, ac, "document.original_stored", map[string]any{"id": id.String(), "kind": kind, "version": version})
 }
 
+func linkDocumentSource(ctx context.Context, tx pgx.Tx, cycle, id, source pgtype.UUID) error {
+	_, err := tx.Exec(ctx, `INSERT INTO rumo.document_sources(cycle_id,document_id,source_id) VALUES($1,$2,$3)`, cycle, id, source)
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, `INSERT INTO rumo.document_release_dependencies(cycle_id,document_id,release_id)
+        SELECT cycle_id,$2,release_id FROM rumo.document_release_dependencies WHERE cycle_id=$1 AND document_id=$3`, cycle, id, source)
+	return err
+}
+
 func checkPathVersion(ctx context.Context, tx pgx.Tx, cycle pgtype.UUID, requested int) (string, error) {
 	var latest int
 	var pathway string
