@@ -119,6 +119,8 @@ Na devolutiva completa, resumida ou em texto, a empresa escolhe as medidas assum
 
 O monitoramento reúne por empresa as medidas assumidas e seus ciclos vinculados. Cada observação referencia a versão da meta e registra evidência quantitativa ou qualitativa, participação dos trabalhadores e, quando anexado, o arquivo original. A revisão de eficácia exige permissão técnica específica e fundamentação. O aceite seguiu uma medida ao longo de três ciclos, recuperou a evidência da meta anterior e confirmou que a conclusão técnica preserva a contagem de execuções. [Aceite de eficácia](../tests/eficacia_demo.py)
 
+O comparativo usa os instrumentos congelados, os setores divulgáveis em ambos os ciclos, a liberação atual de cada produto e a avaliação humana da população e do contexto. O aceite confrontou a variação em pontos percentuais com os resultados de origem. Com setores de seis e quatro respostas, somente a empresa ficou disponível nos dois períodos. A retirada de liberação e a incompatibilidade de estrutura eliminaram as séries correspondentes. [Aceite de comparativos](../tests/comparativos_demo.py)
+
 ## 3. Empresa, pessoas e coleta
 
 **Cadastro e carteira.** Manter identificadores estáveis para empresa, unidade, setor, função, pessoa e ciclo. Versionar população elegível, abrangência, grupos de exposição opcionais e responsáveis. Avisar sobre sobreposição de grupos ou de ciclos. Contar a pessoa uma vez no agregado sem exigir lista nominal de trabalhadores para responder. Permitir reavaliação localizada e consulta ao histórico após renomeação, desativação ou transferência autorizada.
