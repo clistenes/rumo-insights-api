@@ -38,6 +38,7 @@ const dashboardListSQL = accessSQL + ` SELECT COALESCE((SELECT jsonb_agg(jsonb_b
 
 const dashboardCycleSQL = accessSQL + `, menu AS (SELECT code FROM rumo.company_menu($2,` + publishedMenu + `) WHERE available)
         SELECT jsonb_build_object('id',c.id,'name',c.name,'status',CASE WHEN c.status='open' AND c.response_deadline_at<=statement_timestamp() THEN 'expired' ELSE c.status END,
+            'journeyAvailable',EXISTS(SELECT FROM menu WHERE code='v7journey'),
             'journey',CASE WHEN EXISTS(SELECT FROM menu WHERE code='v7journey') THEN
                 (SELECT jsonb_build_object('done',j.done,'total',j.total,'next',j.next,
                      'assignedToMe',EXISTS(SELECT FROM rumo.journey_assignments a WHERE a.cycle_id=j.cycle_id AND a.activity=j.next->>'id' AND a.account_id=$1))

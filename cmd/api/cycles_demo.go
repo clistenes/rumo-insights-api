@@ -20,10 +20,6 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-type cycleError string
-
-func (e cycleError) Error() string { return string(e) }
-
 func cycleFailure(w http.ResponseWriter, err error) {
 	var conflict cycleError
 	if errors.As(err, &conflict) {

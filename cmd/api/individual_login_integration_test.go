@@ -249,6 +249,7 @@ func TestIndividualIdentityFlow(t *testing.T) {
 	if err = json.NewDecoder(call("GET", workspace+"/"+cycle+"/journey", front, one, 200).Body).Decode(&journey); err != nil || len(journey.Activities) != 1 || journey.Summary.ID != summary {
 		t.Fatal("Jornada ou versão do resumo incorretas")
 	}
+	t.Run("andamento_da_jornada", func(t *testing.T) { exerciseJourney(t, pool, router, front, org, one, two) })
 	file := workspace + "/" + cycle + "/summary/" + summary
 	pdf := call("GET", file, front, one, 200)
 	content, err := io.ReadAll(pdf.Body)
@@ -257,6 +258,7 @@ func TestIndividualIdentityFlow(t *testing.T) {
 	}
 	query(`UPDATE rumo.access_grants SET revoked_at=clock_timestamp() WHERE account_id=$1 AND organization_id=$2 AND role_code='client_admin'`, account, org)
 	call("GET", file, front, one, 404)
+	call("POST", workspace+"/"+cycle+"/journey/start", front, one, 404)
 	call("GET", workspace, front, two, 404)
 	query(`UPDATE rumo.access_grants SET revoked_at=NULL WHERE account_id=$1 AND organization_id=$2 AND role_code='client_admin'`, account, org)
 

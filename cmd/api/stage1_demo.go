@@ -6,7 +6,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"io"
 	"log"
 	"net/http"
 	"strings"
@@ -521,25 +520,6 @@ func routeID(w http.ResponseWriter, r *http.Request) (pgtype.UUID, bool) {
 
 func readJSON(w http.ResponseWriter, r *http.Request, target any) bool {
 	return readLimitedJSON(w, r, target, 8192)
-}
-
-func readLimitedJSON(w http.ResponseWriter, r *http.Request, target any, limit int64) bool {
-	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit))
-	decoder.DisallowUnknownFields()
-	err := decoder.Decode(target)
-	if err == nil {
-		err = decoder.Decode(new(any))
-		if errors.Is(err, io.EOF) {
-			return true
-		}
-	}
-	var tooLarge *http.MaxBytesError
-	if errors.As(err, &tooLarge) {
-		http.Error(w, "O conteúdo excede o tamanho permitido para esta operação.", http.StatusRequestEntityTooLarge)
-	} else {
-		http.Error(w, "Corpo JSON inválido.", http.StatusBadRequest)
-	}
-	return false
 }
 
 func writeRows[T any](w http.ResponseWriter, rows pgx.Rows, err error) {

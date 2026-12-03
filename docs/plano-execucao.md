@@ -183,6 +183,8 @@ A sessão individual já dá acesso de consulta ao painel, às orientações da 
 
 A administração autenticada já pode convidar pessoas para a própria empresa, acompanhar o envio e revogar convites pendentes. O [aceite automatizado](../cmd/api/individual_invitation_integration_test.go) recebeu a mensagem em SMTP com TLS local, verificou o endereço declarado pelo emissor e exercitou revogação, repetição do aceite e MFA da nova administração. A configuração do provedor e do relay da instalação está em [acesso individual](acesso-individual.md).
 
+Pela sessão individual da administração, já é possível iniciar a Jornada no ciclo oficial e registrar o andamento das atividades com responsável, datas, justificativa e histórico. A [verificação com dois dispositivos simulados](../cmd/api/individual_journey_integration_test.go) abriu as 40 atividades, confirmou uma única gravação ao editar simultaneamente, repetiu o envio e reabriu a atividade com motivo. A consulta seguinte recuperou a versão anterior e a próxima atividade do mesmo ciclo.
+
 ## 3. Empresa, pessoas e coleta
 
 **Cadastro e carteira.** Manter identificadores estáveis para empresa, unidade, setor, função, pessoa e ciclo. Versionar população elegível, abrangência, grupos de exposição opcionais e responsáveis. Avisar sobre sobreposição de grupos ou de ciclos. Contar a pessoa uma vez no agregado sem exigir lista nominal de trabalhadores para responder. Permitir reavaliação localizada e consulta ao histórico após renomeação, desativação ou transferência autorizada.

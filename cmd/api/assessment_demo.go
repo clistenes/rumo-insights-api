@@ -76,12 +76,6 @@ func calculateAssessment(ctx context.Context, tx pgx.Tx, id pgtype.UUID) (assess
 	return engine.finish(), nil
 }
 
-type assessmentAccess struct {
-	cycle, org, actor           pgtype.UUID
-	reviewer, client, planAdmin bool
-	partnerRead, partnerEdit    bool
-}
-
 // Permissions are checked on the specific organization even for users who can
 // view several portfolios. Read-only RH grants do not confer technical access.
 func (api demoAPI) withAssessment(w http.ResponseWriter, r *http.Request, fn func(pgx.Tx, assessmentAccess) error) error {
@@ -353,12 +347,6 @@ func (api demoAPI) releaseAssessment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
-}
-
-func recordAssessmentEvent(ctx context.Context, tx pgx.Tx, ac assessmentAccess, event string, details any) error {
-	_, err := tx.Exec(ctx, `INSERT INTO rumo.cycle_events(organization_id,cycle_id,actor_id,event_type,details)
-        VALUES($1,$2,$3,$4,$5)`, ac.org, ac.cycle, ac.actor, event, details)
-	return err
 }
 
 func (api demoAPI) reprocessAssessment(w http.ResponseWriter, r *http.Request) {
