@@ -40,7 +40,7 @@ const scheduledNotices = `WITH day AS (SELECT (statement_timestamp() AT TIME ZON
             ARRAY(SELECT a.person_id FROM rumo.accounts a WHERE a.id=ANY(m.responsible_ids) AND a.disabled_at IS NULL)
         FROM measures m WHERE days IN (0,15) OR days<0
     ), candidates AS (SELECT * FROM changes UNION ALL SELECT * FROM deadlines UNION ALL
-        SELECT organization_id,'ciclo90',source,message,people FROM rumo.reevaluation_notice_targets)
+        SELECT organization_id,category,source,message,people FROM rumo.cycle_notice_targets)
     SELECT v.* FROM candidates v WHERE NOT EXISTS(SELECT FROM rumo.notice_events e WHERE
         (e.organization_id,e.category,e.source)=(v.organization_id,v.category,v.source)) ORDER BY v.organization_id,v.source LIMIT 150`
 
@@ -91,13 +91,13 @@ func (api demoAPI) deliverNotices(ctx context.Context) (bool, error) {
 		}
 		rows, err := tx.Query(ctx, `SELECT d.event_id,COALESCE(p.email,''),e.message,p.archived_at IS NULL AND o.archived_at IS NULL AND COALESCE(pref.email,true)
             AND (e.category='contract' OR rumo.contract_access(d.organization_id) NOT IN ('signed_only','expired'))
-            AND (e.category<>'ciclo90' OR EXISTS(SELECT FROM rumo.reevaluation_notice_targets t WHERE t.organization_id=d.organization_id AND t.source=e.source
+            AND (e.category NOT IN ('ciclo90','novociclo') OR EXISTS(SELECT FROM rumo.cycle_notice_targets t WHERE t.category=e.category AND t.organization_id=d.organization_id AND t.source=e.source
                 AND (t.client_id=t.organization_id OR d.person_id=ANY(t.people))))
             AND (p.id=ANY(COALESCE(pref.recipients,'{}'::uuid[])) OR EXISTS(
                 SELECT FROM rumo.access_grants g JOIN rumo.accounts a ON a.id=g.account_id WHERE a.person_id=p.id AND a.disabled_at IS NULL
                 AND g.organization_id=d.organization_id AND g.role_code='client_admin' AND g.revoked_at IS NULL AND (g.expires_at IS NULL OR g.expires_at>statement_timestamp())
                 AND (cat.essential OR cardinality(COALESCE(pref.recipients,'{}'::uuid[]))=0))
-                OR (e.category='ciclo90' AND EXISTS(SELECT FROM rumo.reevaluation_notice_targets t WHERE t.organization_id=d.organization_id AND t.source=e.source AND d.person_id=ANY(t.people)))
+                OR (e.category IN ('ciclo90','novociclo') AND EXISTS(SELECT FROM rumo.cycle_notice_targets t WHERE t.category=e.category AND t.organization_id=d.organization_id AND t.source=e.source AND d.person_id=ANY(t.people)))
                 OR (e.category IN ('prazo0','prazo15','atraso') AND EXISTS(SELECT FROM rumo.current_executions u JOIN rumo.accounts a ON a.id=ANY(u.responsible_ids)
                     WHERE a.person_id=p.id AND a.disabled_at IS NULL AND u.organization_id=d.organization_id AND u.status<>'completed'
                     AND e.source LIKE u.measure_id::text||':'||u.execution_id::text||':'||u.due_date::text||':%')))

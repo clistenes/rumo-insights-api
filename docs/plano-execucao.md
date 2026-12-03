@@ -169,6 +169,8 @@ A administração pode selecionar os destinatários do aviso de designação e, 
 
 Após o encerramento da coleta oficial, a equipe autorizada pode confirmar, alterar ou retirar a data da reavaliação com justificativa. O [teste de agendamento](../tests/reavaliacao_demo.py) passou de 91 para 90 dias, encontrou um lembrete no painel da cliente e da gestão parceira e conferiu o e-mail no Mailpit. A retirada da data removeu o lembrete das duas caixas internas e preservou as três revisões. A sugestão inicial de data só passa a valer quando alguém confirma.
 
+A cliente ou a gestão autorizada de sua carteira pode solicitar novo ciclo e acompanhar o protocolo. A Rumo registra o recebimento comercial. O [teste de pedidos](../tests/pedidos_ciclo_demo.py) conferiu no painel e no e-mail local que o atendimento central de uma solicitação White Label recebe o nome da parceira e o protocolo, enquanto a parceira recebe o nome da cliente. A solicitação da Beta, cliente direta, identifica a própria Beta. A retirada e as repetições conservaram um protocolo por pedido. A abertura de coleta segue seu fluxo próprio.
+
 ## 3. Empresa, pessoas e coleta
 
 **Cadastro e carteira.** Manter identificadores estáveis para empresa, unidade, setor, função, pessoa e ciclo. Versionar população elegível, abrangência, grupos de exposição opcionais e responsáveis. Avisar sobre sobreposição de grupos ou de ciclos. Contar a pessoa uma vez no agregado sem exigir lista nominal de trabalhadores para responder. Permitir reavaliação localizada e consulta ao histórico após renomeação, desativação ou transferência autorizada.
