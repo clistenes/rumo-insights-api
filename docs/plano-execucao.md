@@ -193,6 +193,8 @@ Na sessão individual, a empresa e os integrantes autorizados podem anexar o ori
 
 O [aceite em Firefox](../tests/navegador_individual.py) abriu o build estático em HTTPS, entrou por OIDC com conta fictícia, iniciou a Jornada, salvou o levantamento na atividade 1.4 e verificou o retorno do foco à mesma atividade. Salvou a revisão e encerrou a sessão. A largura interna medida foi 500 px. A validação em Safari no iPhone físico continua pendente.
 
+O RH com identidade individual acompanha apenas ciclos oficiais abertos para os quais recebeu autorização. O [aceite de adesão](../cmd/api/individual_participation_integration_test.go) conferiu quatro questionários concluídos em dez elegíveis, incluindo um excluído da pontuação, a proteção da data na tela e no CSV e a perda de acesso aos dois canais após revogação.
+
 ## 3. Empresa, pessoas e coleta
 
 **Cadastro e carteira.** Manter identificadores estáveis para empresa, unidade, setor, função, pessoa e ciclo. Versionar população elegível, abrangência, grupos de exposição opcionais e responsáveis. Avisar sobre sobreposição de grupos ou de ciclos. Contar a pessoa uma vez no agregado sem exigir lista nominal de trabalhadores para responder. Permitir reavaliação localizada e consulta ao histórico após renomeação, desativação ou transferência autorizada.

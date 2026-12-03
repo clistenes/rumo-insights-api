@@ -11,7 +11,6 @@ import (
 	"sort"
 )
 
-const minBase = 5
 const companyAlert = "Empresa toda · relato sob apuração"
 const protectedOrigins = "Detalhamento da origem protegido por confidencialidade"
 

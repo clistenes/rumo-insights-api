@@ -150,13 +150,6 @@ func auditValue(raw json.RawMessage) string {
 	return string(raw)
 }
 
-func spreadsheetCell(s string) string {
-	value := strings.TrimLeft(s, " \r\n\t")
-	if strings.HasPrefix(s, "\t") || strings.HasPrefix(s, "\r") || strings.HasPrefix(s, "\n") || strings.HasPrefix(value, "=") || strings.HasPrefix(value, "@") || strings.HasPrefix(value, "-") || strings.HasPrefix(value, "+") {
-		return "'" + s
-	}
-	return s
-}
 func renderAudit(org string, events []auditRecord, format string) ([]byte, error) {
 	var buf bytes.Buffer
 	if format == "csv" {
