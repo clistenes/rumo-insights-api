@@ -1,5 +1,6 @@
 """Comparação autorizada de recortes comuns em ciclos fictícios."""
 import unittest
+from datetime import datetime, timedelta, timezone
 import apuracao_demo
 from apuracao_demo import TECH
 from coleta_demo import ADMIN, ALFA, BETA, RH
@@ -49,6 +50,24 @@ class Comparativos(unittest.TestCase):
         mismatch=endpoint+"/"+a.path.split("/")[-1]+"/"+other.path.split("/")[-1]
         self.assertTrue(any("estrutura" in s for s in self.expect(200,mismatch,ADMIN)["reasons"]))
         self.expect(409,mismatch,TECH,"POST",context)
+
+    def test_matriz_e_populacao_congeladas(self):
+        a,_=self.cycle("Referência")
+        for matrix,eligible,label in [(4,20,"matrizes"),(5,25,"populações")]:
+            path=ALFA+"/"+self.expect(201,ALFA,ADMIN,"POST",{"name":"Par incompatível","purpose":"Verificação com dados fictícios",
+                "matrixSize":matrix,"eligible":eligible,"deadline":(datetime.now(timezone.utc)+timedelta(days=1)).isoformat()})["id"]
+            f=apuracao_demo.Apuracao()
+            f.token="Survey "+self.expect(200,path+"/open",ADMIN,"POST")["token"]
+            f.normal={k:0 for k in a.normal}
+            f.normal.update({"20":4,"21":4,"22":4,"23":4})
+            for _ in range(5): f.submit()
+            self.expect(200,path+"/close",ADMIN,"POST")
+            self.expect(204,path+"/assessment/release",TECH,"POST",{"release":True,"kind":"survey_results"})
+            pair=ALFA.replace("/cycles","/comparisons")+"/"+a.path.split("/")[-1]+"/"+path.split("/")[-1]
+            v=self.expect(200,pair,ADMIN)
+            self.assertTrue(any(label in s for s in v["reasons"]))
+            self.assertEqual(v["metrics"],[])
+            self.expect(409,pair,TECH,"POST",{"revision":0,"compatible":True,"rationale":"Verificação técnica."})
 
 if __name__=="__main__":
     unittest.main(verbosity=2)

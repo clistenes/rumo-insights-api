@@ -61,7 +61,7 @@ func (api demoAPI) comparisonCycles(w http.ResponseWriter, r *http.Request) {
 
 func comparisonPair(ctx context.Context, tx pgx.Tx, org, left, right pgtype.UUID) ([]pairCycle, error) {
 	// Lock in chronological order for both release changes and concurrent context reviews.
-	rows, err := tx.Query(ctx, `SELECT id,name FROM rumo.cycles WHERE organization_id=$1 AND mode='official' AND status='closed'
+	rows, err := tx.Query(ctx, `SELECT id FROM rumo.cycles WHERE organization_id=$1 AND mode='official' AND status='closed'
         AND id=ANY($2::uuid[]) ORDER BY opened_at,id FOR UPDATE`, org, []pgtype.UUID{left, right})
 	if err != nil {
 		return nil, err
@@ -69,8 +69,7 @@ func comparisonPair(ctx context.Context, tx pgx.Tx, org, left, right pgtype.UUID
 	var ids []pgtype.UUID
 	for rows.Next() {
 		var id pgtype.UUID
-		var name string
-		if err = rows.Scan(&id, &name); err != nil {
+		if err = rows.Scan(&id); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -176,10 +175,10 @@ func (api demoAPI) compareCycles(w http.ResponseWriter, r *http.Request) {
 			view.Changes = append(view.Changes, "A finalidade registrada mudou entre os ciclos.")
 		}
 		if a.Population != b.Population || a.Eligible != b.Eligible {
-			view.Changes = append(view.Changes, "O número de elegíveis mudou. Considere a composição das populações na revisão.")
+			view.Reasons = append(view.Reasons, "As populações de elegíveis congeladas são diferentes.")
 		}
 		if a.Matrix != b.Matrix {
-			view.Changes = append(view.Changes, "As matrizes são diferentes. A comparação de perigos está indisponível.")
+			view.Reasons = append(view.Reasons, "Os ciclos usam matrizes diferentes.")
 		}
 		if !(a.Results && b.Results) && !(a.Risks && b.Risks && a.Matrix == b.Matrix) {
 			view.Reasons = append(view.Reasons, "Nenhum produto comparável está liberado nos dois ciclos.")
