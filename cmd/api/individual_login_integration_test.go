@@ -1,0 +1,217 @@
+//go:build rumo_oidc_test
+
+package main
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/rsa"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+	jose "github.com/go-jose/go-jose/v4"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"golang.org/x/oauth2"
+)
+
+type testGrant struct {
+	nonce, challenge, subject string
+	strong                    bool
+}
+type localProvider struct {
+	*httptest.Server
+	mu    sync.Mutex
+	codes map[string]testGrant
+}
+
+func newLocalProvider(t *testing.T) *localProvider {
+	t.Helper()
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	signer, err := jose.NewSigner(jose.SigningKey{Algorithm: jose.RS256, Key: key}, (&jose.SignerOptions{}).WithHeader("kid", "local-test"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := &localProvider{codes: map[string]testGrant{}}
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /.well-known/openid-configuration", func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{"issuer": p.URL, "authorization_endpoint": p.URL + "/authorize", "token_endpoint": p.URL + "/token",
+			"jwks_uri": p.URL + "/keys", "id_token_signing_alg_values_supported": []string{"RS256"}, "code_challenge_methods_supported": []string{"S256"}})
+	})
+	mux.HandleFunc("GET /keys", func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode(jose.JSONWebKeySet{Keys: []jose.JSONWebKey{{Key: &key.PublicKey, KeyID: "local-test", Algorithm: "RS256", Use: "sig"}}})
+	})
+	mux.HandleFunc("POST /token", func(w http.ResponseWriter, r *http.Request) {
+		p.mu.Lock()
+		g, ok := p.codes[r.FormValue("code")]
+		delete(p.codes, r.FormValue("code"))
+		p.mu.Unlock()
+		client, secret, _ := r.BasicAuth()
+		if !ok || client != "rumo-test" || secret != "test-local" || r.FormValue("redirect_uri") != "https://api.example.test/auth/callback" ||
+			oauth2.S256ChallengeFromVerifier(r.FormValue("code_verifier")) != g.challenge {
+			http.Error(w, "invalid grant", 400)
+			return
+		}
+		claims := map[string]any{"iss": p.URL, "sub": g.subject, "aud": "rumo-test", "nonce": g.nonce, "exp": time.Now().Add(time.Hour).Unix(), "iat": time.Now().Unix(), "amr": []string{"pwd"}}
+		if g.strong {
+			claims["acr"] = "test:two-factors"
+		}
+		payload, err := json.Marshal(claims)
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		jwt, err := signer.Sign(payload)
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		raw, err := jwt.CompactSerialize()
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{"access_token": "local-test-access", "token_type": "Bearer", "id_token": raw})
+	})
+	p.Server = httptest.NewTLSServer(mux)
+	t.Cleanup(p.Close)
+	return p
+}
+
+func TestIndividualIdentityFlow(t *testing.T) {
+	ctx := t.Context()
+	pool, err := pgxpool.New(ctx, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	provider := newLocalProvider(t)
+	subject := "test-" + loginRandom()
+	var org, account string
+	err = pool.QueryRow(ctx, `WITH o AS (INSERT INTO rumo.organizations(kind,name) VALUES('client','Teste de acesso individual') RETURNING id),
+        p AS (INSERT INTO rumo.people(organization_id,name) SELECT id,'Pessoa de teste OIDC' FROM o RETURNING id,organization_id),
+        a AS (INSERT INTO rumo.accounts(person_id,identity_issuer,identity_subject) SELECT id,$1,$2 FROM p RETURNING id)
+        INSERT INTO rumo.access_grants(account_id,organization_id,role_code) SELECT a.id,p.organization_id,'journey_member' FROM a,p RETURNING organization_id::text,account_id::text`, provider.URL, subject).Scan(&org, &account)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_, err := pool.Exec(context.Background(), `UPDATE rumo.accounts SET disabled_at=clock_timestamp() WHERE id=$1`, account)
+		if err != nil {
+			t.Error(err)
+		}
+		_, err = pool.Exec(context.Background(), `UPDATE rumo.organizations SET archived_at=clock_timestamp() WHERE id=$1`, org)
+		if err != nil {
+			t.Error(err)
+		}
+	})
+	const front = "https://app.example.test"
+	router := chi.NewRouter()
+	cfg := loginConfig{Issuer: provider.URL, ClientID: "rumo-test", Secret: "test-local", Frontend: front, API: "https://api.example.test", MFAClasses: []string{"test:two-factors"}}
+	if err = configureLogin(ctx, router, pool, cfg, provider.Client()); err != nil {
+		t.Fatal(err)
+	}
+	call := func(method, path, origin string, cookie *http.Cookie, want int) *http.Response {
+		t.Helper()
+		r := httptest.NewRequest(method, path, nil)
+		if cookie != nil {
+			r.AddCookie(cookie)
+		}
+		if origin != "" {
+			r.Header.Set("Origin", origin)
+		}
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, r)
+		if w.Code != want {
+			t.Fatalf("%s %s: HTTP %d, aguardava %d", method, strings.Split(path, "?")[0], w.Code, want)
+		}
+		result := w.Result()
+		t.Cleanup(func() { result.Body.Close() })
+		return result
+	}
+	signIn := func(sub string, mfa bool, want int) *http.Cookie {
+		t.Helper()
+		start := call("POST", "/auth/login", front, nil, 303)
+		dest, err := url.Parse(start.Header.Get("Location"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		q := dest.Query()
+		if q.Get("response_type") != "code" || q.Get("code_challenge_method") != "S256" || q.Get("acr_values") != "test:two-factors" ||
+			q.Get("scope") != "openid" || !validLoginToken(q.Get("state")) || !validLoginToken(q.Get("nonce")) {
+			t.Fatal("parâmetros do pedido de autorização incorretos")
+		}
+		code := loginRandom()
+		provider.mu.Lock()
+		provider.codes[code] = testGrant{q.Get("nonce"), q.Get("code_challenge"), sub, mfa}
+		provider.mu.Unlock()
+		path := "/auth/callback?" + url.Values{"code": {code}, "state": {q.Get("state")}}.Encode()
+		cookie := start.Cookies()[0]
+		call("GET", path, "", nil, 401)
+		res := call("GET", path, "", cookie, want)
+		call("GET", path, "", cookie, 401)
+		if want != 303 {
+			return nil
+		}
+		if res.Header.Get("Location") != front+"/" {
+			t.Fatal("destino inesperado após o login")
+		}
+		var token *http.Cookie
+		for _, c := range res.Cookies() {
+			if c.Name == sessionCookie {
+				token = c
+			}
+		}
+		if token == nil || !token.Secure || !token.HttpOnly || token.SameSite != http.SameSiteLaxMode || token.Domain != "" || token.Path != "/" || !validLoginToken(token.Value) {
+			t.Fatal("cookie de sessão inválido")
+		}
+		return token
+	}
+	call("POST", "/auth/login", "https://other.example.test", nil, 403)
+	signIn(subject+"-sem-cadastro", true, 401)
+	first := signIn(subject, false, 303)
+	result := call("GET", "/auth/session", front, first, 200)
+	var info individualProfile
+	if err = json.NewDecoder(result.Body).Decode(&info); err != nil || info.Name != "Pessoa de teste OIDC" || info.MFA || !strings.Contains(string(info.Grants), "journey_member") {
+		t.Fatal("perfil inicial divergente")
+	}
+	if result.Header.Get("Access-Control-Allow-Origin") != front || result.Header.Get("Access-Control-Allow-Credentials") != "true" {
+		t.Fatal("origem incorreta")
+	}
+	query := func(stmt string, args ...any) {
+		t.Helper()
+		if _, err := pool.Exec(ctx, stmt, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	query(`INSERT INTO rumo.access_grants(account_id,organization_id,role_code) VALUES($1,$2,'client_admin')`, account, org)
+	call("GET", "/auth/session", front, first, 401)
+	signIn(subject, false, 401)
+	one, two := signIn(subject, true, 303), signIn(subject, true, 303)
+	query(`UPDATE rumo.individual_sessions SET last_seen=statement_timestamp()-interval '31 minutes' WHERE token_hash=$1`, tokenHash(one.Value))
+	call("GET", "/auth/session", front, one, 401)
+	call("GET", "/auth/session", front, two, 200)
+	call("POST", "/auth/logout", "https://other.example.test", two, 403)
+	one = signIn(subject, true, 303)
+	call("POST", "/auth/logout", front, one, 204)
+	call("GET", "/auth/session", front, one, 401)
+	call("GET", "/auth/session", front, two, 200)
+	one = signIn(subject, true, 303)
+	call("POST", "/auth/logout-all", front, two, 204)
+	call("GET", "/auth/session", front, one, 401)
+	call("GET", "/auth/session", front, two, 401)
+	one = signIn(subject, true, 303)
+	query(`UPDATE rumo.accounts SET disabled_at=clock_timestamp() WHERE id=$1`, account)
+	call("GET", "/auth/session", front, one, 401)
+	signIn(subject, true, 401)
+}

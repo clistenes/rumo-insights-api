@@ -177,6 +177,8 @@ Na venda assistida, a proposta registra a referência, a validade, a revisão de
 
 A administração geral pode habilitar a identidade Método FAROL por parte contratante, vigência e uso da marca Rumo ou da marca própria. A Jornada consulta a condição vigente. O resumo do programa e os relatórios preservam a identidade da versão emitida. O [teste de identidade contratual](../tests/identidade_farol_demo.py) alternou a condição de uma parceira privada, verificou que o roteiro técnico permaneceu idêntico e recuperou o PDF com a identidade da emissão anterior. A regressão local reuniu 61 testes após os marcos comerciais.
 
+O [acesso individual](acesso-individual.md) usa OpenID Connect com PKCE, cookie protegido e sessão revogável no banco. No provedor HTTPS de teste, a promoção de integrante para administração exigiu nova autenticação com MFA. A saída deste dispositivo preservou a segunda sessão, a saída de todos invalidou ambas e a desativação bloqueou novo login. O teste de compilação convencional também manteve fora do binário os perfis fixos da demonstração. A configuração do provedor definitivo e o aceite em seus domínios continuam pendentes.
+
 ## 3. Empresa, pessoas e coleta
 
 **Cadastro e carteira.** Manter identificadores estáveis para empresa, unidade, setor, função, pessoa e ciclo. Versionar população elegível, abrangência, grupos de exposição opcionais e responsáveis. Avisar sobre sobreposição de grupos ou de ciclos. Contar a pessoa uma vez no agregado sem exigir lista nominal de trabalhadores para responder. Permitir reavaliação localizada e consulta ao histórico após renomeação, desativação ou transferência autorizada.

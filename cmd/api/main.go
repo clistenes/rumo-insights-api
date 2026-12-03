@@ -50,6 +50,13 @@ func run() error {
 	})
 
 	frontendOrigin := os.Getenv("FRONTEND_ORIGIN")
+	login, err := loginEnvironment(frontendOrigin)
+	if err != nil {
+		return err
+	}
+	if err = configureLogin(ctx, r, db, login, &http.Client{Timeout: 6 * time.Second}); err != nil {
+		return err
+	}
 	mountDemo(ctx, r, db, frontendOrigin)
 	r.Get("/readyz", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")

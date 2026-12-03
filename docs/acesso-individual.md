@@ -1,0 +1,22 @@
+# Acesso individual com OpenID Connect
+
+A API oferece login por código de autorização com PKCE S256. O navegador retorna à API, que verifica a assinatura, o emissor, o público, a validade e o nonce do ID token. A associação da conta usa o emissor e o identificador estável da pessoa no provedor. A API gera um identificador aleatório para a sessão local. O cookie é protegido por HTTPS e inacessível ao JavaScript. O PostgreSQL guarda o hash do identificador. A consulta de sessão retorna os vínculos ativos da conta. [Verificação do ID token](https://pkg.go.dev/github.com/coreos/go-oidc/v3/oidc) e [fluxo OAuth 2.0 e PKCE](https://pkg.go.dev/golang.org/x/oauth2).
+
+## Configuração da instalação privada
+
+1. Registrar um cliente de aplicação web no provedor de identidade. O endereço de retorno é a origem HTTPS pública da API seguida de `/auth/callback`. Configurar a recuperação de conta e os fatores de autenticação no provedor.
+2. Configurar o emissor em `RUMO_OIDC_ISSUER`, o identificador do cliente em `RUMO_OIDC_CLIENT_ID`, a origem da API em `RUMO_API_ORIGIN` e a interface em `RUMO_FRONTEND_ORIGIN`. Usar origens HTTPS sem barra final. Para o fluxo com cookie SameSite=Lax, servir a interface e a API no mesmo site, por exemplo em dois subdomínios próprios da instituição.
+3. Montar o segredo do cliente a partir do arquivo protegido indicado por `RUMO_OIDC_CLIENT_SECRET_FILE`. Aplicar as migrações e combinar `compose.prod.yml` com `compose.oidc.yml` para habilitar o login na instalação privada. Confirmar a política do emissor antes de incluir em `RUMO_OIDC_MFA_ACR` as classes que comprovam múltiplos fatores, separadas por espaço. A API também reconhece a indicação explícita `mfa` em `amr` no token assinado.
+4. Vincular uma conta de teste em `rumo.accounts` ao par `identity_issuer` e `identity_subject` emitido pelo provedor e conceder apenas os papéis necessários. Ativar `NEXT_PUBLIC_RUMO_LOGIN=true` junto de `NEXT_PUBLIC_API_BASE_URL` na compilação da interface.
+5. Na interface, usar **Entrar com minha conta**. A própria pessoa digita as credenciais no provedor. Os papéis de administração, revisão, consultoria e operação comercial requerem MFA. Os três papéis básicos são acompanhamento da coleta, integrante da Jornada e integrante do plano. A API confere permissões novamente ao consultar a sessão, inclusive quando o perfil passa a exigir MFA.
+
+## Ciclo de vida
+
+O pedido de login expira em cinco minutos e vale uma vez, no navegador que iniciou o fluxo. A sessão local expira após oito horas ou trinta minutos sem atividade autenticada. Os botões de saída permitem encerrar o acesso neste dispositivo ou em todos os dispositivos da conta. A desativação ou troca de identidade da conta também invalida as sessões existentes. Login e saídas explícitas têm registro de auditoria.
+
+A primeira entrega cobre a entrada e a consulta dos acessos individuais. O teste usa um emissor HTTPS local, chaves efêmeras e contas fictícias. A validação com o provedor e os domínios da implantação depende de sua configuração. Os comandos abaixo exercitam o aceite de identidade e a compilação sem os perfis da demonstração.
+
+```sh
+docker compose exec -T api go test -count=1 -tags rumo_oidc_test -run TestIndividualIdentityFlow -v ./cmd/api
+docker compose exec -T api go test -count=1 ./...
+```

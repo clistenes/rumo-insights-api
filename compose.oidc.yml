@@ -1,0 +1,14 @@
+services:
+  api:
+    environment:
+      RUMO_OIDC_ISSUER: ${RUMO_OIDC_ISSUER:?Informe o emissor HTTPS do provedor}
+      RUMO_OIDC_CLIENT_ID: ${RUMO_OIDC_CLIENT_ID:?Informe o cliente registrado}
+      RUMO_API_ORIGIN: ${RUMO_API_ORIGIN:?Informe a origem HTTPS pública da API}
+      RUMO_OIDC_MFA_ACR: ${RUMO_OIDC_MFA_ACR:-}
+      RUMO_OIDC_CLIENT_SECRET_FILE: /run/secrets/oidc_client_secret
+    secrets:
+      - oidc_client_secret
+
+secrets:
+  oidc_client_secret:
+    file: ${RUMO_OIDC_CLIENT_SECRET_FILE:?Informe o caminho protegido do segredo do cliente}
