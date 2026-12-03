@@ -289,9 +289,15 @@ func matrixRisk(h hazardRule, size int, bad, n int) risk {
 		}
 	}
 	s := h.S4
-	limits := [3]int{3, 6, 9}
 	if size == 5 {
 		s = h.S5
+	}
+	return risk{Name: h.Name, Probability: p, Severity: s, Level: matrixLevel(size, p, s), Prevalence: round2(100 * float64(bad) / float64(n))}
+}
+
+func matrixLevel(size, p, s int) string {
+	limits := [3]int{3, 6, 9}
+	if size == 5 {
 		limits = [3]int{4, 9, 14}
 	}
 	levels := [4]string{"Baixo", "Moderado", "Alto", "Crítico"}
@@ -301,7 +307,7 @@ func matrixRisk(h hazardRule, size int, bad, n int) risk {
 			idx++
 		}
 	}
-	return risk{Name: h.Name, Probability: p, Severity: s, Level: levels[idx], Prevalence: round2(100 * float64(bad) / float64(n))}
+	return levels[idx]
 }
 
 func (e *assessmentEngine) scoreScope(g *rollup) scoredScope {

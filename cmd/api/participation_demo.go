@@ -13,6 +13,7 @@ import (
 )
 
 type participationBand struct {
+	ID        string   `json:"id,omitempty"`
 	Label     string   `json:"label"`
 	Eligible  *int     `json:"eligible,omitempty"`
 	Completed int      `json:"completed"`
@@ -101,11 +102,11 @@ func (api demoAPI) participationDashboard(w http.ResponseWriter, r *http.Request
 			}
 			return pgx.CollectRows(rows, func(r pgx.CollectableRow) (participationBand, error) {
 				var b participationBand
-				err := r.Scan(&b.Label, &b.Eligible, &b.Completed)
+				err := r.Scan(&b.ID, &b.Label, &b.Eligible, &b.Completed)
 				return b, err
 			})
 		}
-		sectors, err := list(`SELECT s.name,s.eligible,count(v.id) FROM rumo.cycles c
+		sectors, err := list(`SELECT s.id::text,s.name,s.eligible,count(v.id) FROM rumo.cycles c
             CROSS JOIN LATERAL jsonb_to_recordset(c.scope_snapshot->'sectors') s(id uuid,name text,eligible integer)
             LEFT JOIN rumo_survey.submissions v ON v.cycle_id=c.id AND v.sector_id=s.id
             WHERE c.id=$1 GROUP BY s.id,s.name,s.eligible ORDER BY s.name,s.id`)
@@ -113,7 +114,7 @@ func (api demoAPI) participationDashboard(w http.ResponseWriter, r *http.Request
 			return err
 		}
 		view.Sectors, view.ProtectedSectors = protectParticipation(sectors, view.Company.Completed, true)
-		dates, err := list(`SELECT to_char(submitted_at AT TIME ZONE 'America/Fortaleza','YYYY-MM-DD') AS day,NULL::integer,count(*) FROM rumo_survey.submissions WHERE cycle_id=$1 GROUP BY day ORDER BY day`)
+		dates, err := list(`SELECT ''::text,to_char(submitted_at AT TIME ZONE 'America/Fortaleza','YYYY-MM-DD') AS day,NULL::integer,count(*) FROM rumo_survey.submissions WHERE cycle_id=$1 GROUP BY day ORDER BY day`)
 		if err != nil {
 			return err
 		}

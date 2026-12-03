@@ -149,6 +149,7 @@ type participation struct {
 }
 
 type assessmentView struct {
+	MatrixLegend  [][]string       `json:"matrixLegend,omitempty"`
 	PartnerEditor bool             `json:"partnerEditor,omitempty"`
 	Inventory     []inventoryEntry `json:"inventory,omitempty"`
 	Participation *participation   `json:"participation,omitempty"`
@@ -217,6 +218,17 @@ func loadAssessmentView(ctx context.Context, tx pgx.Tx, ac assessmentAccess, vie
 		}
 	}
 	if matrix {
+		var size int
+		if err = tx.QueryRow(ctx, `SELECT matrix_size FROM rumo.cycles WHERE id=$1`, ac.cycle).Scan(&size); err != nil {
+			return err
+		}
+		for prob := 1; prob <= size; prob++ {
+			row := make([]string, size)
+			for sev := 1; sev <= size; sev++ {
+				row[sev-1] = matrixLevel(size, prob, sev)
+			}
+			view.MatrixLegend = append(view.MatrixLegend, row)
+		}
 		view.Reviews, err = loadReviews(ctx, tx, ac.cycle, ac.reviewer)
 		if err != nil {
 			return err
