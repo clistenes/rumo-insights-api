@@ -160,6 +160,8 @@ func mountDemo(ctx context.Context, r chi.Router, db *pgxpool.Pool, frontendOrig
 			r.Post("/organizations/{id}/cycles/{cycleID}/prevention/link", api.carryMeasure)
 			r.With(api.requireModule("v7journey")).Post("/organizations/{id}/cycles/{cycleID}/journey/structure", api.adaptJourney)
 			r.With(api.requireModule("v7journey")).Post("/organizations/{id}/cycles/{cycleID}/journey/preference", api.setJourneyPreference)
+			r.With(api.requireModule("v7journey")).Get("/organizations/{id}/cycles/{cycleID}/journey/mail", api.journeyMailDesk)
+			r.With(api.requireModule("v7journey")).Post("/organizations/{id}/cycles/{cycleID}/journey/mail", api.queueJourneyMail)
 			r.With(api.requireModule("v7journey")).Post("/organizations/{id}/cycles/{cycleID}/journey/visit", api.visitJourney)
 			r.With(api.requireModule("v7journey")).Post("/organizations/{id}/cycles/{cycleID}/journey/coordinator", api.coordinate)
 			r.With(api.requireModule("v7journey")).Post("/organizations/{id}/cycles/{cycleID}/journey/summary", api.generateProgram)

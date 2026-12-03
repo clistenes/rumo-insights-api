@@ -12,6 +12,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"mime"
 	"net"
 	"net/http"
 	"net/mail"
@@ -47,6 +49,13 @@ func deliverInviteMail(ctx context.Context, to, subject, body string) error {
 }
 
 func deliverLocalMail(ctx context.Context, sender, to, subject, body, messageID string) error {
+	return deliverLocalMessage(ctx, sender, to, subject, messageID, func(w io.Writer) error {
+		_, err := fmt.Fprintf(w, "Content-Type: text/plain; charset=UTF-8\r\n\r\n%s\r\n", body)
+		return err
+	})
+}
+
+func deliverLocalMessage(ctx context.Context, sender, to, subject, messageID string, writeBody func(io.Writer) error) error {
 	conn, err := (&net.Dialer{Timeout: 4 * time.Second}).DialContext(ctx, "tcp", "mailpit:1025")
 	if err != nil {
 		return err
@@ -75,7 +84,10 @@ func deliverLocalMail(ctx context.Context, sender, to, subject, body, messageID 
 			return err
 		}
 	}
-	if _, err = fmt.Fprintf(msg, "From: Rumo Insights <%s>\r\nTo: %s\r\nSubject: %s\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n%s\r\n", sender, to, subject, body); err != nil {
+	if _, err = fmt.Fprintf(msg, "From: Rumo Insights <%s>\r\nTo: %s\r\nSubject: %s\r\nMIME-Version: 1.0\r\n", sender, to, mime.QEncoding.Encode("utf-8", subject)); err != nil {
+		return err
+	}
+	if err = writeBody(msg); err != nil {
 		return err
 	}
 	return msg.Close()

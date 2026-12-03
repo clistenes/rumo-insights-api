@@ -162,7 +162,11 @@ func (api demoAPI) runNotices(ctx context.Context) {
 			if err != nil && ctx.Err() == nil {
 				log.Printf("falha ao processar avisos (%T)", err)
 			}
-			if !more || err != nil {
+			journey, mailErr := api.deliverJourneyMail(ctx)
+			if mailErr != nil && ctx.Err() == nil {
+				log.Printf("falha ao processar envio da Jornada (%T)", mailErr)
+			}
+			if (!more && !journey) || err != nil || mailErr != nil {
 				break
 			}
 		}
