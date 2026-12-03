@@ -199,6 +199,8 @@ func (api demoAPI) configureCycle(w http.ResponseWriter, r *http.Request) {
 	}
 	var in struct {
 		Revision            int32
+		ParticipationTarget *int
+		ClearTarget         bool
 		ClosingMessage      string
 		AdditionalQuestions []string
 	}
@@ -206,6 +208,10 @@ func (api demoAPI) configureCycle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	in.ClosingMessage = strings.TrimSpace(in.ClosingMessage)
+	if in.ParticipationTarget != nil && (*in.ParticipationTarget < 1 || *in.ParticipationTarget > 100 || in.ClearTarget) {
+		http.Error(w, "A meta deve ficar entre 1% e 100%.", 400)
+		return
+	}
 	if in.Revision < 1 || utf8.RuneCountInString(in.ClosingMessage) > 2000 || strings.ContainsRune(in.ClosingMessage, 0) {
 		http.Error(w, "Revise a mensagem final e a versão do rascunho.", http.StatusBadRequest)
 		return
@@ -220,14 +226,14 @@ func (api demoAPI) configureCycle(w http.ResponseWriter, r *http.Request) {
         SELECT id,organization_id,status,settings FROM rumo.cycles
         WHERE id=$3 AND organization_id IN (SELECT id FROM allowed) AND mode='official' FOR UPDATE
     ), updated AS (
-        UPDATE rumo.cycles c SET settings=t.settings || jsonb_build_object('revision',$4::int+1,
+        UPDATE rumo.cycles c SET settings=(CASE WHEN $8 THEN t.settings-'participationTarget' ELSE t.settings END) || jsonb_strip_nulls(jsonb_build_object('participationTarget',$7::integer)) || jsonb_build_object('revision',$4::int+1,
             'closingMessage',$5::text,'additionalQuestions',$6::jsonb)
         FROM target t WHERE c.id=t.id AND t.status='draft' AND COALESCE((t.settings->>'revision')::int,1)=$4
         RETURNING c.id,c.organization_id
     ), logged AS (
         INSERT INTO rumo.cycle_events (organization_id,cycle_id,event_type,actor_id,details)
         SELECT organization_id,id,'configured',$1,jsonb_build_object('revision',$4::int+1) FROM updated
-    ) SELECT EXISTS (SELECT 1 FROM target),EXISTS (SELECT 1 FROM updated)`, actorID(r), org, id, in.Revision, in.ClosingMessage, questions).Scan(&found, &changed)
+    ) SELECT EXISTS (SELECT 1 FROM target),EXISTS (SELECT 1 FROM updated)`, actorID(r), org, id, in.Revision, in.ClosingMessage, questions, in.ParticipationTarget, in.ClearTarget).Scan(&found, &changed)
 	if err != nil {
 		apiError(w, err)
 		return

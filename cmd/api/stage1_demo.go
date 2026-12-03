@@ -133,6 +133,8 @@ func mountDemo(ctx context.Context, r chi.Router, db *pgxpool.Pool, frontendOrig
 			r.Get("/organizations/{id}/portability/history/{restoredID}", api.restoredCycle)
 			r.Get("/organizations/{id}/portability/history/{restoredID}/{originalID}", api.restoredOriginal)
 			r.Get("/organizations/{id}/portability/{requestID}/archive", api.portabilityArchive)
+			r.Get("/organizations/{id}/cycles/{cycleID}/participation", api.participationDashboard)
+			r.Get("/organizations/{id}/cycles/{cycleID}/participation/export", api.participationDashboard)
 			r.Get("/organizations/{id}/cycles/{cycleID}/documents", api.documents)
 			r.Get("/organizations/{id}/cycles/{cycleID}/documents/invitations", api.inviteList)
 			r.Post("/organizations/{id}/cycles/{cycleID}/documents/invitations", api.createInvite)
