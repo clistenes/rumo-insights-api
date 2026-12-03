@@ -106,9 +106,10 @@ func buildProgramSummary(ctx context.Context, tx pgx.Tx, ac assessmentAccess, id
 }
 
 type summaryPDF struct {
-	pdf  gopdf.GoPdf
-	page int
-	y    float64
+	header string
+	pdf    gopdf.GoPdf
+	page   int
+	y      float64
 }
 
 func (d *summaryPDF) newPage() error {
@@ -120,7 +121,7 @@ func (d *summaryPDF) newPage() error {
 	}
 	d.pdf.SetTextColor(70, 82, 78)
 	d.pdf.SetXY(42, 32)
-	if err := d.pdf.Text("Rumo Insights  /  Resumo do programa"); err != nil {
+	if err := d.pdf.Text("Rumo Insights  /  " + d.header); err != nil {
 		return err
 	}
 	d.pdf.SetXY(42, 813)
@@ -157,16 +158,21 @@ func (d *summaryPDF) paragraph(text, font string, size float64, gap float64) err
 
 var programStatus = map[string]string{"pending": "Pendente", "underway": "Em andamento", "completed": "Realizada", "inapplicable": "Não se aplica"}
 
-func renderProgram(doc programSummary) ([]byte, error) {
-	var d summaryPDF
+func (d *summaryPDF) start(header string) error {
+	d.header = header
 	d.pdf.Start(gopdf.Config{PageSize: *gopdf.PageSizeA4})
 	if err := d.pdf.AddTTFFontData("regular", goregular.TTF); err != nil {
-		return nil, err
+		return err
 	}
 	if err := d.pdf.AddTTFFontData("bold", gobold.TTF); err != nil {
-		return nil, err
+		return err
 	}
-	if err := d.newPage(); err != nil {
+	return d.newPage()
+}
+
+func renderProgram(doc programSummary) ([]byte, error) {
+	var d summaryPDF
+	if err := d.start("Resumo do programa"); err != nil {
 		return nil, err
 	}
 	if err := d.paragraph(doc.Cycle, "bold", 20, 6); err != nil {

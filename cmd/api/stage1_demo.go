@@ -66,6 +66,7 @@ func mountDemo(ctx context.Context, r chi.Router, db *pgxpool.Pool, frontendOrig
 			r.Get("/organizations/{id}/cycles/{cycleID}/plan/executions/{measureID}/{executionID}/evidence", api.executionProof)
 			r.Get("/organizations/{id}/cycles/{cycleID}/documents", api.documents)
 			r.Post("/organizations/{id}/cycles/{cycleID}/documents/pathway", api.documentPathway)
+			r.Post("/organizations/{id}/cycles/{cycleID}/documents/plan", api.planDocument)
 			r.Post("/organizations/{id}/cycles/{cycleID}/documents/inventory", api.inventoryDocument)
 			r.Post("/organizations/{id}/cycles/{cycleID}/documents/aep", api.uploadAEP)
 			r.Get("/organizations/{id}/cycles/{cycleID}/documents/{docID}/{format}", api.documentOriginal)

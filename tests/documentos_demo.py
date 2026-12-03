@@ -2,6 +2,7 @@
 import base64
 import io
 import os
+import subprocess
 from pathlib import Path
 import xml.etree.ElementTree as ET
 import zipfile
@@ -49,6 +50,42 @@ class Documentos(unittest.TestCase):
             self.expect(204,path+"/aep",ADMIN,"POST",{**doc,"id":str(uuid.uuid4()),"pathwayRevision":2})
             self.assertEqual([d["version"] for d in self.expect(200,path,ADMIN)["documents"]],[2,1])
             self.assertEqual(download(file,ADMIN),(200,contents))
+
+    def test_extrato_da_dispensa_preserva_versao(self):
+        root=self.cycle("Extrato da dispensa")
+        path=root+"/documents"
+        self.expect(204,path+"/pathway",ADMIN,"POST",{"pathway":"dispensa","grounds":"Referência fictícia","revision":0})
+        generation={"id":str(uuid.uuid4()),"pathwayRevision":1}
+        self.expect(409,path+"/plan",ADMIN,"POST",generation)
+        self.expect(204,path+"/aep",ADMIN,"POST",{"id":str(uuid.uuid4()),"pathwayRevision":1,
+            "title":"Avaliação de origem","file":{"name":"aep.txt","data":"QUVQ"}})
+        plan=self.expect(200,root+"/plan",ADMIN)
+        owner=next(p for p in plan["candidates"] if p["name"].startswith("Joana"))
+        sector=plan["sectors"][0]
+        measure={"id":str(uuid.uuid4()),"decision":"create","title":"Distribuir demandas","revision":0}
+        self.expect(204,root+"/prevention/decisions",ADMIN,"POST",measure)
+        row={"id":str(uuid.uuid4()),"measure":measure["id"],"sector":sector["id"],"accounts":[owner["id"]],
+             "due":"2028-06-15","status":"completed","started":"2026-12-01","finished":"2026-12-02",
+             "proof":{"name":"privado.txt","data":"QUVQ"},"revision":0}
+        self.expect(204,root+"/plan/executions",ADMIN,"POST",row)
+        for auth in (TECH,BETA,RH):
+            self.expect(404,path+"/plan",auth,"POST",generation)
+        for _ in range(2):
+            self.expect(204,path+"/plan",ADMIN,"POST",generation)
+        doc,=[d for d in self.expect(200,path,ADMIN)["documents"] if d["kind"]=="plan"]
+        file=path+"/"+doc["id"]+"/pdf"
+        code,pdf=download(file,ADMIN)
+        self.assertEqual(code,200)
+        self.assertEqual(hashlib.sha256(pdf).hexdigest(),doc["formats"][0]["sha256"])
+        body=subprocess.run(["pdftotext","-","-"],input=pdf,capture_output=True,check=True).stdout.decode()
+        for expected in (owner["name"],sector["name"],"Distribuir demandas","15/06/2028","Registrada","Avaliação de origem"):
+            self.assertIn(expected,body)
+        self.assertNotIn("privado.txt",body)
+        self.assertEqual(doc["details"]["counts"],self.expect(200,root+"/plan",ADMIN)["summary"])
+        self.expect(204,root+"/prevention/decisions",ADMIN,"POST",{**measure,"title":"Novo título","revision":1})
+        self.expect(204,path+"/plan",ADMIN,"POST",{**generation,"id":str(uuid.uuid4())})
+        self.assertEqual(download(file,ADMIN),(200,pdf))
+        self.assertEqual(download(file,BETA)[0],404)
 
     def test_anexo_word_excel_e_revogacao(self):
         f=apuracao_demo.Apuracao()
@@ -100,7 +137,15 @@ class Documentos(unittest.TestCase):
             if target:=os.environ.get("RUMO_OFFICE_FIXTURE_DIR"):
                 (Path(target)/("inventario."+fmt)).write_bytes(original)
             self.assertEqual(download(file+fmt,BETA)[0],404)
+        plan_id=str(uuid.uuid4())
+        self.expect(204,path+"/plan",ADMIN,"POST",{"id":plan_id,"pathwayRevision":1})
+        plan_file=path+"/"+plan_id+"/pdf"
+        plan=next(d for d in self.expect(200,path,ADMIN)["documents"] if d["id"]==plan_id)
+        self.assertIn("Inventário",plan["details"]["source"])
+        self.assertTrue(any(m["decision"]=="Obrigatória" for m in plan["details"]["measures"]))
+        self.assertTrue(download(plan_file,ADMIN)[1].startswith(b"%PDF"))
         self.expect(204,f.assessment+"/release",TECH,"POST",{"kind":"survey_results","release":False})
+        self.assertEqual(download(plan_file,ADMIN)[0],404)
         self.assertEqual(download(file+"docx",ADMIN)[0],404)
         self.assertFalse(any(d["kind"]=="inventory" for d in self.expect(200,path,ADMIN)["documents"]))
 

@@ -101,6 +101,8 @@ O aceite HTTP montou uma medida com dez execuções em sete setores. Painel, Pla
 
 A administração pode registrar o percurso com PGR ou a dispensa já fundamentada e guardar cada versão da AEP. O inventário liberado no percurso com PGR gera originais DOCX e XLSX com referência à versão da AEP. Uma retirada de liberação usada no arquivo bloqueia sua consulta e download. O aceite comparou os hashes, os setores divulgáveis e a mensagem de confidencialidade nos dois formatos. No LibreOffice local, o Writer abriu o anexo fictício em A4 horizontal e repetiu o cabeçalho da tabela nas 15 páginas. O Calc abriu suas três abas e imprimiu o exemplo em seis páginas horizontais. [Aceite documental](../tests/documentos_demo.py)
 
+O extrato do Plano em PDF registra a versão do inventário no percurso com PGR e a versão da AEP no percurso com dispensa. O teste abriu o PDF, conferiu nomes, prazos e situação da evidência, modificou a medida e recuperou os mesmos bytes do original. A retirada de uma liberação usada no inventário também bloqueou o extrato derivado.
+
 O resumo para o comitê conserva a prévia e o PDF original a cada geração. O aceite verificou o texto, a paginação, as datas e a preservação do PDF após a mudança de coordenação.
 
 ## 3. Empresa, pessoas e coleta
