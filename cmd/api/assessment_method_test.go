@@ -1,5 +1,3 @@
-//go:build rumo_demo
-
 package main
 
 import "testing"
