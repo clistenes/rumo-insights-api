@@ -81,18 +81,12 @@ func (api demoAPI) updateJourney(w http.ResponseWriter, r *http.Request) {
 		if err := startJourney(ctx, tx, ac); err != nil {
 			return err
 		}
-		var exists bool
-		err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT FROM rumo.journeys j,jsonb_array_elements(j.stages) s,
-                jsonb_array_elements(s->'activities') a WHERE j.cycle_id=$1 AND a->>'id'=$2)`, ac.cycle, in.Activity).Scan(&exists)
-		if err != nil {
+		if err := checkJourneyActivity(ctx, tx, ac.cycle, in.Activity); err != nil {
 			return err
-		}
-		if !exists {
-			return pgx.ErrNoRows
 		}
 		var old journeyChange
 		var author pgtype.UUID
-		err = tx.QueryRow(ctx, `SELECT `+journeyColumns+`,author_id FROM rumo.journey_updates WHERE cycle_id=$1 AND activity=$2 ORDER BY revision DESC LIMIT 1`,
+		err := tx.QueryRow(ctx, `SELECT `+journeyColumns+`,author_id FROM rumo.journey_updates WHERE cycle_id=$1 AND activity=$2 ORDER BY revision DESC LIMIT 1`,
 			ac.cycle, in.Activity).Scan(&old.Activity, &old.Revision, &old.Status, &old.Responsible, &old.Due, &old.Started, &old.Finished, &old.Note, &author)
 		if err != nil && err != pgx.ErrNoRows {
 			return err
@@ -156,4 +150,17 @@ func (api demoAPI) journey(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeOne(w, http.StatusOK, data, nil)
+}
+
+func checkJourneyActivity(ctx context.Context, tx pgx.Tx, cycle pgtype.UUID, activity string) error {
+	var exists bool
+	err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT FROM rumo.journeys j,jsonb_array_elements(j.stages) s,
+                jsonb_array_elements(s->'activities') a WHERE j.cycle_id=$1 AND a->>'id'=$2)`, cycle, activity).Scan(&exists)
+	if err != nil {
+		return err
+	}
+	if !exists {
+		return pgx.ErrNoRows
+	}
+	return nil
 }

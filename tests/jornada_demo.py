@@ -1,10 +1,12 @@
 """Jornada por ciclo e projeção compartilhada com o Painel."""
+import base64
+import uuid
 import concurrent.futures
 import unittest
 from datetime import datetime, timedelta, timezone
 
 import coleta_demo
-from apuracao_demo import TECH
+from apuracao_demo import TECH, download
 from coleta_demo import ADMIN, ALFA, BETA, RH, http
 
 
@@ -90,6 +92,38 @@ class Jornada(unittest.TestCase):
         self.assertTrue(view["history"][0]["author"].startswith("Joana"))
         self.expect(404, path, BETA)
         self.expect(404, path, RH)
+
+    def test_evidencia_original_e_revogacao(self):
+        body = {"name":"Evidências fictícias", "purpose":"Aceite", "eligible":5, "matrixSize":4,
+                "deadline":(datetime.now(timezone.utc)+timedelta(days=1)).isoformat()}
+        cycle=self.expect(201,ALFA,ADMIN,"POST",body)["id"]
+        path=f"{ALFA}/{cycle}/journey"
+        file_id=str(uuid.uuid4())
+        content=b"Ata coletiva de exemplo."
+        attach={"id":file_id,"activity":"1.1","file":{"name":"ata.txt","data":base64.b64encode(content).decode()}}
+        evidence=path+"/evidence"
+        self.expect(204,evidence,ADMIN,"POST",attach)
+        self.expect(204,evidence,ADMIN,"POST",attach)
+        self.expect(409,evidence,ADMIN,"POST",{**attach,"file":{**attach["file"],"name":"outra.txt"}})
+        self.expect(204,evidence,ADMIN,"POST",{"id":file_id,"activity":"1.2"})
+        files=self.expect(200,evidence,ADMIN)
+        self.assertEqual(len(files),1)
+        self.assertEqual(files[0]["activities"],["1.1","1.2"])
+        self.assertEqual(download(evidence+"/"+file_id,ADMIN),(200,content))
+        self.assertEqual(self.expect(200,path,ADMIN)["done"],0)
+        carlos="Bearer rumo-demo-carlos"
+        self.assertEqual(self.expect(200,evidence,carlos),[])
+        self.assertEqual(download(evidence+"/"+file_id,carlos)[0],404)
+        members=self.expect(200,ALFA.replace("/cycles","/journey-members"),ADMIN)
+        cid=next(m["id"] for m in members if m["name"].startswith("Carlos"))
+        assign={"mode":"assigned","revision":0,"activity":"1.2","accounts":[cid]}
+        self.expect(204,path+"/access",ADMIN,"POST",assign)
+        self.assertEqual(self.expect(200,evidence,carlos)[0]["activities"],["1.2"])
+        self.assertEqual(download(evidence+"/"+file_id,carlos),(200,content))
+        self.expect(404,evidence,carlos,"POST",{"activity":"1.3","id":file_id})
+        self.expect(204,path+"/access",ADMIN,"POST",{**assign,"revision":1,"accounts":[]})
+        self.assertEqual(download(evidence+"/"+file_id,carlos)[0],404)
+        self.assertEqual(download(evidence+"/"+file_id,BETA)[0],404)
 
 
 if __name__ == "__main__":

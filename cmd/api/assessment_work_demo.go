@@ -5,9 +5,7 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"mime"
 	"net/http"
-	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -122,10 +120,7 @@ func (api demoAPI) updateReportAction(w http.ResponseWriter, r *http.Request) {
 		Responsible, Measure string
 		Revision             int
 		Complete             bool
-		Evidence             *struct {
-			Name string
-			Data []byte
-		}
+		Evidence             *privateAttachment
 	}
 	if !readLimitedJSON(w, r, &in, 6<<20) {
 		return
@@ -139,7 +134,7 @@ func (api demoAPI) updateReportAction(w http.ResponseWriter, r *http.Request) {
 	var data []byte
 	var name *string
 	if file := in.Evidence; file != nil {
-		if len(file.Data) == 0 || len(file.Data) > 4<<20 || !validReviewText(file.Name, 200) || strings.ContainsAny(file.Name, "/\\\r\n") || filepath.Base(file.Name) != file.Name {
+		if !file.valid() {
 			http.Error(w, "Informe uma evidência com nome válido e até 4 MiB.", 400)
 			return
 		}
@@ -202,8 +197,5 @@ func (api demoAPI) actionEvidence(w http.ResponseWriter, r *http.Request) {
 		assessmentFailure(w, err)
 		return
 	}
-	w.Header().Set("Content-Type", "application/octet-stream")
-	w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": name}))
-	w.Header().Set("X-Content-Type-Options", "nosniff")
-	_, _ = w.Write(data)
+	downloadPrivate(w, name, data)
 }
