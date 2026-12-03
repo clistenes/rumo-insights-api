@@ -68,10 +68,32 @@ func exerciseDocuments(t *testing.T, db *pgxpool.Pool, router http.Handler, fron
 	if !strings.HasPrefix(call("GET", "/"+second+"/pdf", nil, one, 200), "%PDF-") {
 		t.Fatal("extrato PGR inválido")
 	}
+	var measure, execution, evidence string
+	if err := db.QueryRow(t.Context(), `SELECT l.measure_id,l.execution_id,gen_random_uuid() FROM rumo.prevention_cycle_executions l
+        JOIN rumo.current_executions u USING(organization_id,measure_id,execution_id) WHERE l.cycle_id=$1 AND u.proof_name IS NOT NULL LIMIT 1`, cycle).Scan(&measure, &execution, &evidence); err != nil {
+		t.Fatal(err)
+	}
+	// Change the live proof after issuing the plan. The document must resolve the saved execution revision.
+	row := map[string]any{"id": execution, "measure": measure, "status": "completed", "due": "2027-03-01", "started": "2026-12-02", "finished": "2026-12-03", "revision": 2,
+		"accounts": []string{account}, "proof": map[string]string{"name": "posterior.txt", "data": "T3V0cmE="}}
+	data, err := json.Marshal(row)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w := individualRequest(router, "POST", "/auth/organizations/"+org+"/plans/"+cycle+"/executions", front, string(data), one); w.Code != 204 {
+		t.Fatalf("alteração posterior da execução: %d %s", w.Code, w.Body)
+	}
+	proof := map[string]string{"id": evidence, "plan": second, "measure": measure, "execution": execution}
+	call("POST", "/evidence", proof, one, 204)
+	call("POST", "/evidence", proof, one, 204)
+	if call("GET", "/"+evidence+"/original", nil, two, 200) != "Ata" {
+		t.Fatal("documento recuperou a revisão posterior da execução")
+	}
 	if _, err := db.Exec(t.Context(), `UPDATE rumo.cycle_releases SET revoked_at=clock_timestamp() WHERE id=$1`, release); err != nil {
 		t.Fatal(err)
 	}
 	call("GET", "/"+second+"/pdf", nil, two, 404)
+	call("GET", "/"+evidence+"/original", nil, two, 404)
 	catalog := call("GET", "", nil, one, 200)
 	if strings.Contains(catalog, inventory) || strings.Contains(catalog, second) || !strings.Contains(catalog, plan) {
 		t.Fatal("catálogo divergente após revogação")

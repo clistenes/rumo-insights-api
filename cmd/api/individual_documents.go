@@ -32,12 +32,18 @@ func (a individualLogin) documents(page string) http.HandlerFunc {
 		}
 		var pathway PathwayRecord
 		var aep AEPOriginal
+		var evidence evidenceSource
 		var plan struct {
 			ID              pgtype.UUID
 			PathwayRevision int
 		}
 		var ok bool
 		switch page {
+		case "evidence":
+			evidence, ok = readEvidenceSource(w, r)
+			if !ok {
+				return
+			}
 		case "pathway":
 			pathway, ok = readPathwayRecord(w, r)
 			if !ok {
@@ -80,13 +86,20 @@ func (a individualLogin) documents(page string) http.HandlerFunc {
 				return storePathway(ctx, tx, ac, pathway)
 			case "aep":
 				return storeAEP(ctx, tx, ac, aep)
-			case "plan":
+			case "plan", "evidence":
+				module := "plano"
+				if page == "evidence" {
+					module = "evidencias"
+				}
 				var allowed bool
-				if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT FROM rumo.company_menu($1,`+publishedMenu+`) WHERE code='plano' AND available)`, ac.org).Scan(&allowed); err != nil {
+				if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT FROM rumo.company_menu($1,`+publishedMenu+`) WHERE code=$2 AND available)`, ac.org, module).Scan(&allowed); err != nil {
 					return err
 				}
 				if !allowed {
 					return pgx.ErrNoRows
+				}
+				if page == "evidence" {
+					return storeExecutionEvidence(ctx, tx, ac, evidence)
 				}
 				return emitPlanDocument(ctx, tx, ac, plan.ID, plan.PathwayRevision)
 			case "original":
@@ -96,9 +109,9 @@ func (a individualLogin) documents(page string) http.HandlerFunc {
 				return tx.QueryRow(ctx, `WITH paths AS (SELECT e.revision,e.pathway,e.grounds,p.name AS author,e.recorded_at AS at FROM rumo.document_pathways e
                     JOIN rumo.accounts a ON a.id=e.actor_id JOIN rumo.people p ON p.id=a.person_id WHERE e.organization_id=$1 AND e.cycle_id=$2)
                     SELECT jsonb_build_object('pathway',(SELECT to_jsonb(p) FROM paths p ORDER BY revision DESC LIMIT 1),'history',COALESCE((SELECT jsonb_agg(to_jsonb(p) ORDER BY revision DESC) FROM paths p),'[]'),
-                    'planAvailable',EXISTS(SELECT FROM rumo.company_menu($1,`+publishedMenu+`) WHERE code='plano' AND available),
+                    'evidenceAvailable',EXISTS(SELECT FROM rumo.company_menu($1,`+publishedMenu+`) WHERE code='evidencias' AND available),'planAvailable',EXISTS(SELECT FROM rumo.company_menu($1,`+publishedMenu+`) WHERE code='plano' AND available),
                     'documents',COALESCE((SELECT jsonb_agg(jsonb_build_object('id',d.id,'title',d.title,'kind',d.kind,'version',d.version,'pathwayRevision',d.pathway_revision,
-                        'author',p.name,'at',d.created_at,'formats',(SELECT jsonb_agg(jsonb_build_object('format',f.format,'name',f.name,'size',octet_length(f.content),'sha256',f.sha256) ORDER BY f.format)
+                        'author',p.name,'at',d.created_at,'plan',CASE WHEN d.kind='plan' THEN d.projection END,'formats',(SELECT jsonb_agg(jsonb_build_object('format',f.format,'name',f.name,'size',octet_length(f.content),'sha256',f.sha256) ORDER BY f.format)
                         FROM rumo.document_originals f WHERE f.cycle_id=d.cycle_id AND f.document_id=d.id)) ORDER BY d.created_at DESC,d.id)
                         FROM rumo.cycle_documents d JOIN rumo.accounts a ON a.id=d.author_id JOIN rumo.people p ON p.id=a.person_id
                         WHERE d.organization_id=$1 AND d.cycle_id=$2 AND `+individualDocumentVisible+`),'[]'))`, ac.org, ac.cycle).Scan(&data)
