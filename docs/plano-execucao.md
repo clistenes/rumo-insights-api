@@ -195,6 +195,8 @@ O [aceite em Firefox](../tests/navegador_individual.py) abriu o build estático 
 
 O RH com identidade individual acompanha apenas ciclos oficiais abertos para os quais recebeu autorização. O [aceite de adesão](../cmd/api/individual_participation_integration_test.go) conferiu quatro questionários concluídos em dez elegíveis, incluindo um excluído da pontuação, a proteção da data na tela e no CSV e a perda de acesso aos dois canais após revogação.
 
+A edição da Jornada oferece rascunho privado por pessoa, ciclo e atividade. O [aceite em duas sessões](../cmd/api/individual_journey_integration_test.go) recuperou uma anotação incompleta, recusou a sobrescrita de revisão antiga e confirmou uma única publicação. A conta administrativa não viu a anotação de outro integrante. O Firefox conferiu as ações de guardar, retomar e publicar.
+
 ## 3. Empresa, pessoas e coleta
 
 **Cadastro e carteira.** Manter identificadores estáveis para empresa, unidade, setor, função, pessoa e ciclo. Versionar população elegível, abrangência, grupos de exposição opcionais e responsáveis. Avisar sobre sobreposição de grupos ou de ciclos. Contar a pessoa uma vez no agregado sem exigir lista nominal de trabalhadores para responder. Permitir reavaliação localizada e consulta ao histórico após renomeação, desativação ou transferência autorizada.

@@ -96,8 +96,12 @@ def browse(front, driver):
         button("Voltar à atividade da Jornada")
         if not js("return document.activeElement.id.startsWith('journey-preliminary-')"):
             raise RuntimeError("O foco não retornou à atividade.")
-        button("Editar andamento")
+        button("Editar andamento ou retomar rascunho")
         fill("Observações e justificativa", "Levantamento conferido na visita de teste")
+        button("Guardar rascunho e fechar")
+        button("Editar andamento ou retomar rascunho")
+        wait_for(lambda: js("return document.querySelector('textarea[maxlength=\"2000\"]') && [...document.querySelectorAll('textarea')].some(el=>el.value==='Levantamento conferido na visita de teste')"),
+                 "O rascunho privado não foi recuperado.")
         button("Salvar andamento")
         wait_for(lambda: js("return Array.from(document.querySelectorAll('summary')).some(e=>e.textContent==='Histórico da atividade (1)')"),
                  "O histórico não recebeu a revisão.")

@@ -108,6 +108,36 @@ func exerciseJourney(t *testing.T, db *pgxpool.Pool, router http.Handler, front,
 	if total != 40 || id == "" {
 		t.Fatal("catálogo da Jornada não foi inicializado")
 	}
+	t.Run("rascunho_em_dois_dispositivos", func(t *testing.T) {
+		draftPath := "/drafts/1.4"
+		readDraft := func(cookie *http.Cookie) journeyDraft {
+			t.Helper()
+			var d journeyDraft
+			if err := json.Unmarshal(request("GET", draftPath, "", cookie, 200).Body.Bytes(), &d); err != nil {
+				t.Fatal(err)
+			}
+			return d
+		}
+		fields := `"fields":{"activity":"1.4","revision":0,"status":"completed","note":"Rascunho sem data de conclusão"}`
+		save := `{"action":"save","revision":0,` + fields + `}`
+		request("POST", draftPath, save, one, 200)
+		request("POST", draftPath, save, one, 200)
+		if d := readDraft(two); d.Revision != 1 || d.Fields == nil || d.Fields.Status != "completed" {
+			t.Fatal("rascunho não recuperado")
+		}
+		request("POST", draftPath, strings.Replace(save, "Rascunho sem data", "Outra versão", 1), two, 409)
+		request("POST", draftPath, `{"action":"publish","revision":1,`+fields+`}`, two, 400)
+		publish := `{"action":"publish","revision":1,"fields":{"activity":"1.4","revision":0,"status":"underway","note":"Dados conferidos"}}`
+		request("POST", draftPath, publish, two, 200)
+		request("POST", draftPath, publish, two, 200)
+		if d := readDraft(one); d.Revision != 2 || d.Fields != nil {
+			t.Fatal("rascunho não encerrado no registro oficial")
+		}
+		var n int
+		if err := db.QueryRow(t.Context(), `SELECT count(*) FROM rumo.journey_updates WHERE cycle_id=$1 AND activity='1.4'`, cycle).Scan(&n); err != nil || n != 1 {
+			t.Fatal("publicação ausente ou duplicada")
+		}
+	})
 	payload := func(note string) string {
 		return `{"activity":"` + id + `","status":"completed","started":"2026-12-01","finished":"2026-12-02","revision":0,"note":"` + note + `"}`
 	}
@@ -208,7 +238,13 @@ func exerciseTeamJourney(t *testing.T, db *pgxpool.Pool, router http.Handler, is
 		t.Fatal("faltou o vínculo da evidência")
 	}
 	call("POST", journey+"/activities", payload, session, 204)
+	draft := `{"action":"save","revision":0,"fields":{"activity":"1.1","revision":1,"status":"underway","note":"Anotação individual"}}`
+	call("POST", journey+"/drafts/1.1", draft, session, 200)
+	if strings.Contains(call("GET", client+"/dashboard/"+cycle+"/journey/drafts/1.1", "", owner, 200), "Anotação individual") {
+		t.Fatal("administração leu o rascunho de outra pessoa")
+	}
 	post("assigned", 1, []string{})
+	call("GET", journey+"/drafts/1.1", "", session, 404)
 	call("GET", original, "", session, 404)
 	if strings.Contains(call("GET", journey+"/evidence", "", session, 200), fileID) {
 		t.Fatal("lista manteve evidência após retirada")
