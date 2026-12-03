@@ -43,17 +43,19 @@ type executionRow struct {
 }
 
 type executionPlanView struct {
-	Cycle      string          `json:"cycle"`
-	Summary    planSummary     `json:"summary"`
-	Rows       []executionRow  `json:"rows"`
-	Mandatory  json.RawMessage `json:"mandatory"`
-	Measures   json.RawMessage `json:"measures"`
-	Sectors    json.RawMessage `json:"sectors"`
-	Candidates json.RawMessage `json:"candidates"`
-	Members    json.RawMessage `json:"members"`
-	Mode       string          `json:"mode"`
-	Revision   int             `json:"revision"`
-	Admin      bool            `json:"admin"`
+	PartnerReadOnly bool            `json:"partnerReadOnly,omitempty"`
+	PartnerEditor   bool            `json:"partnerEditor,omitempty"`
+	Cycle           string          `json:"cycle"`
+	Summary         planSummary     `json:"summary"`
+	Rows            []executionRow  `json:"rows"`
+	Mandatory       json.RawMessage `json:"mandatory"`
+	Measures        json.RawMessage `json:"measures"`
+	Sectors         json.RawMessage `json:"sectors"`
+	Candidates      json.RawMessage `json:"candidates"`
+	Members         json.RawMessage `json:"members"`
+	Mode            string          `json:"mode"`
+	Revision        int             `json:"revision"`
+	Admin           bool            `json:"admin"`
 }
 
 const planCandidates = `SELECT DISTINCT a.id,p.name FROM rumo.access_grants g JOIN rumo.accounts a ON a.id=g.account_id
@@ -61,7 +63,7 @@ const planCandidates = `SELECT DISTINCT a.id,p.name FROM rumo.access_grants g JO
     AND g.revoked_at IS NULL AND (g.expires_at IS NULL OR g.expires_at>statement_timestamp()) AND a.disabled_at IS NULL AND p.archived_at IS NULL`
 
 func loadExecutionPlan(ctx context.Context, tx pgx.Tx, ac assessmentAccess) (executionPlanView, error) {
-	v := executionPlanView{Admin: ac.planAdmin}
+	v := executionPlanView{Admin: ac.planAdmin, PartnerReadOnly: ac.partnerRead && !ac.planAdmin && !ac.client, PartnerEditor: ac.partnerEdit && !ac.client}
 	err := tx.QueryRow(ctx, `WITH candidates AS (`+planCandidates+`) SELECT c.name,`+planSummaryJSON+`,
         COALESCE(s.mode,'restricted'),COALESCE(s.revision,0),
         COALESCE((SELECT jsonb_agg(jsonb_build_object('id',l.measure_id,'title',d.title,'decision',d.decision) ORDER BY d.title,l.measure_id)

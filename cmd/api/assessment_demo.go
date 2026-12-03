@@ -79,11 +79,16 @@ func calculateAssessment(ctx context.Context, tx pgx.Tx, id pgtype.UUID) (assess
 type assessmentAccess struct {
 	cycle, org, actor           pgtype.UUID
 	reviewer, client, planAdmin bool
+	partnerRead, partnerEdit    bool
 }
 
 // Permissions are checked on the specific organization even for users who can
 // view several portfolios. Read-only RH grants do not confer technical access.
 func (api demoAPI) withAssessment(w http.ResponseWriter, r *http.Request, fn func(pgx.Tx, assessmentAccess) error) error {
+	return api.assessmentAccessFor(w, r, false, fn)
+}
+
+func (api demoAPI) assessmentAccessFor(w http.ResponseWriter, r *http.Request, partners bool, fn func(pgx.Tx, assessmentAccess) error) error {
 	org, ok := routeID(w, r)
 	if !ok {
 		return errRouteWritten
@@ -99,10 +104,12 @@ func (api demoAPI) withAssessment(w http.ResponseWriter, r *http.Request, fn fun
             SELECT g.role_code FROM grants g JOIN rumo.organizations o ON o.id=g.organization_id
             WHERE o.id=$2 AND o.kind='client' AND o.archived_at IS NULL AND g.role_code IN ('client_admin','cycle_reviewer')
         ) SELECT EXISTS(SELECT 1 FROM roles WHERE role_code='cycle_reviewer'),
-                 EXISTS(SELECT 1 FROM roles WHERE role_code='client_admin')
+                 EXISTS(SELECT 1 FROM roles WHERE role_code='client_admin'),
+                 $4 AND EXISTS(SELECT FROM partner_scope WHERE client_id=$2 AND access_mode IN ('read','edit')),
+                 $4 AND EXISTS(SELECT FROM partner_scope WHERE client_id=$2 AND access_mode='edit')
             FROM rumo.cycles WHERE organization_id=$2 AND id=$3 AND mode='official' AND status='closed'
-              AND scope_snapshot->>'method'='V8.1.12-demo' AND EXISTS (SELECT 1 FROM roles) FOR UPDATE`,
-			ac.actor, org, id).Scan(&ac.reviewer, &ac.client)
+              AND scope_snapshot->>'method'='V8.1.12-demo' AND (EXISTS (SELECT 1 FROM roles) OR ($4 AND EXISTS(SELECT FROM partner_scope WHERE client_id=$2 AND access_mode IN ('read','edit')))) FOR UPDATE`,
+			ac.actor, org, id, partners).Scan(&ac.reviewer, &ac.client, &ac.partnerRead, &ac.partnerEdit)
 		if err != nil {
 			return err
 		}
@@ -142,6 +149,7 @@ type participation struct {
 }
 
 type assessmentView struct {
+	PartnerEditor bool             `json:"partnerEditor,omitempty"`
 	Inventory     []inventoryEntry `json:"inventory,omitempty"`
 	Participation *participation   `json:"participation,omitempty"`
 	Notice        string           `json:"notice,omitempty"`
@@ -153,10 +161,10 @@ type assessmentView struct {
 	Reviews       []riskReview     `json:"reviews,omitempty"`
 }
 
-func (api demoAPI) readAssessmentView(w http.ResponseWriter, r *http.Request) (assessmentView, error) {
+func (api demoAPI) readAssessmentView(w http.ResponseWriter, r *http.Request, partners bool) (assessmentView, error) {
 	var view assessmentView
 	ctx := r.Context()
-	err := api.withAssessment(w, r, func(tx pgx.Tx, ac assessmentAccess) error {
+	err := api.assessmentAccessFor(w, r, partners, func(tx pgx.Tx, ac assessmentAccess) error {
 		return loadAssessmentView(ctx, tx, ac, &view)
 	})
 	return view, err
@@ -167,6 +175,7 @@ func loadAssessmentView(ctx context.Context, tx pgx.Tx, ac assessmentAccess, vie
 	if err != nil {
 		return err
 	}
+	view.PartnerEditor = ac.partnerEdit
 	view.Notice = calc.Notice
 	if len(calc.Scopes) == 0 {
 		return nil
@@ -184,7 +193,7 @@ func loadAssessmentView(ctx context.Context, tx pgx.Tx, ac assessmentAccess, vie
 	for _, kind := range kinds {
 		view.Release[kind] = true
 	}
-	results, matrix := ac.reviewer || view.Release["survey_results"], ac.reviewer || view.Release["risk_matrix"]
+	results, matrix := ac.reviewer || view.Release["survey_results"], ac.reviewer || ac.partnerEdit || view.Release["risk_matrix"]
 	if results || matrix {
 		var p participation
 		err = tx.QueryRow(ctx, `SELECT (SELECT count(*) FROM rumo_survey.submissions WHERE cycle_id=$1 AND organization_id=$2),
@@ -254,7 +263,7 @@ func loadAssessmentView(ctx context.Context, tx pgx.Tx, ac assessmentAccess, vie
 }
 
 func (api demoAPI) assessmentView(w http.ResponseWriter, r *http.Request) {
-	view, err := api.readAssessmentView(w, r)
+	view, err := api.readAssessmentView(w, r, true)
 	if err != nil {
 		assessmentFailure(w, err)
 		return

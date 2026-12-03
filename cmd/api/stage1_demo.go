@@ -19,17 +19,19 @@ import (
 )
 
 var demoSubjects = map[string]string{
-	"rumo-demo-method":      "method-editor",
-	"rumo-demo-curator":     "library-curator",
-	"rumo-demo-carlos":      "carlos-alfa",
-	"rumo-demo-joana":       "joana-alfa",
-	"rumo-demo-admin":       "rumo-admin",
-	"rumo-demo-alfa":        "client-alfa",
-	"rumo-demo-signer-alfa": "signer-alfa",
-	"rumo-demo-review-alfa": "review-alfa",
-	"rumo-demo-rh-alfa":     "rh-alfa",
-	"rumo-demo-beta":        "client-beta",
-	"rumo-demo-parceira":    "partner-consultant",
+	"rumo-demo-gestor-parceira": "partner-admin",
+	"rumo-demo-consultor":       "partner-technical",
+	"rumo-demo-method":          "method-editor",
+	"rumo-demo-curator":         "library-curator",
+	"rumo-demo-carlos":          "carlos-alfa",
+	"rumo-demo-joana":           "joana-alfa",
+	"rumo-demo-admin":           "rumo-admin",
+	"rumo-demo-alfa":            "client-alfa",
+	"rumo-demo-signer-alfa":     "signer-alfa",
+	"rumo-demo-review-alfa":     "review-alfa",
+	"rumo-demo-rh-alfa":         "rh-alfa",
+	"rumo-demo-beta":            "client-beta",
+	"rumo-demo-parceira":        "partner-consultant",
 }
 
 type demoAPI struct{ db *pgxpool.Pool }
@@ -150,6 +152,9 @@ func mountDemo(ctx context.Context, r chi.Router, db *pgxpool.Pool, frontendOrig
 			r.Get("/organizations/{id}", api.organization)
 			r.Get("/organizations/{id}/people", api.people)
 			r.Post("/organizations/{id}/people", api.createPerson)
+			r.Get("/partner/portfolio", api.partnerDirectory)
+			r.Post("/partner/portfolio", api.addPartnerClient)
+			r.Post("/partner/portfolio/{assignment}", api.changePartnerAccess)
 			r.Get("/portfolio", api.portfolio)
 			r.Post("/portfolio", api.assign)
 			r.Post("/portfolio/{id}/revoke", api.revoke)
@@ -224,7 +229,14 @@ const accessSQL = `
 		WHERE g.account_id = $1 AND g.revoked_at IS NULL
 			AND (g.expires_at IS NULL OR g.expires_at > statement_timestamp())
 			AND a.disabled_at IS NULL AND p.archived_at IS NULL AND home.archived_at IS NULL
-	), administrator AS (
+	), partner_scope AS (
+        SELECT DISTINCT pa.client_id, CASE WHEN g.role_code='partner_admin' THEN 'directory' ELSE s.access_mode END AS access_mode
+        FROM grants g JOIN rumo.organizations p ON p.id=g.organization_id AND p.kind='partner' AND p.archived_at IS NULL
+        JOIN rumo.portfolio_assignments pa ON pa.partner_id=p.id AND pa.revoked_at IS NULL
+        JOIN rumo.organizations client ON client.id=pa.client_id AND client.archived_at IS NULL
+        LEFT JOIN rumo.current_portfolio_seats s ON s.assignment_id=pa.id AND s.account_id=$1
+        WHERE g.role_code='partner_admin' OR (g.role_code='partner_consultant' AND s.access_mode IN ('directory','read','edit'))
+    ), administrator AS (
 		SELECT 1 FROM grants g JOIN rumo.organizations o ON o.id = g.organization_id
 		WHERE g.role_code = 'rumo_admin' AND o.kind = 'rumo' AND o.archived_at IS NULL
 	)
@@ -239,13 +251,7 @@ const visibleOrganization = `
 		OR (o.kind = 'client' AND EXISTS (
 			SELECT 1 FROM grants g WHERE g.organization_id = o.id AND g.role_code IN ('client_admin', 'client_monitor','cycle_reviewer','journey_member','plan_member')
 		))
-		OR (o.kind = 'client' AND EXISTS (
-			SELECT 1 FROM grants g
-			JOIN rumo.portfolio_assignments pa ON pa.partner_id = g.organization_id
-			JOIN rumo.organizations p ON p.id = pa.partner_id
-			WHERE g.role_code = 'partner_consultant' AND p.kind = 'partner' AND p.archived_at IS NULL
-				AND pa.client_id = o.id AND pa.revoked_at IS NULL
-		))
+		OR (o.kind='client' AND EXISTS (SELECT FROM partner_scope s WHERE s.client_id=o.id))
 	)
 `
 

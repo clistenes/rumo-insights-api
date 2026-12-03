@@ -82,7 +82,7 @@ func (api demoAPI) companyHelp(w http.ResponseWriter, r *http.Request) {
         SELECT p.* FROM rumo.portfolio_assignments p JOIN rumo.organizations o ON o.id=p.partner_id
         WHERE p.client_id=$2 AND p.revoked_at IS NULL AND o.archived_at IS NULL),
         roles AS (SELECT role_code FROM grants WHERE organization_id=$2 UNION
-            SELECT g.role_code FROM grants g JOIN portfolio p ON p.partner_id=g.organization_id WHERE g.role_code='partner_consultant'),
+            SELECT g.role_code FROM grants g JOIN portfolio p ON p.partner_id=g.organization_id WHERE g.role_code='partner_consultant' AND EXISTS(SELECT FROM rumo.current_portfolio_seats s WHERE s.assignment_id=p.id AND s.account_id=$1 AND s.access_mode<>'revoked')),
         modules AS (SELECT * FROM rumo.company_menu($2,`+publishedMenu+`))
         SELECT COALESCE(jsonb_agg(jsonb_build_object('id',h.article_id,'revision',h.revision,'category',h.category,'module',h.module_code,
             'stage',h.stage,'content',h.content) ORDER BY h.content->>'title',h.article_id),'[]')

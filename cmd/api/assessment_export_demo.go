@@ -37,7 +37,7 @@ func (api demoAPI) exportAssessment(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	view, err := api.readAssessmentView(w, r)
+	view, err := api.readAssessmentView(w, r, true)
 	if err != nil {
 		assessmentFailure(w, err)
 		return

@@ -49,7 +49,8 @@ func (api demoAPI) effectiveMenu(w http.ResponseWriter, r *http.Request) {
 
 func (api demoAPI) moduleDesk(w http.ResponseWriter, r *http.Request) {
 	var view json.RawMessage
-	err := api.db.QueryRow(r.Context(), accessSQL+` SELECT jsonb_build_object('revision',v.revision,'state',v.state,'rules',v.rules,
+	err := api.db.QueryRow(r.Context(), accessSQL+` SELECT jsonb_build_object('revision',v.revision,'state',v.state,'rules',COALESCE((SELECT jsonb_object_agg(q.key,q.value) FROM jsonb_each(v.rules) q
+            WHERE COALESCE(q.value->>'company','')='' OR EXISTS(SELECT FROM rumo.organizations o WHERE o.id::text=q.value->>'company' AND `+visibleOrganization+`)),'{}'),
         'modules',(SELECT jsonb_agg(jsonb_build_object('code',m.code,'section',m.section,'label',m.label,'position',m.position,
             'essential',m.essential,'parent',m.parent_code) ORDER BY m.section_order,m.position) FROM rumo.menu_modules m),
         'published',(SELECT jsonb_agg(jsonb_build_object('revision',h.revision,'at',h.recorded_at,'restoredFrom',h.restored_from) ORDER BY h.revision DESC)
@@ -129,6 +130,22 @@ func (api demoAPI) changeMenu(w http.ResponseWriter, r *http.Request) {
 		var source *int
 		switch in.Operation {
 		case "draft":
+			if err = validateMenu(ctx, tx, actorID(r), in.Rules); err != nil {
+				return err
+			}
+			// Preserve the private targets omitted from the administrator's projection.
+			for code, rule := range rules {
+				if rule.Company == "" {
+					continue
+				}
+				var visible bool
+				if err = tx.QueryRow(ctx, accessSQL+` SELECT EXISTS(SELECT FROM rumo.organizations o WHERE o.id::text=$2 AND `+visibleOrganization+`)`, actorID(r), rule.Company).Scan(&visible); err != nil {
+					return err
+				}
+				if !visible {
+					in.Rules[code] = rule
+				}
+			}
 			rules = in.Rules
 			state = "draft"
 		case "publish":
@@ -155,13 +172,10 @@ func (api demoAPI) changeMenu(w http.ResponseWriter, r *http.Request) {
 			if !allowed {
 				return pgx.ErrNoRows
 			}
-			return tx.QueryRow(ctx, `SELECT jsonb_agg(jsonb_build_object('code',m.code,'label',m.label,'section',m.section,
-                'available',m.available,'parent',m.parent_code) ORDER BY m.ordinality) FROM rumo.company_menu($1,$2) WITH ORDINALITY m`, in.Company, rules).Scan(&preview)
+			return tx.QueryRow(ctx, `SELECT jsonb_agg(jsonb_build_object('code',m.code,'label',CASE WHEN m.available THEN m.label ELSE catalog.label END,'section',m.section,
+                'available',m.available,'parent',m.parent_code) ORDER BY m.ordinality) FROM rumo.company_menu($1,$2) WITH ORDINALITY m JOIN rumo.menu_modules catalog ON catalog.code=m.code`, in.Company, rules).Scan(&preview)
 		default:
 			return cycleError("Escolha salvar, conferir, publicar ou restaurar.")
-		}
-		if err = validateMenu(ctx, tx, actorID(r), rules); err != nil {
-			return err
 		}
 		_, err = tx.Exec(ctx, `INSERT INTO rumo.menu_revisions(revision,state,rules,restored_from,author_id) VALUES($1,$2,$3,$4,$5)`, rev+1, state, rules, source, actorID(r))
 		return err

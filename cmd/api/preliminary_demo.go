@@ -44,12 +44,13 @@ func loadPreliminary(ctx context.Context, tx pgx.Tx, cycle pgtype.UUID) ([]preli
 type cycleCapability string
 
 const (
-	workRead     cycleCapability = "read"
-	workAdmin    cycleCapability = "admin"
-	planRead     cycleCapability = "plan_read"
-	planAdmin    cycleCapability = "plan_admin"
-	journeyRead  cycleCapability = "journey_read"
-	journeyWrite cycleCapability = "journey_write"
+	workRead        cycleCapability = "read"
+	preliminaryRead cycleCapability = "preliminary_read"
+	workAdmin       cycleCapability = "admin"
+	planRead        cycleCapability = "plan_read"
+	planAdmin       cycleCapability = "plan_admin"
+	journeyRead     cycleCapability = "journey_read"
+	journeyWrite    cycleCapability = "journey_write"
 )
 
 func (api demoAPI) withWorkingCycle(w http.ResponseWriter, r *http.Request, capability cycleCapability, activity string, fn func(pgx.Tx, assessmentAccess) error) error {
@@ -78,16 +79,20 @@ func (api demoAPI) withWorkingCycle(w http.ResponseWriter, r *http.Request, capa
                 AND p.account_id=$1 AND EXISTS(SELECT FROM roles WHERE role_code='plan_member')
         ) SELECT EXISTS(SELECT 1 FROM roles WHERE role_code='client_admin'),
             EXISTS(SELECT 1 FROM roles WHERE role_code='client_admin') OR EXISTS(SELECT FROM project WHERE administer)
+                OR ($4='plan_read' AND EXISTS(SELECT FROM partner_scope WHERE client_id=$2 AND access_mode='edit')),
+            EXISTS(SELECT FROM partner_scope WHERE client_id=$2 AND access_mode IN ('read','edit')),
+            EXISTS(SELECT FROM partner_scope WHERE client_id=$2 AND access_mode='edit')
             FROM rumo.cycles
             WHERE id=$3 AND organization_id=$2 AND mode='official'
             AND (EXISTS(SELECT 1 FROM roles WHERE role_code='client_admin') OR
+                ($4 IN ('journey_read','plan_read','preliminary_read') AND EXISTS(SELECT FROM partner_scope WHERE client_id=$2 AND access_mode IN ('read','edit'))) OR
                 ($4='plan_read' AND EXISTS(SELECT FROM project)) OR ($4='plan_admin' AND EXISTS(SELECT FROM project WHERE administer)) OR
-                ($4 IN ('read','journey_read') AND status='closed' AND EXISTS(SELECT 1 FROM roles WHERE role_code='cycle_reviewer')) OR
+                ($4 IN ('read','journey_read','preliminary_read') AND status='closed' AND EXISTS(SELECT 1 FROM roles WHERE role_code='cycle_reviewer')) OR
                 (EXISTS(SELECT 1 FROM roles WHERE role_code='journey_member') AND EXISTS(
                     SELECT FROM rumo.journeys j WHERE j.cycle_id=$3 AND
                     ($4='journey_read' OR ($4='journey_write' AND (j.edit_mode='all' OR
                      (j.edit_mode='assigned' AND EXISTS(SELECT FROM rumo.journey_assignments d WHERE d.cycle_id=j.cycle_id AND d.activity=$5 AND d.account_id=$1))))))))
-            `, ac.actor, org, cycle, string(capability), activity).Scan(&ac.client, &ac.planAdmin)
+            `, ac.actor, org, cycle, string(capability), activity).Scan(&ac.client, &ac.planAdmin, &ac.partnerRead, &ac.partnerEdit)
 		if err != nil {
 			return err
 		}
@@ -97,7 +102,7 @@ func (api demoAPI) withWorkingCycle(w http.ResponseWriter, r *http.Request, capa
 
 func (api demoAPI) preliminary(w http.ResponseWriter, r *http.Request) {
 	var records []preliminaryRecord
-	err := api.withWorkingCycle(w, r, workRead, "", func(tx pgx.Tx, ac assessmentAccess) error {
+	err := api.withWorkingCycle(w, r, preliminaryRead, "", func(tx pgx.Tx, ac assessmentAccess) error {
 		var err error
 		records, err = loadPreliminary(r.Context(), tx, ac.cycle)
 		return err

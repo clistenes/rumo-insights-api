@@ -52,6 +52,9 @@ func (api demoAPI) saveExecution(w http.ResponseWriter, r *http.Request) {
 	slices.SortFunc(in.Accounts, func(a, b pgtype.UUID) int { return bytes.Compare(a.Bytes[:], b.Bytes[:]) })
 	ctx := r.Context()
 	err := api.withWorkingCycle(w, r, planRead, "", func(tx pgx.Tx, ac assessmentAccess) error {
+		if ac.partnerRead && !ac.partnerEdit && !ac.client && !ac.planAdmin {
+			return pgx.ErrNoRows
+		}
 		var decision string
 		err := tx.QueryRow(ctx, `SELECT d.decision FROM rumo.prevention_cycle_measures l JOIN rumo.prevention_measures m ON m.organization_id=l.organization_id AND m.id=l.measure_id
             JOIN LATERAL(SELECT decision FROM rumo.prevention_decisions WHERE organization_id=l.organization_id AND measure_id=l.measure_id ORDER BY revision DESC LIMIT 1)d ON true

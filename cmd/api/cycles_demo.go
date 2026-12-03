@@ -81,6 +81,7 @@ func (api demoAPI) cycles(w http.ResponseWriter, r *http.Request) {
             SELECT g.role_code FROM grants g JOIN rumo.organizations o ON g.organization_id = o.id
             WHERE o.id = $2 AND o.kind = 'client' AND o.archived_at IS NULL
                 AND g.role_code IN ('client_admin','client_monitor','cycle_reviewer')
+            UNION SELECT 'partner_technical' FROM partner_scope WHERE client_id=$2 AND access_mode IN ('read','edit')
         )
         SELECT COALESCE((SELECT jsonb_agg(to_jsonb(item) ORDER BY item."createdAt" DESC, item.id)
             FROM (
@@ -108,6 +109,7 @@ func (api demoAPI) cycles(w http.ResponseWriter, r *http.Request) {
                     c.created_at AS "createdAt"
                 FROM rumo.cycles c WHERE c.organization_id = $2
                     AND (EXISTS (SELECT 1 FROM allowed WHERE role_code = 'client_admin') OR
+                        (c.mode='official' AND EXISTS(SELECT FROM allowed WHERE role_code='partner_technical')) OR
                         (c.mode='official' AND c.status='closed' AND EXISTS (SELECT 1 FROM allowed WHERE role_code='cycle_reviewer')) OR
                         (c.mode='official' AND c.opened_at IS NOT NULL AND EXISTS (
                             SELECT 1 FROM rumo.cycle_monitors m WHERE m.cycle_id=c.id AND m.account_id=$1 AND m.revoked_at IS NULL)))

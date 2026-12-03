@@ -135,6 +135,8 @@ Os tutoriais operacionais têm busca e orientação em texto. O material técnic
 
 No Firefox, a Beta abriu a orientação em texto de **Preparar uma avaliação**. A edição do roteiro segue a decisão DEC-17. Cada ciclo recebe a edição vigente na criação. Uma atualização normativa fictícia preservou no ciclo antigo as orientações e as atividades e passou a valer no ciclo novo. A migração do antigo exigiu parecer técnico favorável, justificativa da cliente e registro na trilha. A vigência e a aplicabilidade de normas reais exigem avaliação dos responsáveis. [Aceite das edições](../tests/edicoes_jornada_demo.py)
 
+A gestora da parceira cria a cliente da carteira e atribui cadastro, leitura ou edição técnica a cada consultor, com justificativa e histórico. O aceite A1 alternou a marca, conferiu a ocultação da identidade inclusive no editor de menus, registrou uma caracterização de inventário com o perfil expressamente autorizado e retirou a atribuição. A mesma credencial perdeu a consulta e o download na operação seguinte. A consulta à pasta documental e a liberação da matriz exigem suas próprias permissões. [Aceite da carteira parceira](../tests/carteira_parceira_demo.py)
+
 ## 3. Empresa, pessoas e coleta
 
 **Cadastro e carteira.** Manter identificadores estáveis para empresa, unidade, setor, função, pessoa e ciclo. Versionar população elegível, abrangência, grupos de exposição opcionais e responsáveis. Avisar sobre sobreposição de grupos ou de ciclos. Contar a pessoa uma vez no agregado sem exigir lista nominal de trabalhadores para responder. Permitir reavaliação localizada e consulta ao histórico após renomeação, desativação ou transferência autorizada.

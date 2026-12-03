@@ -77,8 +77,8 @@ func (api demoAPI) saveInventory(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	ctx := r.Context()
-	err := api.withAssessment(w, r, func(tx pgx.Tx, ac assessmentAccess) error {
-		if !ac.reviewer {
+	err := api.assessmentAccessFor(w, r, true, func(tx pgx.Tx, ac assessmentAccess) error {
+		if !ac.reviewer && !ac.partnerEdit {
 			return pgx.ErrNoRows
 		}
 		calc, err := ensureAssessment(ctx, tx, ac.cycle)
