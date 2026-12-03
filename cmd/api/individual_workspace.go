@@ -44,6 +44,14 @@ func (a individualLogin) workspace(page string) http.HandlerFunc {
 		var original []byte
 		var authenticated bool
 		writing := r.Method == http.MethodPost
+		var preliminary preliminaryInput
+		if page == "preliminary" && writing {
+			var ok bool
+			preliminary, ok = readPreliminary(w, r)
+			if !ok {
+				return
+			}
+		}
 		var change journeyChange
 		if page == "activity" {
 			var ok bool
@@ -65,11 +73,16 @@ func (a individualLogin) workspace(page string) http.HandlerFunc {
 					return err
 				}
 			}
+			module := "v7journey"
+			if page == "preliminary" {
+				module = "inventario"
+			}
 			var allowed bool
 			err = tx.QueryRow(ctx, accessSQL+` SELECT EXISTS(`+clientScope+`) AND rumo.contract_access($2) IN ('active','warning','read_only','export')
                 AND (NOT $4 OR rumo.contract_access($2) IN ('active','warning')) AND EXISTS(SELECT FROM rumo.company_menu($2,`+publishedMenu+`) WHERE code='v8dashboard' AND available)
-                AND ($3 OR EXISTS(SELECT FROM rumo.company_menu($2,`+publishedMenu+`) WHERE code='v7journey' AND available))`,
-				profile.Account, org, page == "cycles" || page == "overview", writing).Scan(&allowed)
+                AND ($6::uuid IS NULL OR EXISTS(SELECT FROM rumo.cycles c WHERE c.id=$6 AND c.organization_id=$2 AND c.mode='official'))
+                AND ($3 OR EXISTS(SELECT FROM rumo.company_menu($2,`+publishedMenu+`) WHERE code=$5 AND available))`,
+				profile.Account, org, page == "cycles" || page == "overview", writing, module, cycle).Scan(&allowed)
 			if err != nil {
 				return err
 			}
@@ -78,6 +91,16 @@ func (a individualLogin) workspace(page string) http.HandlerFunc {
 			}
 			ac := assessmentAccess{org: org, cycle: cycle, actor: profile.Account, client: true}
 			switch page {
+			case "preliminary":
+				if writing {
+					return savePreliminary(ctx, tx, ac, preliminary)
+				}
+				rows, err := loadPreliminary(ctx, tx, cycle)
+				if err != nil {
+					return err
+				}
+				data, err = json.Marshal(rows)
+				return err
 			case "start":
 				return startJourney(ctx, tx, ac)
 			case "activity":

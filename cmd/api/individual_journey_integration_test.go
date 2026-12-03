@@ -45,21 +45,58 @@ func exerciseJourney(t *testing.T, db *pgxpool.Pool, router http.Handler, front,
 	read := func() (int, string, []struct {
 		Revision             int
 		Status, Note, Author string
-	}) { t.Helper(); var data struct {
-		Total      int
-		Next       struct{ ID string }
-		Activities []struct {
-			ID      string
-			History []struct {
-				Revision             int
-				Status, Note, Author string
+	}) {
+		t.Helper()
+		var data struct {
+			Total      int
+			Next       struct{ ID string }
+			Activities []struct {
+				ID      string
+				History []struct {
+					Revision             int
+					Status, Note, Author string
+				}
 			}
 		}
-	}; if err := json.Unmarshal(request("GET", "", "", two, 200).Body.Bytes(), &data); err != nil {
-		t.Fatal(err)
-	}; if len(data.Activities) == 0 {
-		return data.Total, data.Next.ID, nil
-	}; return data.Total, data.Next.ID, data.Activities[0].History }
+		if err := json.Unmarshal(request("GET", "", "", two, 200).Body.Bytes(), &data); err != nil {
+			t.Fatal(err)
+		}
+		if len(data.Activities) == 0 {
+			return data.Total, data.Next.ID, nil
+		}
+		return data.Total, data.Next.ID, data.Activities[0].History
+	}
+	t.Run("levantamento_antes_da_coleta", func(t *testing.T) {
+		endpoint := strings.TrimSuffix(path, "/journey") + "/preliminary"
+		var id string
+		if err := db.QueryRow(t.Context(), `SELECT gen_random_uuid()::text`).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		record := `{"id":"` + id + `","location":"Setor de teste","observation":"Interrupções durante a tarefa","source":"Observação do setor","response":"Reorganizar a sequência"}`
+		check := func(method, url, body string, cookie *http.Cookie, want int) *httptest.ResponseRecorder {
+			t.Helper()
+			w := individualRequest(router, method, url, front, body, cookie)
+			if w.Code != want {
+				t.Fatalf("levantamento: HTTP %d, esperava %d: %s", w.Code, want, w.Body)
+			}
+			return w
+		}
+		check("GET", strings.Replace(endpoint, cycle, "10000000-0000-4000-8000-000000000003", 1), "", one, 404)
+		check("POST", endpoint, record, nil, 401)
+		check("POST", strings.Replace(endpoint, org, "10000000-0000-4000-8000-000000000003", 1), record, one, 404)
+		check("POST", endpoint, strings.Replace(record, "Observação do setor", "", 1), one, 400)
+		check("POST", endpoint, record, one, 204)
+		check("POST", endpoint, record, one, 204)
+		check("POST", endpoint, strings.Replace(record, "Setor de teste", "Outro local", 1), one, 409)
+		var records []preliminaryRecord
+		if err := json.Unmarshal(check("GET", endpoint, "", two, 200).Body.Bytes(), &records); err != nil || len(records) != 1 || records[0].ID != id || records[0].Author == "" {
+			t.Fatal("levantamento não recuperado na segunda sessão")
+		}
+		var count int
+		if err := db.QueryRow(t.Context(), `SELECT count(*) FROM rumo.cycle_events WHERE cycle_id=$1 AND event_type='preliminary.recorded'`, cycle).Scan(&count); err != nil || count != 1 {
+			t.Fatal("histórico duplicado ou ausente")
+		}
+	})
 	_, next, _ := read()
 	if next != "" {
 		t.Fatal("Jornada começou antes da confirmação")

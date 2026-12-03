@@ -257,6 +257,7 @@ func TestIndividualIdentityFlow(t *testing.T) {
 		t.Fatal("original divergente")
 	}
 	query(`UPDATE rumo.access_grants SET revoked_at=clock_timestamp() WHERE account_id=$1 AND organization_id=$2 AND role_code='client_admin'`, account, org)
+	call("GET", workspace+"/"+cycle+"/preliminary", front, two, 404)
 	call("GET", file, front, one, 404)
 	call("POST", workspace+"/"+cycle+"/journey/start", front, one, 404)
 	call("GET", workspace, front, two, 404)

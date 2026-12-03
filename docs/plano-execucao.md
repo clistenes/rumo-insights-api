@@ -185,6 +185,8 @@ A administração autenticada já pode convidar pessoas para a própria empresa,
 
 Pela sessão individual da administração, já é possível iniciar a Jornada no ciclo oficial e registrar o andamento das atividades com responsável, datas, justificativa e histórico. A [verificação com dois dispositivos simulados](../cmd/api/individual_journey_integration_test.go) abriu as 40 atividades, confirmou uma única gravação ao editar simultaneamente, repetiu o envio e reabriu a atividade com motivo. A consulta seguinte recuperou a versão anterior e a próxima atividade do mesmo ciclo.
 
+O levantamento preliminar também está disponível para a sessão individual no Inventário. A atividade 1.4 abre as observações do ciclo e oferece retorno à tarefa. O [teste com identidade individual](../cmd/api/individual_journey_integration_test.go) registrou um perigo antes da coleta, repetiu o envio sem duplicar registro ou evento e recuperou autor e conteúdo em outro dispositivo simulado.
+
 ## 3. Empresa, pessoas e coleta
 
 **Cadastro e carteira.** Manter identificadores estáveis para empresa, unidade, setor, função, pessoa e ciclo. Versionar população elegível, abrangência, grupos de exposição opcionais e responsáveis. Avisar sobre sobreposição de grupos ou de ciclos. Contar a pessoa uma vez no agregado sem exigir lista nominal de trabalhadores para responder. Permitir reavaliação localizada e consulta ao histórico após renomeação, desativação ou transferência autorizada.
