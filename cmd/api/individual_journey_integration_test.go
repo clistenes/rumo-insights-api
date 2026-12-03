@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -92,6 +93,56 @@ func exerciseJourney(t *testing.T, db *pgxpool.Pool, router http.Handler, front,
 		if err := json.Unmarshal(check("GET", endpoint, "", two, 200).Body.Bytes(), &records); err != nil || len(records) != 1 || records[0].ID != id || records[0].Author == "" {
 			t.Fatal("levantamento não recuperado na segunda sessão")
 		}
+		t.Run("decisao_preventiva", func(t *testing.T) {
+			plan := "/auth/organizations/" + org + "/plans/" + cycle + "/prevention"
+			var v preventionView
+			if err := json.Unmarshal(check("GET", plan, "", one, 200).Body.Bytes(), &v); err != nil || len(v.Library) != 104 {
+				t.Fatal("catálogo preventivo incompleto")
+			}
+			var measure string
+			if err := db.QueryRow(t.Context(), `SELECT gen_random_uuid()::text`).Scan(&measure); err != nil {
+				t.Fatal(err)
+			}
+			input := measureDecision{Recommendation: v.Library[0].ID, Decision: "adapt", Title: "Passagem de turno assistida", Justification: "Adequação ao setor fictício"}
+			input.ID.Scan(measure)
+			var preliminary pgtype.UUID
+			preliminary.Scan(id)
+			input.Preliminary = &preliminary
+			send := func(c *http.Cookie, want int) {
+				t.Helper()
+				b, err := json.Marshal(input)
+				if err != nil {
+					t.Fatal(err)
+				}
+				check("POST", plan+"/decisions", string(b), c, want)
+			}
+			send(one, 204)
+			send(one, 204)
+			input.Title = "Outra medida incompatível"
+			send(two, 409)
+			input.Revision = 1
+			input.Decision = "defer"
+			input.Justification = "Aguardando definição da escala"
+			send(two, 204)
+			if err := json.Unmarshal(check("GET", plan, "", one, 200).Body.Bytes(), &v); err != nil {
+				t.Fatal(err)
+			}
+			var measures []struct {
+				ID, Location, Title string
+				Recommendation      recommendation
+				History             []struct {
+					Revision      int
+					Title, Author string
+				}
+			}
+			if err := json.Unmarshal(v.Measures, &measures); err != nil || len(measures) != 1 {
+				t.Fatal("medida ausente")
+			}
+			m := measures[0]
+			if m.Location != "Setor de teste" || m.Recommendation != v.Library[0] || m.Title != v.Library[0].Title || len(m.History) != 2 || m.History[1].Title != "Passagem de turno assistida" || m.History[1].Author == "" {
+				t.Fatal("origem, recomendação ou primeira decisão alteradas")
+			}
+		})
 		var count int
 		if err := db.QueryRow(t.Context(), `SELECT count(*) FROM rumo.cycle_events WHERE cycle_id=$1 AND event_type='preliminary.recorded'`, cycle).Scan(&count); err != nil || count != 1 {
 			t.Fatal("histórico duplicado ou ausente")
