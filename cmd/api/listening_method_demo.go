@@ -87,16 +87,20 @@ func topics(open map[string]string) map[string]bool {
 }
 
 type listeningTheme struct {
-	Theme     string   `json:"theme"`
-	Sector    string   `json:"sector"`
-	Scope     string   `json:"scope"`
-	People    int      `json:"people"`
-	Writers   int      `json:"writers"`
-	Completed int      `json:"completed"`
-	Revision  int      `json:"revision"`
-	Synthesis string   `json:"synthesis,omitempty"`
-	Sources   []string `json:"sources,omitempty"`
-	Released  bool     `json:"released"`
+	Basis             string   `json:"basis"`
+	FieldVersion      int      `json:"fieldVersion,omitempty"`
+	NeedsReview       bool     `json:"needsReview,omitempty"`
+	FieldParticipants int      `json:"fieldParticipants,omitempty"`
+	Theme             string   `json:"theme"`
+	Sector            string   `json:"sector"`
+	Scope             string   `json:"scope"`
+	People            int      `json:"people,omitempty"`
+	Writers           int      `json:"writers,omitempty"`
+	Completed         int      `json:"completed,omitempty"`
+	Revision          int      `json:"revision"`
+	Synthesis         string   `json:"synthesis,omitempty"`
+	Sources           []string `json:"sources,omitempty"`
+	Released          bool     `json:"released"`
 }
 
 func safeCell(n int) bool { return n == 0 || n >= minBase }
@@ -136,7 +140,7 @@ func listeningThemes(company listeningBase, sectors map[string]*listeningBase, s
 			continue
 		}
 		row := func(s scoredScope, b listeningBase) listeningTheme {
-			return listeningTheme{Theme: t, Sector: s.ID, Scope: s.Name, People: b.mentions[t], Writers: b.writers, Completed: b.completed}
+			return listeningTheme{Basis: "survey", Theme: t, Sector: s.ID, Scope: s.Name, People: b.mentions[t], Writers: b.writers, Completed: b.completed}
 		}
 		out = append(out, row(scopes[0], company))
 		var eligible []listeningTheme

@@ -3,6 +3,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"slices"
@@ -136,4 +137,35 @@ func (api demoAPI) fieldwork(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeOne(w, http.StatusOK, result, nil)
+}
+
+// Field notes are append-only. Their total is a monotonic source version within
+// the locked cycle, so adding evidence invalidates drafts and past releases.
+func fieldworkThemes(ctx context.Context, tx pgx.Tx, ac assessmentAccess) ([]listeningTheme, error) {
+	rows, err := tx.Query(ctx, `WITH notes AS (
+        SELECT id,theme,source FROM rumo.listening_fieldwork WHERE organization_id=$1 AND cycle_id=$2
+    ), base AS (
+        SELECT count(DISTINCT p.participant_code) AS people,count(DISTINCT n.id) AS version
+        FROM notes n LEFT JOIN rumo.listening_fieldwork_participants p ON p.fieldwork_id=n.id
+    )
+    SELECT min(n.theme),count(DISTINCT p.participant_code) AS mentions,b.people,b.version,
+        array_agg(DISTINCT n.source ORDER BY n.source)
+        FROM notes n LEFT JOIN rumo.listening_fieldwork_participants p ON p.fieldwork_id=n.id CROSS JOIN base b
+        GROUP BY lower(n.theme),b.people,b.version
+        HAVING count(DISTINCT p.participant_code)>=$3 AND
+        (b.people=count(DISTINCT p.participant_code) OR b.people-count(DISTINCT p.participant_code)>=$3)
+        ORDER BY lower(n.theme)`, ac.org, ac.cycle, minBase)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var result []listeningTheme
+	for rows.Next() {
+		t := listeningTheme{Basis: "fieldwork", Scope: "Empresa toda"}
+		if err := rows.Scan(&t.Theme, &t.People, &t.FieldParticipants, &t.FieldVersion, &t.Sources); err != nil {
+			return nil, err
+		}
+		result = append(result, t)
+	}
+	return result, rows.Err()
 }

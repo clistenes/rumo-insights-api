@@ -103,6 +103,38 @@ class Escuta(unittest.TestCase):
         self.assertEqual((auto["theme"], auto["people"]), ("Autonomia", 5))
         self.assertEqual(self.expect(200, self.assessment + "/listening", ADMIN), [])
 
+    def test_sintese_de_campo_e_nova_fonte(self):
+        self.cycle("Síntese de campo")
+        self.write(5)
+        self.close()
+        path = self.assessment + "/listening"
+        note = {"theme": "Tema emergente", "sector": "", "source": "Grupo de discussão",
+                "note": "Contexto fictício", "participants": [str(uuid.uuid4()) for _ in range(5)]}
+        self.expect(204, path + "/fieldwork", ap.TECH, "POST", {**note, "id": str(uuid.uuid4())})
+        row, = self.expect(200, path, ap.TECH)
+        self.assertEqual((row["basis"], row["people"], row["fieldParticipants"]), ("fieldwork", 5, 5))
+        review = {"theme": row["theme"], "basis": "fieldwork", "sector": "", "action": "review",
+                  "synthesis": "A equipe propôs um ajuste coletivo.", "revision": 0, "fieldVersion": row["fieldVersion"]}
+        self.expect(204, path, ap.TECH, "POST", review)
+        release = {**review, "action": "release", "revision": 1}
+        self.expect(204, path, ap.TECH, "POST", release)
+        published, = self.expect(200, path, ADMIN)
+        self.assertEqual(published["synthesis"], review["synthesis"])
+        self.assertEqual(published["sources"], ["Grupo de discussão"])
+        for restricted in ("people", "fieldVersion", "fieldParticipants", "Contexto fictício"):
+            self.assertNotIn(restricted, str(published))
+        self.expect(204, path + "/fieldwork", ap.TECH, "POST", {**note, "source": "Análise documental",
+                                                "participants": [], "id": str(uuid.uuid4())})
+        self.assertEqual(self.expect(200, path, ADMIN), [])
+        current, = self.expect(200, path, ap.TECH)
+        self.assertTrue(current["needsReview"])
+        self.expect(409, path, ap.TECH, "POST", release)
+        self.expect(409, path, ap.TECH, "POST", {**release, "fieldVersion": current["fieldVersion"]})
+        self.expect(204, path, ap.TECH, "POST", {**review, "revision": 1, "fieldVersion": current["fieldVersion"]})
+        self.expect(204, path, ap.TECH, "POST", {**release, "revision": 2, "fieldVersion": current["fieldVersion"]})
+        again, = self.expect(200, path, ADMIN)
+        self.assertCountEqual(again["sources"], ["Grupo de discussão", "Análise documental"])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
