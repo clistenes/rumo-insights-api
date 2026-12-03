@@ -171,6 +171,8 @@ Após o encerramento da coleta oficial, a equipe autorizada pode confirmar, alte
 
 A cliente ou a gestão autorizada de sua carteira pode solicitar novo ciclo e acompanhar o protocolo. A Rumo registra o recebimento comercial. O [teste de pedidos](../tests/pedidos_ciclo_demo.py) conferiu no painel e no e-mail local que o atendimento central de uma solicitação White Label recebe o nome da parceira e o protocolo, enquanto a parceira recebe o nome da cliente. A solicitação da Beta, cliente direta, identifica a própria Beta. A retirada e as repetições conservaram um protocolo por pedido. A abertura de coleta segue seu fluxo próprio.
 
+A Rumo e cada parceira administram seu próprio catálogo de venda assistida. As ofertas incluem avaliação avulsa, assinatura, adicional ou serviço independente, unidade de cobrança, preço em reais ou sob consulta e vigência. O [aceite de revenda](../tests/catalogo_comercial_demo.py) comparou as revisões em vigor com as futuras, testou duas alterações simultâneas e verificou que a Rumo não lê nem altera o preço particular da parceira. Não há valores comerciais reais pré-cadastrados.
+
 ## 3. Empresa, pessoas e coleta
 
 **Cadastro e carteira.** Manter identificadores estáveis para empresa, unidade, setor, função, pessoa e ciclo. Versionar população elegível, abrangência, grupos de exposição opcionais e responsáveis. Avisar sobre sobreposição de grupos ou de ciclos. Contar a pessoa uma vez no agregado sem exigir lista nominal de trabalhadores para responder. Permitir reavaliação localizada e consulta ao histórico após renomeação, desativação ou transferência autorizada.
