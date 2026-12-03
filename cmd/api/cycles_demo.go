@@ -88,7 +88,9 @@ func (api demoAPI) cycles(w http.ResponseWriter, r *http.Request) {
                     CASE WHEN c.mode='official' AND EXISTS (SELECT 1 FROM allowed WHERE role_code='client_admin') THEN
                         (SELECT jsonb_build_object('done',j.done,'total',j.total,'next',j.next)
                          FROM rumo.journey_summaries j WHERE j.cycle_id=c.id) END AS journey,
-                    c.test_for_cycle_id AS "testForCycleId",
+                    CASE WHEN c.mode='official' AND EXISTS(SELECT FROM allowed WHERE role_code='client_admin') THEN
+                        (SELECT `+planSummaryJSON+` FROM rumo.plan_summaries ps WHERE ps.cycle_id=c.id) END AS plan,
+                    c.test_for_cycle_id AS "testForCycleId" ,
                     CASE WHEN c.status = 'open' AND c.response_deadline_at <= statement_timestamp()
                         THEN 'expired' ELSE c.status END AS status,
                     c.opened_at AS "openedAt", c.closed_at AS "closedAt", c.scheduled_start_at AS "scheduledStart", c.response_deadline_at AS deadline, c.eligible_count AS eligible,

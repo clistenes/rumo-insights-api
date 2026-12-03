@@ -46,6 +46,8 @@ type cycleCapability string
 const (
 	workRead     cycleCapability = "read"
 	workAdmin    cycleCapability = "admin"
+	planRead     cycleCapability = "plan_read"
+	planAdmin    cycleCapability = "plan_admin"
 	journeyRead  cycleCapability = "journey_read"
 	journeyWrite cycleCapability = "journey_write"
 )
@@ -62,18 +64,30 @@ func (api demoAPI) withWorkingCycle(w http.ResponseWriter, r *http.Request, capa
 	ctx := r.Context()
 	ac := assessmentAccess{cycle: cycle, org: org, actor: actorID(r)}
 	return pgx.BeginFunc(ctx, api.db, func(tx pgx.Tx) error {
+		// Take the cycle lock before reading grants and assignments. A writer
+		// waiting behind a revocation must authorize against the committed state.
+		var locked pgtype.UUID
+		if err := tx.QueryRow(ctx, `SELECT id FROM rumo.cycles WHERE organization_id=$1 AND id=$2 AND mode='official' FOR UPDATE`, org, cycle).Scan(&locked); err != nil {
+			return err
+		}
 		err := tx.QueryRow(ctx, accessSQL+`, roles AS (
             SELECT g.role_code FROM grants g JOIN rumo.organizations o ON o.id=g.organization_id
             WHERE o.id=$2 AND o.kind='client' AND o.archived_at IS NULL
-        ) SELECT EXISTS(SELECT 1 FROM roles WHERE role_code='client_admin') FROM rumo.cycles
+        ), project AS (
+            SELECT p.administer FROM rumo.plan_account_access p WHERE p.cycle_id=$3 AND p.organization_id=$2
+                AND p.account_id=$1 AND EXISTS(SELECT FROM roles WHERE role_code='plan_member')
+        ) SELECT EXISTS(SELECT 1 FROM roles WHERE role_code='client_admin'),
+            EXISTS(SELECT 1 FROM roles WHERE role_code='client_admin') OR EXISTS(SELECT FROM project WHERE administer)
+            FROM rumo.cycles
             WHERE id=$3 AND organization_id=$2 AND mode='official'
             AND (EXISTS(SELECT 1 FROM roles WHERE role_code='client_admin') OR
+                ($4='plan_read' AND EXISTS(SELECT FROM project)) OR ($4='plan_admin' AND EXISTS(SELECT FROM project WHERE administer)) OR
                 ($4 IN ('read','journey_read') AND status='closed' AND EXISTS(SELECT 1 FROM roles WHERE role_code='cycle_reviewer')) OR
                 (EXISTS(SELECT 1 FROM roles WHERE role_code='journey_member') AND EXISTS(
                     SELECT FROM rumo.journeys j WHERE j.cycle_id=$3 AND
                     ($4='journey_read' OR ($4='journey_write' AND (j.edit_mode='all' OR
                      (j.edit_mode='assigned' AND EXISTS(SELECT FROM rumo.journey_assignments d WHERE d.cycle_id=j.cycle_id AND d.activity=$5 AND d.account_id=$1))))))))
-            FOR UPDATE`, ac.actor, org, cycle, string(capability), activity).Scan(&ac.client)
+            `, ac.actor, org, cycle, string(capability), activity).Scan(&ac.client, &ac.planAdmin)
 		if err != nil {
 			return err
 		}

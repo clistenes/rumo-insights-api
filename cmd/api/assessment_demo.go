@@ -77,8 +77,8 @@ func calculateAssessment(ctx context.Context, tx pgx.Tx, id pgtype.UUID) (assess
 }
 
 type assessmentAccess struct {
-	cycle, org, actor pgtype.UUID
-	reviewer, client  bool
+	cycle, org, actor           pgtype.UUID
+	reviewer, client, planAdmin bool
 }
 
 // Permissions are checked on the specific organization even for users who can

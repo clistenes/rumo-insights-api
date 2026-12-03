@@ -50,7 +50,7 @@ func (api demoAPI) prevention(w http.ResponseWriter, r *http.Request) {
 		Available json.RawMessage  `json:"available"`
 	}
 	result.Library = preventionLibrary
-	err := api.withWorkingCycle(w, r, workAdmin, "", func(tx pgx.Tx, ac assessmentAccess) error {
+	err := api.withWorkingCycle(w, r, planAdmin, "", func(tx pgx.Tx, ac assessmentAccess) error {
 		return tx.QueryRow(r.Context(), `WITH measures AS (
             SELECT m.*,c.name AS origin,h.location_activity,
                 EXISTS(SELECT FROM rumo.prevention_cycle_measures l WHERE l.organization_id=m.organization_id AND l.measure_id=m.id AND l.cycle_id=$2) AS linked,
@@ -68,8 +68,9 @@ func (api demoAPI) prevention(w http.ResponseWriter, r *http.Request) {
                 WHERE d.organization_id=$1 AND d.measure_id=m.id
             )) ORDER BY m.created_at,m.id) FROM measures m WHERE linked),'[]'),
             COALESCE((SELECT jsonb_agg(jsonb_build_object('id',id,'title',title,'origin',origin) ORDER BY title,id)
-                FROM measures WHERE NOT linked AND decision IN ('accept','adapt','replace','create','defer')),'[]')`,
-			ac.org, ac.cycle).Scan(&result.Measures, &result.Available)
+                FROM measures WHERE NOT linked AND ($3 OR EXISTS(SELECT FROM rumo.prevention_cycle_measures l
+                    JOIN rumo.plan_account_access p USING(organization_id,cycle_id) WHERE l.organization_id=$1 AND l.measure_id=measures.id AND p.account_id=$4 AND p.administer)) AND decision IN ('accept','adapt','replace','create','defer')),'[]')`,
+			ac.org, ac.cycle, ac.client, ac.actor).Scan(&result.Measures, &result.Available)
 	})
 	if err != nil {
 		assessmentFailure(w, err)
@@ -84,6 +85,12 @@ func linkPrevention(ctx context.Context, tx pgx.Tx, ac assessmentAccess, id pgty
 	if err != nil || tag.RowsAffected() == 0 {
 		return err
 	}
+	_, err = tx.Exec(ctx, `INSERT INTO rumo.prevention_cycle_executions(organization_id,cycle_id,measure_id,execution_id)
+        SELECT organization_id,$2,measure_id,execution_id FROM rumo.current_executions WHERE organization_id=$1 AND measure_id=$3 AND status<>'completed'
+        ON CONFLICT DO NOTHING`, ac.org, ac.cycle, id)
+	if err != nil {
+		return err
+	}
 	return recordAssessmentEvent(ctx, tx, ac, "prevention.linked", map[string]string{"measure": id.String()})
 }
 
@@ -92,11 +99,12 @@ func (api demoAPI) carryMeasure(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &in) {
 		return
 	}
-	err := api.withWorkingCycle(w, r, workAdmin, "", func(tx pgx.Tx, ac assessmentAccess) error {
+	err := api.withWorkingCycle(w, r, planAdmin, "", func(tx pgx.Tx, ac assessmentAccess) error {
 		var status string
 		err := tx.QueryRow(r.Context(), `SELECT d.decision FROM rumo.prevention_measures m JOIN LATERAL(
             SELECT decision FROM rumo.prevention_decisions WHERE organization_id=m.organization_id AND measure_id=m.id ORDER BY revision DESC LIMIT 1
-        ) d ON true WHERE m.organization_id=$1 AND m.id=$2 FOR UPDATE OF m`, ac.org, in.ID).Scan(&status)
+        ) d ON true WHERE m.organization_id=$1 AND m.id=$2 AND ($3 OR EXISTS(SELECT FROM rumo.prevention_cycle_measures l
+            JOIN rumo.plan_account_access p USING(organization_id,cycle_id) WHERE l.organization_id=$1 AND l.measure_id=m.id AND p.account_id=$4 AND p.administer)) FOR UPDATE OF m`, ac.org, in.ID, ac.client, ac.actor).Scan(&status)
 		if err != nil {
 			return err
 		}
@@ -139,7 +147,7 @@ func (api demoAPI) decideMeasure(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	err := api.withWorkingCycle(w, r, workAdmin, "", func(tx pgx.Tx, ac assessmentAccess) error {
+	err := api.withWorkingCycle(w, r, planAdmin, "", func(tx pgx.Tx, ac assessmentAccess) error {
 		// Lock the measure as well as this cycle. The same measure may be
 		// edited through another linked cycle.
 		var storedRec string

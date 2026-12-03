@@ -91,6 +91,12 @@ Ao iniciar a Jornada, o sistema grava o roteiro V8.1.12 de oito etapas e 40 ativ
 
 A Jornada permite edição exclusiva por administradores, por administradores e designados ou por todos com acesso à Jornada. O teste de Carlos e Joana confirmou a retirada da edição na requisição seguinte. Uma evidência pode ser anexada e vinculada a outras atividades do ciclo. O aceite baixou o original, conferiu os bytes e os dois vínculos, verificou que anexar preserva o andamento e que retirar a designação também protege o download direto.
 
+### Plano preventivo, execuções e aceite J1
+
+A biblioteca conserva as 104 recomendações da V8.1.12 nos 13 perigos. A decisão da empresa tem histórico próprio e pode partir do levantamento preliminar. Na reavaliação, a empresa vincula a medida e suas execuções abertas pelo identificador original.
+
+O aceite HTTP montou uma medida com dez execuções em sete setores. Painel, Plano e extrato usaram as mesmas contagens. Carlos e Joana exercitaram atribuição, retirada, administração do projeto, confirmação de edição alheia no modo geral, mudança de prazo, conclusão e download do original. A autoria da alteração permaneceu distinta da responsabilidade. O extrato desta etapa é um HTML de desenvolvimento. [Aceite do Plano](../tests/plano_demo.py)
+
 ## 3. Empresa, pessoas e coleta
 
 **Cadastro e carteira.** Manter identificadores estáveis para empresa, unidade, setor, função, pessoa e ciclo. Versionar população elegível, abrangência, grupos de exposição opcionais e responsáveis. Avisar sobre sobreposição de grupos ou de ciclos. Contar a pessoa uma vez no agregado sem exigir lista nominal de trabalhadores para responder. Permitir reavaliação localizada e consulta ao histórico após renomeação, desativação ou transferência autorizada.

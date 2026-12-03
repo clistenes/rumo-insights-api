@@ -58,6 +58,12 @@ func mountDemo(ctx context.Context, r chi.Router, db *pgxpool.Pool, frontendOrig
 			r.Post("/organizations/{id}/cycles/{cycleID}/assessment/reviews", api.reviewRisk)
 			r.Post("/organizations/{id}/cycles/{cycleID}/assessment/actions/{actionID}", api.updateReportAction)
 			r.Get("/organizations/{id}/cycles/{cycleID}/assessment/actions/{actionID}/evidence", api.actionEvidence)
+			r.Get("/organizations/{id}/plans", api.plans)
+			r.Get("/organizations/{id}/cycles/{cycleID}/plan", api.executionPlan)
+			r.Get("/organizations/{id}/cycles/{cycleID}/plan/export", api.planExport)
+			r.Post("/organizations/{id}/cycles/{cycleID}/plan/access", api.planAccess)
+			r.Post("/organizations/{id}/cycles/{cycleID}/plan/executions", api.saveExecution)
+			r.Get("/organizations/{id}/cycles/{cycleID}/plan/executions/{measureID}/{executionID}/evidence", api.executionProof)
 			r.Get("/organizations/{id}/cycles/{cycleID}/prevention", api.prevention)
 			r.Post("/organizations/{id}/cycles/{cycleID}/prevention/decisions", api.decideMeasure)
 			r.Post("/organizations/{id}/cycles/{cycleID}/prevention/link", api.carryMeasure)
@@ -168,7 +174,7 @@ const visibleOrganization = `
 			WHERE pa.client_id = o.id AND pa.white_label AND pa.revoked_at IS NULL
 		))
 		OR (o.kind = 'client' AND EXISTS (
-			SELECT 1 FROM grants g WHERE g.organization_id = o.id AND g.role_code IN ('client_admin', 'client_monitor','cycle_reviewer','journey_member')
+			SELECT 1 FROM grants g WHERE g.organization_id = o.id AND g.role_code IN ('client_admin', 'client_monitor','cycle_reviewer','journey_member','plan_member')
 		))
 		OR (o.kind = 'client' AND EXISTS (
 			SELECT 1 FROM grants g
