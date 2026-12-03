@@ -58,18 +58,29 @@ func activeReportSources(ctx context.Context, tx pgx.Tx, cycle pgtype.UUID, rele
 
 func signReport(ctx context.Context, tx pgx.Tx, ac assessmentAccess, kind string, rev reportRevision) (pgtype.UUID, pgtype.UUID, error) {
 	var credential, id pgtype.UUID
-	var name, label, at string
+	var name, label, at, editor, analyst string
 	err := tx.QueryRow(ctx, `SELECT c.id,c.label,(SELECT p.name FROM rumo.people p JOIN rumo.accounts a ON a.person_id=p.id WHERE a.id=$2),
-        gen_random_uuid(),to_char(statement_timestamp() AT TIME ZONE 'America/Fortaleza','DD/MM/YYYY HH24:MI')`+validReportCredential+` ORDER BY valid_from DESC,c.id LIMIT 1 FOR SHARE OF c`,
-		ac.org, ac.actor).Scan(&credential, &label, &name, &id, &at)
+        gen_random_uuid(),to_char(statement_timestamp() AT TIME ZONE 'America/Fortaleza','DD/MM/YYYY HH24:MI'),
+        (SELECT p.name FROM rumo.report_revisions r JOIN rumo.accounts a ON a.id=r.author_id JOIN rumo.people p ON p.id=a.person_id
+            WHERE r.cycle_id=$3 AND r.kind=$4 AND r.version=$5 AND r.state='draft' ORDER BY r.revision DESC LIMIT 1),
+        (SELECT p.name FROM rumo.report_revisions r JOIN rumo.accounts a ON a.id=r.author_id JOIN rumo.people p ON p.id=a.person_id
+            WHERE r.cycle_id=$3 AND r.kind=$4 AND r.version=$5 AND r.state='approved' ORDER BY r.revision DESC LIMIT 1)`+validReportCredential+` ORDER BY valid_from DESC,c.id LIMIT 1 FOR SHARE OF c`,
+		ac.org, ac.actor, ac.cycle, kind, rev.Version).Scan(&credential, &label, &name, &id, &at, &editor, &analyst)
 	if err != nil {
 		return credential, id, err
 	}
-	formats, err := renderReport(rev.Snapshot, rev.Version, name, label, at)
+	var images []reportImage
+	if rev.Snapshot.Brand != nil {
+		images, err = rev.Snapshot.Brand.images(ctx, tx, rev.Snapshot.Organization)
+		if err != nil {
+			return credential, id, err
+		}
+	}
+	formats, err := renderReport(rev.Snapshot, rev.Version, name, label, at, editor, analyst, images)
 	if err != nil {
 		return credential, id, err
 	}
-	details := map[string]any{"report": rev.Snapshot, "signer": name, "credential": label, "signedAt": at, "state": "signed"}
+	details := map[string]any{"report": rev.Snapshot, "signer": name, "editor": editor, "analyst": analyst, "credential": label, "signedAt": at, "state": "signed"}
 	err = saveDocument(ctx, tx, ac, id, kind, reportTitles[kind], 0, nil, details, formats)
 	if err != nil {
 		return credential, id, err

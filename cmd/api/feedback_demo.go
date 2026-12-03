@@ -189,7 +189,7 @@ func (api demoAPI) editFeedback(w http.ResponseWriter, r *http.Request) {
 		}
 		stem := fmt.Sprintf("devolutiva-v%d", version)
 		edition := fmt.Sprintf("Versão %d · %s", version, author)
-		formats, err := renderNarrativeDocuments(doc, stem, "Rumo Insights · Devolutiva", []string{edition})
+		formats, err := renderNarrativeDocuments(doc, stem, "Rumo Insights · Devolutiva", []string{edition}, nil)
 		if err != nil {
 			return err
 		}

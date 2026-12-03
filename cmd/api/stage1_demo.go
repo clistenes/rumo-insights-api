@@ -95,6 +95,8 @@ func mountDemo(ctx context.Context, r chi.Router, db *pgxpool.Pool, frontendOrig
 			r.With(api.requireModule("v8library")).Get("/organizations/{id}/library/catalog", api.libraryCatalog)
 			r.Get("/commercial/plans", api.commercialPlans)
 			r.Post("/commercial/plans", api.addCommercialPlan)
+			r.Get("/organizations/{id}/report-logo", api.reportLogo)
+			r.Post("/organizations/{id}/report-logo", api.saveReportLogo)
 			r.Get("/organizations/{id}/channel", api.channelDesk)
 			r.Post("/organizations/{id}/channel", api.saveChannel)
 			r.Post("/organizations/{id}/channel/terms", api.channelTerms)

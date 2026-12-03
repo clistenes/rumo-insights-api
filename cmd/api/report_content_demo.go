@@ -26,6 +26,7 @@ type editorialContent struct {
 	Next       string `json:"next"`
 }
 type reportContent struct {
+	Brand        *reportBrand    `json:"brand,omitempty"`
 	Title        string          `json:"title"`
 	Organization string          `json:"organization"`
 	Cycle        string          `json:"cycle"`
@@ -74,6 +75,11 @@ func makeReportContent(ctx context.Context, tx pgx.Tx, ac assessmentAccess, kind
 	if err != nil {
 		return doc, nil, err
 	}
+	brand, err := reportBrandAtDraft(ctx, tx, ac.org)
+	if err != nil {
+		return doc, nil, err
+	}
+	doc.Brand = &brand
 	var view assessmentView
 	ac.reviewer = false
 	if err = loadAssessmentView(ctx, tx, ac, &view); err != nil {
@@ -164,23 +170,38 @@ func makeReportContent(ctx context.Context, tx pgx.Tx, ac assessmentAccess, kind
 	return doc, releases, nil
 }
 
-func renderReport(doc reportContent, version int, signer, credential, at string) ([]documentFormat, error) {
+func renderReport(doc reportContent, version int, signer, credential, at, editor, analyst string, images []reportImage) ([]documentFormat, error) {
 	stem := "relatorio-executivo"
 	if doc.Title == reportTitles["technical_report"] {
 		stem = "relatorio-tecnico"
 	}
 	stem += fmt.Sprintf("-v%d", version)
-	return renderNarrativeDocuments(doc, stem, "Rumo Insights · Relatórios", []string{
-		fmt.Sprintf("Versão %d · Assinatura em ambiente de demonstração · %s", version, at), "Responsável · " + signer + " · " + credential})
+	header := "Relatórios"
+	labels := []string{
+		fmt.Sprintf("Versão %d · Assinatura em ambiente de demonstração · %s", version, at), "Responsabilidade técnica pelos dados e resultados", "Redação · " + editor, "Análise e aprovação · " + analyst, "Assinatura · " + signer + " · " + credential}
+	if doc.Brand != nil {
+		labels = append(labels, doc.Brand.Credit)
+		header = doc.Brand.Issuer + "  /  Relatórios"
+	}
+	return renderNarrativeDocuments(doc, stem, header, labels, images)
 }
 
-func renderNarrativeDocuments(doc reportContent, stem, header string, labels []string) ([]documentFormat, error) {
+func renderNarrativeDocuments(doc reportContent, stem, header string, labels []string, images []reportImage) ([]documentFormat, error) {
 	var pdf summaryPDF
+	pdf.customHeader = doc.Brand != nil
 	if err := pdf.start(header); err != nil {
 		return nil, err
 	}
 	var word strings.Builder
 	word.WriteString(`<w:document xmlns:w="` + wordNS + `"><w:body>`)
+	parts := map[string]string{}
+	media := map[string][]byte{}
+	if err := drawReportImages(&pdf, &word, images, parts, media); err != nil {
+		return nil, err
+	}
+	if doc.Brand != nil {
+		word.WriteString(wordParagraph(doc.Brand.Issuer, true))
+	}
 	paragraph := func(s string, bold bool, size float64) error {
 		font := "regular"
 		if bold {
@@ -225,7 +246,8 @@ func renderNarrativeDocuments(doc reportContent, stem, header string, labels []s
 		}
 	}
 	word.WriteString(`<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="920" w:right="900" w:bottom="920" w:left="900"/></w:sectPr></w:body></w:document>`)
-	docx, err := officePackage(map[string]string{"word/document.xml": word.String()}, "word/document.xml", officeOverride("word/document.xml", wordMime+".main+xml"))
+	parts["word/document.xml"] = word.String()
+	docx, err := officePackageWithMedia(parts, media, "word/document.xml", officeOverride("word/document.xml", wordMime+".main+xml"))
 	if err != nil {
 		return nil, err
 	}

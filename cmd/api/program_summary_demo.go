@@ -106,10 +106,11 @@ func buildProgramSummary(ctx context.Context, tx pgx.Tx, ac assessmentAccess, id
 }
 
 type summaryPDF struct {
-	header string
-	pdf    gopdf.GoPdf
-	page   int
-	y      float64
+	customHeader bool
+	header       string
+	pdf          gopdf.GoPdf
+	page         int
+	y            float64
 }
 
 func (d *summaryPDF) newPage() error {
@@ -121,7 +122,11 @@ func (d *summaryPDF) newPage() error {
 	}
 	d.pdf.SetTextColor(70, 82, 78)
 	d.pdf.SetXY(42, 32)
-	if err := d.pdf.Text("Rumo Insights  /  " + d.header); err != nil {
+	header := d.header
+	if !d.customHeader {
+		header = "Rumo Insights  /  " + header
+	}
+	if err := d.pdf.Text(header); err != nil {
 		return err
 	}
 	d.pdf.SetXY(42, 813)

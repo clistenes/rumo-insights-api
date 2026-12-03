@@ -161,6 +161,8 @@ A navegação em Resultados reúne Adesão à coleta, Resultados do questionári
 
 No DEN-01, o gestor contratual registra vigência e a empresa configura o nome e o endereço HTTPS de seu canal ou prestador. A coleta e a ação obrigatória exibem o link vigente. O aceite confirmou a retirada após desativação e que o comercial não recebe a configuração privada da cliente. O teste utilizou um endereço fictício, sem contato com o fornecedor. [Aceite do canal externo](../tests/canal_externo_demo.py)
 
+Na redação dos relatórios técnico e executivo, a revisão congela o emissor e as versões das logomarcas da parceira e da empresa avaliada. O aceite [marcas_demo.py](../tests/marcas_demo.py) trocou a marca contratada e o PNG da parceira depois da aprovação e conferiu a imagem original no Word, as duas imagens no PDF e o crédito correspondente nas duas emissões. A emissão direta usa a imagem da capa do relatório técnico V8.1.12. O responsável e a credencial de demonstração acompanham o documento. A validação jurídica da assinatura continua pendente.
+
 ## 3. Empresa, pessoas e coleta
 
 **Cadastro e carteira.** Manter identificadores estáveis para empresa, unidade, setor, função, pessoa e ciclo. Versionar população elegível, abrangência, grupos de exposição opcionais e responsáveis. Avisar sobre sobreposição de grupos ou de ciclos. Contar a pessoa uma vez no agregado sem exigir lista nominal de trabalhadores para responder. Permitir reavaliação localizada e consulta ao histórico após renomeação, desativação ou transferência autorizada.

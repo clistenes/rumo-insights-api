@@ -49,10 +49,20 @@ func officeOverride(name, content string) string {
 }
 
 func officePackage(parts map[string]string, main, overrides string) ([]byte, error) {
+	return officePackageWithMedia(parts, nil, main, overrides)
+}
+
+func officePackageWithMedia(parts map[string]string, media map[string][]byte, main, overrides string) ([]byte, error) {
+	if len(media) > 0 {
+		overrides += `<Default Extension="png" ContentType="image/png"/>`
+	}
 	parts["[Content_Types].xml"] = `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>` + overrides + `</Types>`
 	parts["_rels/.rels"] = officeRels(officeRelTag("rId1", "officeDocument", main))
 	var names []string
 	for k := range parts {
+		names = append(names, k)
+	}
+	for k := range media {
 		names = append(names, k)
 	}
 	sort.Strings(names)
@@ -62,6 +72,12 @@ func officePackage(parts map[string]string, main, overrides string) ([]byte, err
 		w, err := z.Create(k)
 		if err != nil {
 			return nil, err
+		}
+		if data, ok := media[k]; ok {
+			if _, err = w.Write(data); err != nil {
+				return nil, err
+			}
+			continue
 		}
 		if _, err = io.WriteString(w, `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>`+parts[k]); err != nil {
 			return nil, err
