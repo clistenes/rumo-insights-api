@@ -1,0 +1,26 @@
+# Portabilidade da empresa no ambiente de desenvolvimento
+
+Na área da administradora da empresa, **Exportar documentação e histórico** prepara o download para os ciclos oficiais selecionados. A mesma conta tem 15 minutos para abrir o pedido. Cada download consulta as permissões e as liberações vigentes. Um novo download pode refletir uma alteração feita após o anterior. A trilha registra quem pediu e quem obteve autorização para baixar.
+
+## Formato do pacote
+
+O ZIP contém `manifesto.json` em UTF-8 e `assinatura.ed25519`, assinatura binária dos bytes exatos do manifesto. Os originais estão em pastas por ano de criação, identificador de ciclo e tipo. Nomes fornecidos pelos usuários ficam no manifesto.
+
+| Campo do esquema 1 | Conteúdo |
+| --- | --- |
+| `organization`, `name`, `at` | Identidade estável da empresa, nome e instante da exportação |
+| `keyId` | SHA-256 hexadecimal dos 32 bytes da chave pública Ed25519 do emissor |
+| `cycles[].id`, `name`, `year` | Identificador de origem e identificação legível do ciclo |
+| `snapshot` | Instrumento e versão, abrangência, participação oficial em totais, matriz, método registrado, edição da Jornada, plano, monitoramento e eficácia |
+| `assessment` | Projeção quantitativa autorizada para a empresa na data do download, quando disponível |
+| `files[]` | Identificador, tipo, título, versão, autor, data, vínculos, nome original, tipo de mídia, caminho, número de bytes e SHA-256 de cada original |
+
+A demonstração aceita até 24 mil originais, 240 MiB de conteúdo total e 12 MiB de manifesto por pacote. Os arquivos originais são armazenados e baixados como anexos. Conecte a varredura antimalware do ambiente de destino antes do uso com documentos reais. O ZIP contém dados empresariais legíveis. Na produção, usar transporte autenticado por TLS e armazenamento e entrega criptografados segundo as condições contratadas.
+
+## Retorno em outra instalação
+
+A empresa de destino usa o mesmo identificador organizacional. O emissor expõe sua **chave pública** em `GET /v1/organizations/{id}/portability/issuer` para a administração da empresa. Para confiar em uma instalação anterior, confira a impressão digital por um canal administrativo independente. Disponibilize os 32 bytes da chave pública como `<impressão-digital>.pub` em um diretório somente leitura e configure `RUMO_PORTABILITY_TRUST_DIR` na API de destino. A demonstração mantém a identidade privada da instalação em um volume Docker dedicado. A recuperação desse volume e a custódia das chaves de produção exigem cópia protegida própria.
+
+Em **Recuperar histórico da empresa**, envie o ZIP e confira a prévia. A confirmação verifica o mesmo manifesto, a assinatura e todos os originais antes da gravação transacional. Um ciclo que já existe, inclusive em produção local da coleta, é preservado e contado como duplicado. O histórico recuperado recebe um identificador local e mantém o identificador de origem. A consulta exibe a participação, o plano, a apuração disponível e os arquivos recuperados. A coleta segue separada e não recebe submissões individuais pela importação.
+
+O aceite cria um banco e uma API descartáveis, autoriza exclusivamente a chave pública da origem e compara os dados recuperados e o PDF com o ciclo de referência. Também verifica a reprovação de um ZIP adulterado, a repetição do pedido e a reversão de uma falha de armazenamento. Execute com o ambiente fictício ativo e os seeds aplicados. [Aceite de retorno isolado](../tests/retorno_isolado.py)

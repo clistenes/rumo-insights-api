@@ -145,6 +145,8 @@ O D1 agora usa duas empresas no aceite documental. A Alfa gera os anexos Word e 
 
 A administradora da empresa seleciona os ciclos oficiais ou todos e recebe um pedido de download válido por 15 minutos. O ZIP reúne os originais e as versões disponíveis no momento do download, com manifesto JSON assinado, hashes e snapshots por ciclo. O aceite recuperou as duas versões da mesma AEP da Alfa e verificou o bloqueio pela credencial da Beta. A assinatura usa uma chave local persistente deste ambiente de desenvolvimento. [Aceite de portabilidade](../tests/portabilidade_demo.py)
 
+No ensaio de retorno, um PostgreSQL vazio recebeu a empresa fictícia e uma API com outra identidade de emissão. A importação verificou a chave pública de origem, o manifesto, os limites do ZIP e cada hash, mostrou a prévia e preservou as duplicatas. A instalação recuperou o PDF técnico com os mesmos bytes e o painel com os agregados originais. Uma falha de gravação desfez o lote, e o destino permaneceu com zero submissões individuais. [Formato e ensaio de retorno](portabilidade.md)
+
 ## 3. Empresa, pessoas e coleta
 
 **Cadastro e carteira.** Manter identificadores estáveis para empresa, unidade, setor, função, pessoa e ciclo. Versionar população elegível, abrangência, grupos de exposição opcionais e responsáveis. Avisar sobre sobreposição de grupos ou de ciclos. Contar a pessoa uma vez no agregado sem exigir lista nominal de trabalhadores para responder. Permitir reavaliação localizada e consulta ao histórico após renomeação, desativação ou transferência autorizada.

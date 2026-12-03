@@ -1,0 +1,120 @@
+"""Aceite de saída e retorno em uma instalação vazia com outra chave de emissão."""
+import hashlib
+import io
+import json
+import subprocess
+import tempfile
+import time
+import zipfile
+from contextlib import ExitStack
+from pathlib import Path
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
+
+import relatorios_demo
+from apuracao_demo import TECH, download
+from coleta_demo import ADMIN, BETA
+from portabilidade_demo import PORT
+
+ROOT=Path(__file__).resolve().parents[1]
+BD=ROOT.parent/"bd"
+
+def docker(*args,**kwargs):
+    return subprocess.check_output(["docker",*map(str,args)],**kwargs)
+
+def run_acceptance():
+    f=relatorios_demo.Relatorios()
+    live=f.cycle(3)
+    doc=f.issue(live,"technical_report",True)
+    _,pdf=download(live.path+"/documents/"+doc+"/pdf",ADMIN)
+    live_view=f.expect(200,live.assessment,ADMIN)
+    ticket=f.expect(201,PORT,ADMIN,"POST",{"cycles":[live.path.rsplit("/",1)[1]]})
+    archive=PORT+"/"+ticket["id"]+"/archive"
+    code,package=download(archive,ADMIN)
+    f.assertEqual(code,200)
+    code,pub=download(PORT+"/issuer",ADMIN)
+    f.assertEqual((code,len(pub)),(200,32))
+    with zipfile.ZipFile(io.BytesIO(package)) as z:
+        manifest=json.loads(z.read("manifesto.json"))
+        cycle,=manifest["cycles"]
+        f.assertEqual(cycle["assessment"],live_view)
+        f.assertNotIn(b"closed_answers",z.read("manifesto.json"))
+        corrupted=io.BytesIO()
+        with zipfile.ZipFile(corrupted,"w") as altered:
+            for name in z.namelist():
+                data=z.read(name)
+                if name==cycle["files"][0]["entry"]:
+                    data=bytes([data[0]^1])+data[1:]
+                altered.writestr(name,data)
+    f.expect(204,live.assessment+"/release",TECH,"POST",{"kind":"risk_matrix","release":False})
+    with zipfile.ZipFile(io.BytesIO(download(archive,ADMIN)[1])) as z:
+        current,=json.loads(z.read("manifesto.json"))["cycles"]
+        f.assertFalse(current["files"])
+        f.assertFalse(any("risks" in scope for scope in current["assessment"]["scopes"]))
+    with tempfile.TemporaryDirectory() as trust, ExitStack() as cleanup:
+        db=docker("run","--rm","-d","--tmpfs","/var/lib/postgresql","-p","127.0.0.1::8080",
+            "-e","POSTGRES_USER=rumo_dev","-e","POSTGRES_DB=rumo","-e","POSTGRES_HOST_AUTH_METHOD=trust",
+            "-v",str(BD/"migrations")+":/migrations:ro","-v",str(BD/"migrate.sh")+":/migrate.sh:ro",
+            "postgres:19.0-trixie","-c","listen_addresses=127.0.0.1",text=True).strip()
+        cleanup.callback(docker,"stop",db)
+        for _ in range(120):
+            if subprocess.run(["docker","exec",db,"pg_isready","-q","-h","127.0.0.1","-U","rumo_dev"]).returncode==0:
+                break
+            time.sleep(.25)
+        docker("exec",db,"sh","/migrate.sh")
+        psql=["exec","-i",db,"psql","-XqAt","-v","ON_ERROR_STOP=1","-U","rumo_dev","-d","rumo"]
+        docker(*psql,input=(BD/"seeds/stage1_demo.sql").read_bytes())
+        api=docker("run","--rm","-d","--network","container:"+db,"--tmpfs","/keys",
+            "-e","RUMO_PORTABILITY_KEY_DIR=/keys","-e","RUMO_PORTABILITY_TRUST_DIR=/trust",
+            "-e","PGHOST=127.0.0.1","-e","PGUSER=rumo_dev","-e","PGDATABASE=rumo","-e","PGSSLMODE=disable",
+            "-v",trust+":/trust:ro","-v",str(ROOT/"cmd")+":/app/cmd:ro",
+            "-v","rumo-api-dev_go-build-cache:/root/.cache/go-build","rumo-api-dev-api",text=True).strip()
+        cleanup.callback(docker,"stop",api)
+        addr="http://"+docker("port",db,"8080/tcp",text=True).strip()
+        for _ in range(180):
+            try:
+                with urlopen(addr+"/readyz",timeout=1):break
+            except (URLError,OSError):time.sleep(.5)
+        else:raise RuntimeError("A API de retorno não ficou disponível.")
+        def call(status,path,body=None,auth=ADMIN,binary=False,org=PORT):
+            req=Request(addr+"/v1"+org+path,data=body,headers={"Authorization":auth,"Content-Type":"application/zip"})
+            try:
+                with urlopen(req,timeout=45) as r:code,data=r.status,r.read()
+            except HTTPError as e:code,data=e.code,e.read()
+            f.assertEqual(code,status,data[:250] if code!=status else "")
+            return data if binary or code!=200 else json.loads(data)
+        call(409,"/preview",package)
+        keyid=hashlib.sha256(pub).hexdigest()
+        (Path(trust)/(keyid+".pub")).write_bytes(pub)
+        call(409,"/preview",corrupted.getvalue())
+        beta_port=PORT.replace("000002/","000003/")
+        call(409,"/preview",package,auth=BETA,org=beta_port)
+        preview=call(200,"/preview",package)
+        f.assertEqual((preview["added"],preview["skipped"]),(1,0))
+        f.assertEqual(call(200,"/history"),[])
+        commit="/restore/"+preview["id"]
+        # A storage failure after cycle insertion must roll back the whole return.
+        docker(*psql,input=b"ALTER TABLE rumo.restored_originals ADD CONSTRAINT falha_controlada CHECK (false) NOT VALID;")
+        call(500,commit,package)
+        f.assertEqual(call(200,"/history"),[])
+        docker(*psql,"-c","ALTER TABLE rumo.restored_originals DROP CONSTRAINT falha_controlada")
+        result=call(200,commit,package)
+        f.assertEqual(result["added"],1)
+        f.assertEqual(call(200,commit,package)["added"],1)
+        again=call(200,"/preview",package)
+        f.assertEqual((again["added"],again["skipped"]),(0,1))
+        f.assertEqual(call(200,"/restore/"+again["id"],package)["skipped"],1)
+        restored,=call(200,"/history")
+        route="/history/"+restored["id"]
+        view=call(200,route)
+        f.assertEqual(view["cycle"]["assessment"],live_view)
+        f.assertEqual(view["cycle"]["id"],cycle["id"])
+        original=next(file for file in cycle["files"] if file["media"]=="application/pdf")
+        href=route+"/"+view["originals"][original["entry"]]
+        f.assertEqual(call(200,href,binary=True),pdf)
+        call(404,href,auth=BETA,org=beta_port)
+        f.assertEqual(docker(*psql,"-c","SELECT count(*) FROM rumo_survey.submissions",text=True).strip(),"0")
+        print("Retorno isolado conferido. Assinatura, adulteração, empresa, rollback, duplicatas, apuração e PDF originais validados.")
+
+if __name__=="__main__":
+    run_acceptance()

@@ -150,6 +150,7 @@ func (api demoAPI) portabilityArchive(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
+	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(5 * time.Minute))
 	var file *os.File
 	defer func() {
 		if file != nil {
