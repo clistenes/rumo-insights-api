@@ -125,7 +125,7 @@ func (api demoAPI) journey(w http.ResponseWriter, r *http.Request) {
 	var data json.RawMessage
 	err := api.withWorkingCycle(w, r, journeyRead, "", func(tx pgx.Tx, ac assessmentAccess) error {
 		return tx.QueryRow(r.Context(), `WITH current_journey AS (
-            SELECT COALESCE(j.stages,$2::jsonb) AS stages,COALESCE(j.version,$3) AS version,j.started_at,p.name AS starter
+            SELECT COALESCE(j.custom_stages,j.stages,$2::jsonb) AS stages,COALESCE(j.version,$3) AS version,j.started_at,p.name AS starter
             FROM (SELECT 1) baseline LEFT JOIN rumo.journeys j ON j.cycle_id=$1
             LEFT JOIN rumo.accounts a ON a.id=j.started_by LEFT JOIN rumo.people p ON p.id=a.person_id
         ), history AS (
@@ -136,6 +136,8 @@ func (api demoAPI) journey(w http.ResponseWriter, r *http.Request) {
             'total',COALESCE(summary.total,(SELECT sum(jsonb_array_length(s->'activities')) FROM jsonb_array_elements(stages) s)),
             'done',COALESCE(summary.done,0),'next',CASE WHEN started_at IS NULL THEN stages->0->'activities'->0 ELSE summary.next END,
             'coordinator',COALESCE((SELECT coordinator FROM rumo.journeys WHERE cycle_id=$1),''),
+            'structureRevision',COALESCE((SELECT structure_revision FROM rumo.journeys WHERE cycle_id=$1),0),
+            'receiveUpdates',COALESCE((SELECT receive_updates FROM rumo.journey_preferences WHERE cycle_id=$1 AND account_id=$4),false),
             'coordinationRevision',COALESCE((SELECT coordination_revision FROM rumo.journeys WHERE cycle_id=$1),0),
             'editMode',COALESCE((SELECT edit_mode FROM rumo.journeys WHERE cycle_id=$1),'admin'),
             'accessRevision',COALESCE((SELECT access_revision FROM rumo.journeys WHERE cycle_id=$1),0),
@@ -156,7 +158,7 @@ func (api demoAPI) journey(w http.ResponseWriter, r *http.Request) {
 
 func checkJourneyActivity(ctx context.Context, tx pgx.Tx, cycle pgtype.UUID, activity string) error {
 	var exists bool
-	err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT FROM rumo.journeys j,jsonb_array_elements(j.stages) s,
+	err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT FROM rumo.journeys j,jsonb_array_elements(COALESCE(j.custom_stages,j.stages)) s,
                 jsonb_array_elements(s->'activities') a WHERE j.cycle_id=$1 AND a->>'id'=$2)`, cycle, activity).Scan(&exists)
 	if err != nil {
 		return err

@@ -160,6 +160,36 @@ class Jornada(unittest.TestCase):
         for profile in (BETA,RH,TECH,"Bearer rumo-demo-carlos"):
             self.assertEqual(download(file,profile)[0],404)
 
+    def test_roteiro_complementar_preferencia_e_visitas(self):
+        body={"name":"Atividade complementar","purpose":"Teste fictício","eligible":5,"matrixSize":4,
+              "deadline":(datetime.now(timezone.utc)+timedelta(days=1)).isoformat()}
+        root=ALFA+"/"+self.expect(201,ALFA,ADMIN,"POST",body)["id"]+"/journey"
+        self.expect(204,root+"/start",ADMIN,"POST")
+        first=self.expect(200,root,ADMIN)
+        stage=first["stages"][0]
+        task={"activity":str(uuid.uuid4()),"name":"Oficina do turno","guide":"Reunir sugestões coletivas",
+              "evidence":"Ata da oficina","stage":stage["name"],"action":"save","revision":0}
+        path=root+"/structure"
+        self.expect(204,path,ADMIN,"POST",task)
+        self.expect(409,path,ADMIN,"POST",task)
+        changed=self.expect(200,root,ADMIN)
+        self.assertEqual(changed["total"],41)
+        self.assertEqual(changed["stages"][0]["activities"][-1]["id"],task["activity"])
+        move={"activity":stage["activities"][1]["id"],"stage":stage["name"],"action":"up","revision":1}
+        self.expect(204,path,ADMIN,"POST",move)
+        self.assertEqual(self.expect(200,root,ADMIN)["next"]["id"],move["activity"])
+        self.expect(204,root+"/preference",ADMIN,"POST",{"receive":True})
+        self.assertTrue(self.expect(200,root,ADMIN)["receiveUpdates"])
+        carlos="Bearer rumo-demo-carlos"
+        self.assertFalse(self.expect(200,root,carlos)["receiveUpdates"])
+        self.expect(404,path,carlos,"POST",{**move,"revision":2})
+        visit={"id":str(uuid.uuid4())}
+        updates=self.expect(200,root+"/visit",ADMIN,"POST",visit)
+        self.assertEqual(len(updates),3)
+        self.assertEqual(self.expect(200,root+"/visit",ADMIN,"POST",visit),updates)
+        self.assertEqual(self.expect(200,root+"/visit",ADMIN,"POST",{"id":str(uuid.uuid4())}),[])
+        self.assertTrue(self.expect(200,root+"/visit",carlos,"POST",{"id":str(uuid.uuid4())}))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

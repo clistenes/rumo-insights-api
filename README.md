@@ -110,3 +110,5 @@ O levantamento preliminar pode começar no ciclo oficial em preparação. A admi
 A Jornada usa a carga fictícia da etapa 4 para exercitar Carlos e Joana. A API confere, em cada gravação, o papel vigente, o modo de edição do ciclo e a designação da atividade. Consulte `python3 -B tests/jornada_demo.py` para o aceite dos três modos.
 
 O resumo do programa conserva no banco a prévia e o PDF da mesma geração, com o responsável geral, datas, situações e responsáveis das atividades. Para o teste que abre o PDF e confere o texto e as páginas, disponibilize `pdftotext` (Poppler) no computador que executa `tests/jornada_demo.py`.
+
+O roteiro do ciclo aceita atividades complementares e alteração de sequência. As versões da síntese já geradas conservam seu conteúdo. A visita à Jornada retorna até três eventos posteriores à visita anterior da mesma pessoa no mesmo ciclo. A preferência por atualizações é individual.

@@ -64,7 +64,7 @@ func (api demoAPI) journeyAccess(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		var activityExists bool
-		err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT FROM rumo.journeys j,jsonb_array_elements(j.stages) s,
+		err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT FROM rumo.journeys j,jsonb_array_elements(COALESCE(j.custom_stages,j.stages)) s,
             jsonb_array_elements(s->'activities') a WHERE j.cycle_id=$1 AND a->>'id'=$2)`, ac.cycle, in.Activity).Scan(&activityExists)
 		if err != nil {
 			return err

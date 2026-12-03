@@ -94,7 +94,7 @@ func buildProgramSummary(ctx context.Context, tx pgx.Tx, ac assessmentAccess, id
         COALESCE(NULLIF(u.responsible,''),(SELECT string_agg(p.name,', ' ORDER BY p.name,p.id) FROM rumo.journey_assignments da
             JOIN rumo.accounts aa ON aa.id=da.account_id JOIN rumo.people p ON p.id=aa.person_id WHERE da.cycle_id=j.cycle_id AND da.activity=a.task->>'id'),'A definir'),
         COALESCE(to_char(u.due_date,'DD/MM/YYYY'),''),COALESCE(to_char(u.started_on,'DD/MM/YYYY'),''),COALESCE(to_char(u.finished_on,'DD/MM/YYYY'),'')
-        FROM rumo.journeys j CROSS JOIN LATERAL jsonb_array_elements(j.stages) WITH ORDINALITY s(stage,ord)
+        FROM rumo.journeys j CROSS JOIN LATERAL jsonb_array_elements(COALESCE(j.custom_stages,j.stages)) WITH ORDINALITY s(stage,ord)
         CROSS JOIN LATERAL jsonb_array_elements(s.stage->'activities') WITH ORDINALITY a(task,ord)
         LEFT JOIN LATERAL(SELECT status,responsible,due_date,started_on,finished_on FROM rumo.journey_updates WHERE cycle_id=j.cycle_id AND activity=a.task->>'id'
             ORDER BY revision DESC LIMIT 1) u ON true WHERE j.cycle_id=$1 ORDER BY s.ord,a.ord`, ac.cycle)
