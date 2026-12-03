@@ -30,7 +30,7 @@ func startJourney(ctx context.Context, tx pgx.Tx, ac assessmentAccess) error {
 }
 
 func (api demoAPI) openJourney(w http.ResponseWriter, r *http.Request) {
-	err := api.withWorkingCycle(w, r, true, func(tx pgx.Tx, ac assessmentAccess) error { return startJourney(r.Context(), tx, ac) })
+	err := api.withWorkingCycle(w, r, workAdmin, "", func(tx pgx.Tx, ac assessmentAccess) error { return startJourney(r.Context(), tx, ac) })
 	if err != nil {
 		assessmentFailure(w, err)
 		return
@@ -77,7 +77,7 @@ func (api demoAPI) updateJourney(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	err := api.withWorkingCycle(w, r, true, func(tx pgx.Tx, ac assessmentAccess) error {
+	err := api.withWorkingCycle(w, r, journeyWrite, in.Activity, func(tx pgx.Tx, ac assessmentAccess) error {
 		if err := startJourney(ctx, tx, ac); err != nil {
 			return err
 		}
@@ -129,7 +129,7 @@ func (api demoAPI) updateJourney(w http.ResponseWriter, r *http.Request) {
 
 func (api demoAPI) journey(w http.ResponseWriter, r *http.Request) {
 	var data json.RawMessage
-	err := api.withWorkingCycle(w, r, false, func(tx pgx.Tx, ac assessmentAccess) error {
+	err := api.withWorkingCycle(w, r, journeyRead, "", func(tx pgx.Tx, ac assessmentAccess) error {
 		return tx.QueryRow(r.Context(), `WITH current_journey AS (
             SELECT COALESCE(j.stages,$2::jsonb) AS stages,COALESCE(j.version,$3) AS version,j.started_at,p.name AS starter
             FROM (SELECT 1) baseline LEFT JOIN rumo.journeys j ON j.cycle_id=$1
@@ -141,10 +141,15 @@ func (api demoAPI) journey(w http.ResponseWriter, r *http.Request) {
         ) SELECT jsonb_build_object('version',version,'startedAt',started_at,'starter',starter,'stages',stages,
             'total',COALESCE(summary.total,(SELECT sum(jsonb_array_length(s->'activities')) FROM jsonb_array_elements(stages) s)),
             'done',COALESCE(summary.done,0),'next',CASE WHEN started_at IS NULL THEN stages->0->'activities'->0 ELSE summary.next END,
+            'editMode',COALESCE((SELECT edit_mode FROM rumo.journeys WHERE cycle_id=$1),'admin'),
+            'accessRevision',COALESCE((SELECT access_revision FROM rumo.journeys WHERE cycle_id=$1),0),
+            'assignedToMe',ARRAY(SELECT activity FROM rumo.journey_assignments WHERE cycle_id=$1 AND account_id=$4 ORDER BY activity),
+            'assignments',COALESCE((SELECT jsonb_agg(jsonb_build_object('activity',d.activity,'account',d.account_id,'name',p.name) ORDER BY d.activity,p.name,d.account_id)
+                FROM rumo.journey_assignments d JOIN rumo.accounts a ON a.id=d.account_id JOIN rumo.people p ON p.id=a.person_id WHERE d.cycle_id=$1),'[]'::jsonb),
             'history',COALESCE((SELECT jsonb_agg(jsonb_build_object('activity',activity,'revision',revision,'status',status,
                 'responsible',responsible,'due',due_date,'started',started_on,'finished',finished_on,'note',note,'author',author,'at',saved_at)
                 ORDER BY saved_at DESC,activity,revision DESC) FROM history),'[]'::jsonb)) FROM current_journey LEFT JOIN rumo.journey_summaries summary ON summary.cycle_id=$1`,
-			ac.cycle, journeyCatalog, journeyVersion).Scan(&data)
+			ac.cycle, journeyCatalog, journeyVersion, ac.actor).Scan(&data)
 	})
 	if err != nil {
 		assessmentFailure(w, err)

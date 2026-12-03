@@ -19,6 +19,8 @@ import (
 )
 
 var demoSubjects = map[string]string{
+	"rumo-demo-carlos":      "carlos-alfa",
+	"rumo-demo-joana":       "joana-alfa",
 	"rumo-demo-admin":       "rumo-admin",
 	"rumo-demo-alfa":        "client-alfa",
 	"rumo-demo-review-alfa": "review-alfa",
@@ -56,6 +58,9 @@ func mountDemo(ctx context.Context, r chi.Router, db *pgxpool.Pool, frontendOrig
 			r.Post("/organizations/{id}/cycles/{cycleID}/assessment/reviews", api.reviewRisk)
 			r.Post("/organizations/{id}/cycles/{cycleID}/assessment/actions/{actionID}", api.updateReportAction)
 			r.Get("/organizations/{id}/cycles/{cycleID}/assessment/actions/{actionID}/evidence", api.actionEvidence)
+			r.Get("/organizations/{id}/journeys", api.memberJourneys)
+			r.Get("/organizations/{id}/journey-members", api.journeyMembers)
+			r.Post("/organizations/{id}/cycles/{cycleID}/journey/access", api.journeyAccess)
 			r.Get("/organizations/{id}/cycles/{cycleID}/journey", api.journey)
 			r.Post("/organizations/{id}/cycles/{cycleID}/journey/start", api.openJourney)
 			r.Post("/organizations/{id}/cycles/{cycleID}/journey/activities", api.updateJourney)
@@ -157,7 +162,7 @@ const visibleOrganization = `
 			WHERE pa.client_id = o.id AND pa.white_label AND pa.revoked_at IS NULL
 		))
 		OR (o.kind = 'client' AND EXISTS (
-			SELECT 1 FROM grants g WHERE g.organization_id = o.id AND g.role_code IN ('client_admin', 'client_monitor','cycle_reviewer')
+			SELECT 1 FROM grants g WHERE g.organization_id = o.id AND g.role_code IN ('client_admin', 'client_monitor','cycle_reviewer','journey_member')
 		))
 		OR (o.kind = 'client' AND EXISTS (
 			SELECT 1 FROM grants g

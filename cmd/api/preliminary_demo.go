@@ -41,7 +41,16 @@ func loadPreliminary(ctx context.Context, tx pgx.Tx, cycle pgtype.UUID) ([]preli
 
 // Client administration can operate before collection. The technical reviewer
 // sees the client's observations in the same closed cycles as the assessment.
-func (api demoAPI) withWorkingCycle(w http.ResponseWriter, r *http.Request, write bool, fn func(pgx.Tx, assessmentAccess) error) error {
+type cycleCapability string
+
+const (
+	workRead     cycleCapability = "read"
+	workAdmin    cycleCapability = "admin"
+	journeyRead  cycleCapability = "journey_read"
+	journeyWrite cycleCapability = "journey_write"
+)
+
+func (api demoAPI) withWorkingCycle(w http.ResponseWriter, r *http.Request, capability cycleCapability, activity string, fn func(pgx.Tx, assessmentAccess) error) error {
 	org, ok := routeID(w, r)
 	if !ok {
 		return errRouteWritten
@@ -59,8 +68,12 @@ func (api demoAPI) withWorkingCycle(w http.ResponseWriter, r *http.Request, writ
         ) SELECT EXISTS(SELECT 1 FROM roles WHERE role_code='client_admin') FROM rumo.cycles
             WHERE id=$3 AND organization_id=$2 AND mode='official'
             AND (EXISTS(SELECT 1 FROM roles WHERE role_code='client_admin') OR
-                (NOT $4::boolean AND status='closed' AND EXISTS(SELECT 1 FROM roles WHERE role_code='cycle_reviewer')))
-            FOR UPDATE`, ac.actor, org, cycle, write).Scan(&ac.client)
+                ($4 IN ('read','journey_read') AND status='closed' AND EXISTS(SELECT 1 FROM roles WHERE role_code='cycle_reviewer')) OR
+                (EXISTS(SELECT 1 FROM roles WHERE role_code='journey_member') AND EXISTS(
+                    SELECT FROM rumo.journeys j WHERE j.cycle_id=$3 AND
+                    ($4='journey_read' OR ($4='journey_write' AND (j.edit_mode='all' OR
+                     (j.edit_mode='assigned' AND EXISTS(SELECT FROM rumo.journey_assignments d WHERE d.cycle_id=j.cycle_id AND d.activity=$5 AND d.account_id=$1))))))))
+            FOR UPDATE`, ac.actor, org, cycle, string(capability), activity).Scan(&ac.client)
 		if err != nil {
 			return err
 		}
@@ -70,7 +83,7 @@ func (api demoAPI) withWorkingCycle(w http.ResponseWriter, r *http.Request, writ
 
 func (api demoAPI) preliminary(w http.ResponseWriter, r *http.Request) {
 	var records []preliminaryRecord
-	err := api.withWorkingCycle(w, r, false, func(tx pgx.Tx, ac assessmentAccess) error {
+	err := api.withWorkingCycle(w, r, workRead, "", func(tx pgx.Tx, ac assessmentAccess) error {
 		var err error
 		records, err = loadPreliminary(r.Context(), tx, ac.cycle)
 		return err
@@ -98,7 +111,7 @@ func (api demoAPI) addPreliminary(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	ctx := r.Context()
-	err := api.withWorkingCycle(w, r, true, func(tx pgx.Tx, ac assessmentAccess) error {
+	err := api.withWorkingCycle(w, r, workAdmin, "", func(tx pgx.Tx, ac assessmentAccess) error {
 		tag, err := tx.Exec(ctx, `INSERT INTO rumo.preliminary_hazards
             (cycle_id,id,organization_id,location_activity,observation,source,immediate_response,author_id)
             VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT (cycle_id,id) DO NOTHING`,

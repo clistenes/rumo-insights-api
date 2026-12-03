@@ -59,6 +59,38 @@ class Jornada(unittest.TestCase):
         self.assertEqual(sum(e["action"] == "journey.started" for e in events), 1)
         self.assertEqual(sum(e["action"] == "journey.reopened" for e in events), 1)
 
+    def test_tres_modos_e_retirada_da_designacao(self):
+        carlos, joana = "Bearer rumo-demo-carlos", "Bearer rumo-demo-joana"
+        name = "Jornada compartilhada fictícia"
+        body = {"name": name, "purpose": "Aceite de permissões", "eligible": 10,
+                "matrixSize": 4, "deadline": (datetime.now(timezone.utc) + timedelta(days=2)).isoformat()}
+        cycle = self.expect(201, ALFA, ADMIN, "POST", body)["id"]
+        path = f"{ALFA}/{cycle}/journey"
+        self.expect(404, path, carlos)
+        self.expect(204, path + "/start", ADMIN, "POST")
+        self.assertEqual(self.expect(200, path, carlos)["editMode"], "admin")
+        self.assertIn(cycle, [c["id"] for c in self.expect(200, ALFA.replace("/cycles","/journeys"), joana)])
+        self.expect(404, f"{ALFA}/{cycle}/preliminary", carlos)
+        members = self.expect(200, ALFA.replace("/cycles","/journey-members"), ADMIN)
+        cid = next(m["id"] for m in members if m["name"].startswith("Carlos"))
+        write = {"activity":"1.1","revision":0,"status":"underway","note":"Nota fictícia"}
+        access = {"activity":"1.1","revision":0,"mode":"assigned","accounts":[cid]}
+        self.expect(404, path + "/activities", carlos,"POST",write)
+        self.expect(404, path + "/access", carlos,"POST",access)
+        self.expect(204, path + "/access", ADMIN,"POST",access)
+        self.expect(409, path + "/access", ADMIN,"POST",access)
+        self.expect(404, path + "/activities", joana,"POST",write)
+        self.expect(204, path + "/activities", carlos,"POST",write)
+        self.expect(404, path + "/activities", carlos,"POST",{**write,"activity":"1.2"})
+        self.expect(204, path + "/access", ADMIN,"POST",{**access,"revision":1,"accounts":[]})
+        self.expect(404, path + "/activities", carlos,"POST",{**write,"revision":1})
+        self.expect(204, path + "/access", ADMIN,"POST",{**access,"revision":2,"mode":"all","accounts":[]})
+        self.expect(204, path + "/activities", joana,"POST",{**write,"revision":1,"note":"Registrado por Joana"})
+        view = self.expect(200, path, carlos)
+        self.assertTrue(view["history"][0]["author"].startswith("Joana"))
+        self.expect(404, path, BETA)
+        self.expect(404, path, RH)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
