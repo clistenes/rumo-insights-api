@@ -115,6 +115,10 @@ Os relatórios executivo e técnico percorrem rascunho, revisão, aprovação, a
 
 Na devolutiva completa, resumida ou em texto, a empresa escolhe as medidas assumidas, edita a comunicação e confere a prévia antes de emitir os arquivos. O aceite comparou TXT, DOCX, PDF e PPTX com a seleção. O Impress abriu os 13 slides da devolutiva fictícia completa, com a medida escolhida e a mensagem de proteção. [Aceite da devolutiva](../tests/devolutiva_demo.py)
 
+### Gestão contínua em desenvolvimento
+
+O monitoramento reúne por empresa as medidas assumidas e seus ciclos vinculados. Cada observação referencia a versão da meta e registra evidência quantitativa ou qualitativa, participação dos trabalhadores e, quando anexado, o arquivo original. A revisão de eficácia exige permissão técnica específica e fundamentação. O aceite seguiu uma medida ao longo de três ciclos, recuperou a evidência da meta anterior e confirmou que a conclusão técnica preserva a contagem de execuções. [Aceite de eficácia](../tests/eficacia_demo.py)
+
 ## 3. Empresa, pessoas e coleta
 
 **Cadastro e carteira.** Manter identificadores estáveis para empresa, unidade, setor, função, pessoa e ciclo. Versionar população elegível, abrangência, grupos de exposição opcionais e responsáveis. Avisar sobre sobreposição de grupos ou de ciclos. Contar a pessoa uma vez no agregado sem exigir lista nominal de trabalhadores para responder. Permitir reavaliação localizada e consulta ao histórico após renomeação, desativação ou transferência autorizada.
