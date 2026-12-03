@@ -1,0 +1,64 @@
+"""Portabilidade da empresa com originais versionados e manifesto assinado."""
+import base64
+import hashlib
+import io
+import json
+import unittest
+import uuid
+import zipfile
+
+import plano_demo
+from apuracao_demo import download
+from coleta_demo import ADMIN, ALFA, BETA, RH
+
+PORT = ALFA.rsplit("/",1)[0]+"/portability"
+
+class Portabilidade(unittest.TestCase):
+    expect=plano_demo.Plano.expect
+    cycle=plano_demo.Plano.cycle
+
+    def test_selecao_e_originais(self):
+        first=self.cycle("Portabilidade A")
+        second=self.cycle("Portabilidade B")
+        ids=[p.rsplit("/",1)[1] for p in (first,second)]
+        other=self.cycle("Portabilidade de outra empresa",collection=ALFA.replace("000002/","000003/"),owner=BETA)
+        for credential in (RH,BETA,"Bearer rumo-demo-consultor"):
+            self.expect(404,PORT,credential)
+            self.expect(404,PORT,credential,"POST",{"all":True})
+        self.expect(404,PORT,ADMIN,"POST",{"cycles":[ids[0],other.rsplit("/",1)[1]]})
+        self.expect(400,PORT,ADMIN,"POST",{})
+        self.expect(400,PORT,ADMIN,"POST",{"all":True,"cycles":ids})
+        self.expect(204,first+"/documents/pathway",ADMIN,"POST",{"revision":0,"pathway":"pgr"})
+        payloads={}
+        for n in (1,2):
+            doc=str(uuid.uuid4())
+            payloads[doc]=f"AEP original {n}".encode()
+            self.expect(204,first+"/documents/aep",ADMIN,"POST",{
+                "id":doc,"title":"AEP","pathwayRevision":1,"file":{
+                    "name":"avaliação.txt","data":base64.b64encode(payloads[doc]).decode()}})
+        ticket=self.expect(201,PORT,ADMIN,"POST",{"cycles":ids})
+        self.assertEqual(ticket["count"],2)
+        endpoint=PORT+"/"+ticket["id"]+"/archive"
+        for credential in (BETA,RH):
+            self.assertEqual(download(endpoint,credential)[0],404)
+        code,data=download(endpoint,ADMIN)
+        self.assertEqual(code,200,data[:400])
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            manifest=json.loads(z.read("manifesto.json"))
+            self.assertEqual(manifest["organization"],ALFA.split("/")[2])
+            self.assertEqual(manifest["schema"],1)
+            self.assertEqual(len(z.read("assinatura.ed25519")),64)
+            self.assertEqual({c["id"] for c in manifest["cycles"]},set(ids))
+            a=next(c for c in manifest["cycles"] if c["id"]==ids[0])
+            self.assertEqual({f["revision"] for f in a["files"]},{1,2})
+            self.assertEqual(a["snapshot"]["participation"]["completed"],0)
+            for f in a["files"]:
+                raw=z.read(f["entry"])
+                self.assertEqual(raw,payloads[f["id"]])
+                self.assertEqual(hashlib.sha256(raw).hexdigest(),f["sha256"])
+                self.assertEqual(f["name"],"avaliação.txt")
+            self.assertEqual(set(z.namelist()),{"manifesto.json","assinatura.ed25519",*(f["entry"] for f in a["files"])})
+        self.assertGreaterEqual(self.expect(201,PORT,ADMIN,"POST",{"all":True})["count"],2)
+
+if __name__=="__main__":
+    unittest.main()

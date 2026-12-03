@@ -143,6 +143,8 @@ Na trilha de auditoria, empresa, gestão da parceira e comercial recebem projeç
 
 O D1 agora usa duas empresas no aceite documental. A Alfa gera os anexos Word e Excel do percurso PGR. A Beta registra a dispensa, recupera a AEP original e emite o extrato PDF com seu nome, setor, responsável e ação. A credencial da Alfa recebeu 404 ao tentar baixar o PDF da Beta. [Aceite dos dois percursos](../tests/documentos_demo.py)
 
+A administradora da empresa seleciona os ciclos oficiais ou todos e recebe um pedido de download válido por 15 minutos. O ZIP reúne os originais e as versões disponíveis no momento do download, com manifesto JSON assinado, hashes e snapshots por ciclo. O aceite recuperou as duas versões da mesma AEP da Alfa e verificou o bloqueio pela credencial da Beta. A assinatura usa uma chave local persistente deste ambiente de desenvolvimento. [Aceite de portabilidade](../tests/portabilidade_demo.py)
+
 ## 3. Empresa, pessoas e coleta
 
 **Cadastro e carteira.** Manter identificadores estáveis para empresa, unidade, setor, função, pessoa e ciclo. Versionar população elegível, abrangência, grupos de exposição opcionais e responsáveis. Avisar sobre sobreposição de grupos ou de ciclos. Contar a pessoa uma vez no agregado sem exigir lista nominal de trabalhadores para responder. Permitir reavaliação localizada e consulta ao histórico após renomeação, desativação ou transferência autorizada.

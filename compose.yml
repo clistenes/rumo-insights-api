@@ -12,6 +12,7 @@ services:
       context: .
       target: dev
     environment:
+      RUMO_PORTABILITY_KEY_DIR: /var/lib/rumo-portability
       PGHOST: postgres
       PGPORT: "5432"
       PGDATABASE: rumo
@@ -23,6 +24,7 @@ services:
     ports:
       - "127.0.0.1:${RUMO_API_PORT:-8080}:8080"
     volumes:
+      - portability-identity:/var/lib/rumo-portability
       - ./cmd:/app/cmd
       - go-build-cache:/root/.cache/go-build
     networks:
@@ -36,6 +38,7 @@ services:
 
 volumes:
   go-build-cache:
+  portability-identity:
 
 networks:
   backend:
