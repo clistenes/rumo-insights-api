@@ -176,6 +176,11 @@ func mountDemo(ctx context.Context, r chi.Router, db *pgxpool.Pool, frontendOrig
 			r.Get("/organizations/{id}", api.organization)
 			r.Get("/organizations/{id}/people", api.people)
 			r.Post("/organizations/{id}/people", api.createPerson)
+			r.Get("/organizations/{id}/transfers", api.transferDesk)
+			r.Post("/organizations/{id}/transfers", api.requestTransfer)
+			r.Get("/portfolio/transfers", api.incomingTransfers)
+			r.Get("/portfolio/transfers/{transferID}/authorization", api.transferAuthorization)
+			r.Post("/portfolio/transfers/{transferID}/decision", api.decideTransfer)
 			r.Get("/partner/portfolio", api.partnerDirectory)
 			r.Post("/partner/portfolio", api.addPartnerClient)
 			r.Post("/partner/portfolio/{assignment}", api.changePartnerAccess)
@@ -439,23 +444,39 @@ func (api demoAPI) assign(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var item assignment
-	err := api.db.QueryRow(r.Context(), accessSQL+`, created AS (
-		INSERT INTO rumo.portfolio_assignments (partner_id, client_id)
-		SELECT p.id, o.id FROM rumo.organizations p CROSS JOIN rumo.organizations o
-		WHERE p.id = $2 AND p.kind = 'partner' AND p.archived_at IS NULL
-			AND o.id = $3 AND o.kind = 'client'
-			AND EXISTS (SELECT 1 FROM administrator) AND `+visibleOrganization+`
-		RETURNING id, partner_id, client_id
-	), audited AS (
-		INSERT INTO rumo.audit_events (organization_id, actor_id, action, resource_type, resource_id, details)
-		SELECT client_id, $1, 'portfolio.assigned', 'portfolio_assignment', id,
-			jsonb_build_object('partner_id', partner_id) FROM created
-	)
-	SELECT c.id::text, p.name, o.name, o.id::text FROM created c
-	JOIN rumo.organizations p ON p.id = c.partner_id
-	JOIN rumo.organizations o ON o.id = c.client_id
-	`, actorID(r), partnerID, clientID).Scan(&item.ID, &item.Partner, &item.Client, &item.ClientID)
-	writeOne(w, http.StatusCreated, item, err)
+	ctx := r.Context()
+	err := pgx.BeginFunc(ctx, api.db, func(tx pgx.Tx) error {
+		var locked pgtype.UUID
+		err := tx.QueryRow(ctx, accessSQL+` SELECT o.id FROM rumo.organizations o WHERE o.id=$2 AND o.kind='client'
+            AND EXISTS(SELECT FROM administrator) AND `+visibleOrganization+` FOR UPDATE OF o`, actorID(r), clientID).Scan(&locked)
+		if err != nil {
+			return err
+		}
+		var established bool
+		err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT FROM rumo.portfolio_assignments WHERE client_id=$1) OR
+            EXISTS(SELECT FROM rumo.capacity_contracts WHERE organization_id=$1) OR EXISTS(SELECT FROM rumo.cycles WHERE organization_id=$1)
+            OR EXISTS(SELECT FROM rumo.portfolio_transfers WHERE organization_id=$1)`, clientID).Scan(&established)
+		if err != nil {
+			return err
+		}
+		if established {
+			return cycleError("A mudança de carteira desta empresa exige o pedido formal de transferência.")
+		}
+		return tx.QueryRow(ctx, `WITH created AS (
+            INSERT INTO rumo.portfolio_assignments(partner_id,client_id)
+            SELECT p.id,$3 FROM rumo.organizations p WHERE p.id=$2 AND p.kind='partner' AND p.archived_at IS NULL
+            RETURNING id,partner_id,client_id
+        ), audited AS (
+            INSERT INTO rumo.audit_events(organization_id,actor_id,action,resource_type,resource_id,details)
+            SELECT client_id,$1,'portfolio.assigned','portfolio_assignment',id,jsonb_build_object('partner_id',partner_id) FROM created)
+            SELECT a.id::text,p.name,c.name,c.id::text FROM created a JOIN rumo.organizations p ON p.id=a.partner_id
+            JOIN rumo.organizations c ON c.id=a.client_id`, actorID(r), partnerID, clientID).Scan(&item.ID, &item.Partner, &item.Client, &item.ClientID)
+	})
+	if err != nil {
+		cycleFailure(w, err)
+		return
+	}
+	writeOne(w, http.StatusCreated, item, nil)
 }
 
 func (api demoAPI) revoke(w http.ResponseWriter, r *http.Request) {
@@ -463,9 +484,12 @@ func (api demoAPI) revoke(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	tag, err := api.db.Exec(r.Context(), accessSQL+`, revoked AS (
+	tag, err := api.db.Exec(r.Context(), accessSQL+`, locked AS MATERIALIZED (
+        SELECT o.id FROM rumo.organizations o JOIN rumo.portfolio_assignments a ON a.client_id=o.id
+        WHERE a.id=$2 AND a.revoked_at IS NULL AND EXISTS(SELECT FROM administrator) AND `+visibleOrganization+` FOR UPDATE OF o
+    ), revoked AS (
 		UPDATE rumo.portfolio_assignments pa SET revoked_at = statement_timestamp()
-		FROM rumo.organizations o WHERE pa.id = $2 AND pa.revoked_at IS NULL
+		FROM rumo.organizations o WHERE pa.client_id IN (SELECT id FROM locked) AND pa.id = $2 AND pa.revoked_at IS NULL
 			AND NOT pa.white_label AND o.id = pa.client_id
 			AND EXISTS (SELECT 1 FROM administrator) AND `+visibleOrganization+`
 		RETURNING pa.id, pa.client_id, pa.partner_id

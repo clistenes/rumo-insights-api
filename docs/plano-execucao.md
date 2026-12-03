@@ -151,6 +151,8 @@ No T13 de contratação direta, a cliente teve 15 dias corridos de consulta e ex
 
 A central de avisos registra destinatários com e sem conta, canal interno, e-mail e frequência por categoria. A administradora preserva os alertas prioritários internos. O aceite recebeu o aviso de encerramento e o lembrete de cinco dias no Mailpit, reuniu dois encerramentos de coleta em um único e-mail semanal e cancelou uma entrega pendente após a alteração da preferência. As regras de contrato e portabilidade passaram na regressão de 48 testes anterior à inclusão dos avisos. [Aceite das notificações](../tests/avisos_demo.py)
 
+A transferência de carteira conserva a empresa, os ciclos e os originais. A cliente anexa sua autorização formal, identifica o destino e pode cancelar enquanto o pedido está pendente. A efetivação requer outra pessoa autorizada no destino. O teste transferiu uma cliente de marca própria para contratação direta e depois de volta à parceira. O consultor perdeu a consulta na mesma sessão, a nova carteira começou sem atribuição técnica e a cliente recuperou a mesma AEP nos dois percursos. A aplicação registra a decisão contratual informada. [Aceite de transferência](../tests/transferencia_demo.py)
+
 ## 3. Empresa, pessoas e coleta
 
 **Cadastro e carteira.** Manter identificadores estáveis para empresa, unidade, setor, função, pessoa e ciclo. Versionar população elegível, abrangência, grupos de exposição opcionais e responsáveis. Avisar sobre sobreposição de grupos ou de ciclos. Contar a pessoa uma vez no agregado sem exigir lista nominal de trabalhadores para responder. Permitir reavaliação localizada e consulta ao histórico após renomeação, desativação ou transferência autorizada.
