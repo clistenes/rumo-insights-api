@@ -149,6 +149,8 @@ No ensaio de retorno, um PostgreSQL vazio recebeu a empresa fictícia e uma API 
 
 No T13 de contratação direta, a cliente teve 15 dias corridos de consulta e exportação, com extensão registrada pelo comercial. No atraso, o quinto dia bloqueou alterações e o décimo quinto restringiu o acesso aos relatórios assinados e ainda liberados. A regularização restabeleceu o acesso da sessão existente. As datas usam o calendário de Fortaleza. O exercício registra as regras da demonstração para revisão contratual. [Aceite de encerramento e atraso](../tests/encerramento_demo.py)
 
+A central de avisos registra destinatários com e sem conta, canal interno, e-mail e frequência por categoria. A administradora preserva os alertas prioritários internos. O aceite recebeu o aviso de encerramento e o lembrete de cinco dias no Mailpit, reuniu dois encerramentos de coleta em um único e-mail semanal e cancelou uma entrega pendente após a alteração da preferência. As regras de contrato e portabilidade passaram na regressão de 48 testes anterior à inclusão dos avisos. [Aceite das notificações](../tests/avisos_demo.py)
+
 ## 3. Empresa, pessoas e coleta
 
 **Cadastro e carteira.** Manter identificadores estáveis para empresa, unidade, setor, função, pessoa e ciclo. Versionar população elegível, abrangência, grupos de exposição opcionais e responsáveis. Avisar sobre sobreposição de grupos ou de ciclos. Contar a pessoa uma vez no agregado sem exigir lista nominal de trabalhadores para responder. Permitir reavaliação localizada e consulta ao histórico após renomeação, desativação ou transferência autorizada.

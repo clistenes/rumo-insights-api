@@ -43,7 +43,10 @@ func (inv guestInvite) event(ctx context.Context, tx pgx.Tx, kind string, doc st
 
 // Development transport terminates in the local Compose mailbox.
 func deliverInviteMail(ctx context.Context, to, subject, body string) error {
-	const sender = "documentos@rumo.test"
+	return deliverLocalMail(ctx, "documentos@rumo.test", to, subject, body, "")
+}
+
+func deliverLocalMail(ctx context.Context, sender, to, subject, body, messageID string) error {
 	conn, err := (&net.Dialer{Timeout: 4 * time.Second}).DialContext(ctx, "tcp", "mailpit:1025")
 	if err != nil {
 		return err
@@ -66,6 +69,11 @@ func deliverInviteMail(ctx context.Context, to, subject, body string) error {
 	msg, err := client.Data()
 	if err != nil {
 		return err
+	}
+	if messageID != "" {
+		if _, err = fmt.Fprintf(msg, "Message-ID: <%s>\r\n", messageID); err != nil {
+			return err
+		}
 	}
 	if _, err = fmt.Fprintf(msg, "From: Rumo Insights <%s>\r\nTo: %s\r\nSubject: %s\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n%s\r\n", sender, to, subject, body); err != nil {
 		return err

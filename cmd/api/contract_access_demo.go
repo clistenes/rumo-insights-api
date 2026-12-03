@@ -4,6 +4,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -22,7 +23,7 @@ func (api demoAPI) contractAccessGuard(next http.Handler) http.Handler {
 		}
 		route := strings.TrimPrefix(pattern, prefix)
 		// Contract administration has its own commercial and client scopes.
-		if route == "/contract-access" {
+		if route == "/contract-access" || route == "/notifications/inbox" {
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -143,6 +144,9 @@ func (api demoAPI) changeContractAccess(w http.ResponseWriter, r *http.Request) 
 		_, err = tx.Exec(ctx, `INSERT INTO rumo.contract_access_changes(organization_id,revision,contract_id,state,effective_on,export_through,reason,author_id)
             VALUES($1,$2,$3,$4,$5,$6,$7,$8)`, org, rev+1, in.Contract, in.State, start, through, in.Reason, actorID(r))
 		if err != nil {
+			return err
+		}
+		if err = enqueueNotice(ctx, tx, org, "contract", fmt.Sprintf("%d:change", rev+1), contractNotice(in.State, through), nil); err != nil {
 			return err
 		}
 		if previous == "" {

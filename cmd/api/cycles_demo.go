@@ -421,6 +421,9 @@ func applyCycleAction(ctx context.Context, tx pgx.Tx, c cycleState, actor pgtype
 	case "close":
 		if c.Status == "closed" && c.Mode == "official" {
 			_, err = ensureAssessment(ctx, tx, c.ID)
+			if err == nil {
+				err = enqueueNotice(ctx, tx, c.Org, "coleta", c.ID.String(), "Uma coleta oficial da empresa foi encerrada.", nil)
+			}
 			return result, err
 		}
 		if c.Status != "open" && c.Status != "suspended" {
@@ -429,6 +432,9 @@ func applyCycleAction(ctx context.Context, tx pgx.Tx, c cycleState, actor pgtype
 		_, err = tx.Exec(ctx, `UPDATE rumo.cycles SET status='closed',closed_at=clock_timestamp() WHERE id=$1`, c.ID)
 		if err == nil && c.Mode == "official" {
 			_, err = ensureAssessment(ctx, tx, c.ID)
+			if err == nil {
+				err = enqueueNotice(ctx, tx, c.Org, "coleta", c.ID.String(), "Uma coleta oficial da empresa foi encerrada.", nil)
+			}
 		}
 	default:
 		return result, pgx.ErrNoRows

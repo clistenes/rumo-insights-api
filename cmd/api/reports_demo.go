@@ -195,6 +195,11 @@ func (api demoAPI) publishReport(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return err
 		}
+		if in.Publish {
+			if err = enqueueNotice(ctx, tx, ac.org, "relatorio", in.Document.String(), "Um relatório assinado foi disponibilizado aos perfis autorizados.", nil); err != nil {
+				return err
+			}
+		}
 		return recordAssessmentEvent(ctx, tx, ac, "report.publication", map[string]any{"id": in.Document, "published": in.Publish, "revision": revision + 1})
 	})
 	if err != nil {

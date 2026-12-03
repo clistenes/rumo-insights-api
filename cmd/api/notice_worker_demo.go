@@ -1,0 +1,186 @@
+//go:build rumo_demo
+
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+	"log"
+	"net/mail"
+	"strings"
+	"time"
+)
+
+type pendingNotice struct {
+	Org                       pgtype.UUID
+	Category, Source, Message string
+	People                    []pgtype.UUID
+}
+
+const scheduledNotices = `WITH day AS (SELECT (statement_timestamp() AT TIME ZONE 'America/Fortaleza')::date AS today),
+    terms AS (SELECT DISTINCT ON(organization_id) * FROM rumo.contract_access_changes ORDER BY organization_id,revision DESC),
+    changes AS (SELECT t.organization_id,'contract' AS category,t.revision||':'||stage.code AS source,stage.message,ARRAY[]::uuid[] AS people
+        FROM terms t CROSS JOIN day CROSS JOIN LATERAL (VALUES
+        ('5',t.state='ended' AND t.export_through-day.today=4,'Restam cinco dias corridos para consultar e exportar o histórico da empresa.'),
+        ('1',t.state='ended' AND t.export_through=day.today,'Hoje é o último dia para consultar e exportar o histórico da empresa.'),
+        ('arrears5',t.state='arrears' AND day.today=t.effective_on+5,'O acesso da empresa passou para somente leitura.'),
+        ('arrears15',t.state='arrears' AND day.today=t.effective_on+15,'O acesso da empresa está restrito aos documentos assinados disponíveis.')) stage(code,due,message)
+        WHERE stage.due
+    ), measures AS (
+        SELECT u.*,day.today,due_date-day.today AS days FROM rumo.current_executions u CROSS JOIN day
+        WHERE status<>'completed' AND due_date<=day.today+15 AND rumo.contract_access(u.organization_id) IN ('active','warning')
+    ), deadlines AS (
+        SELECT m.organization_id,CASE days WHEN 15 THEN 'prazo15' WHEN 0 THEN 'prazo0' ELSE 'atraso' END,
+            m.measure_id||':'||m.execution_id||':'||m.due_date||':'||
+                CASE WHEN days<0 THEN date_trunc('week',m.today::timestamp)::date::text ELSE days::text END,
+            CASE days WHEN 15 THEN 'Há uma medida com vencimento em 15 dias.' WHEN 0 THEN 'Há uma medida com vencimento hoje.' ELSE 'Há uma medida com prazo vencido.' END,
+            ARRAY(SELECT a.person_id FROM rumo.accounts a WHERE a.id=ANY(m.responsible_ids) AND a.disabled_at IS NULL)
+        FROM measures m WHERE days IN (0,15) OR days<0
+    ), candidates AS (SELECT * FROM changes UNION ALL SELECT * FROM deadlines)
+    SELECT v.* FROM candidates v WHERE NOT EXISTS(SELECT FROM rumo.notice_events e WHERE
+        (e.organization_id,e.category,e.source)=(v.organization_id,v.category,v.source)) ORDER BY v.organization_id,v.source LIMIT 150`
+
+func (api demoAPI) scheduleNotices(ctx context.Context) error {
+	return pgx.BeginFunc(ctx, api.db, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, scheduledNotices)
+		if err != nil {
+			return err
+		}
+		list, err := pgx.CollectRows(rows, pgx.RowToStructByPos[pendingNotice])
+		if err != nil {
+			return err
+		}
+		for _, n := range list {
+			if err = enqueueNotice(ctx, tx, n.Org, n.Category, n.Source, n.Message, n.People); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+func (api demoAPI) deliverNotices(ctx context.Context) (bool, error) {
+	work := false
+	err := pgx.BeginFunc(ctx, api.db, func(tx pgx.Tx) error {
+		var org, person pgtype.UUID
+		var due time.Time
+		// One transaction owns a recipient's due digest. A second worker skips
+		// locked rows, and the advisory lock also serializes distinct events.
+		err := tx.QueryRow(ctx, `SELECT organization_id,person_id,due_at FROM rumo.notice_deliveries WHERE channel='email'
+            AND delivered_at IS NULL AND cancelled_at IS NULL AND due_at<=statement_timestamp() AND retry_at<=statement_timestamp()
+            ORDER BY due_at,event_id,person_id LIMIT 1 FOR UPDATE SKIP LOCKED`).Scan(&org, &person, &due)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		var locked bool
+		if err = tx.QueryRow(ctx, `SELECT pg_try_advisory_xact_lock(hashtextextended($1::text,48641))`, person.String()).Scan(&locked); err != nil || !locked {
+			return err
+		}
+		type delivery struct {
+			ID      pgtype.UUID
+			Address string
+			Message string
+			Allowed bool
+		}
+		rows, err := tx.Query(ctx, `SELECT d.event_id,COALESCE(p.email,''),e.message,p.archived_at IS NULL AND o.archived_at IS NULL AND COALESCE(pref.email,true)
+            AND (e.category='contract' OR rumo.contract_access(d.organization_id) NOT IN ('signed_only','expired'))
+            AND (p.id=ANY(COALESCE(pref.recipients,'{}'::uuid[])) OR EXISTS(
+                SELECT FROM rumo.access_grants g JOIN rumo.accounts a ON a.id=g.account_id WHERE a.person_id=p.id AND a.disabled_at IS NULL
+                AND g.organization_id=d.organization_id AND g.role_code='client_admin' AND g.revoked_at IS NULL AND (g.expires_at IS NULL OR g.expires_at>statement_timestamp())
+                AND (cat.essential OR cardinality(COALESCE(pref.recipients,'{}'::uuid[]))=0))
+                OR (e.category IN ('prazo0','prazo15','atraso') AND EXISTS(SELECT FROM rumo.current_executions u JOIN rumo.accounts a ON a.id=ANY(u.responsible_ids)
+                    WHERE a.person_id=p.id AND a.disabled_at IS NULL AND u.organization_id=d.organization_id AND u.status<>'completed'
+                    AND e.source LIKE u.measure_id::text||':'||u.execution_id::text||':'||u.due_date::text||':%')))
+            FROM rumo.notice_deliveries d JOIN rumo.notice_events e ON e.id=d.event_id JOIN rumo.notice_categories cat ON cat.code=e.category
+            JOIN rumo.people p ON p.id=d.person_id AND p.organization_id=d.organization_id JOIN rumo.organizations o ON o.id=p.organization_id
+            LEFT JOIN rumo.current_notice_preferences pref ON pref.organization_id=d.organization_id AND pref.category=e.category
+            WHERE d.organization_id=$1 AND d.person_id=$2 AND d.due_at=$3 AND d.channel='email' AND d.delivered_at IS NULL
+            AND d.cancelled_at IS NULL AND d.retry_at<=statement_timestamp() ORDER BY d.event_id FOR UPDATE OF d SKIP LOCKED`, org, person, due)
+		if err != nil {
+			return err
+		}
+		list, err := pgx.CollectRows(rows, pgx.RowToStructByPos[delivery])
+		if err != nil {
+			return err
+		}
+		var sent, skipped []pgtype.UUID
+		messages := []string{}
+		address := ""
+		for _, item := range list {
+			parsed, parseErr := mail.ParseAddress(item.Address)
+			if !item.Allowed || parseErr != nil || parsed.Address != item.Address || strings.ContainsAny(item.Address, "\r\n") {
+				skipped = append(skipped, item.ID)
+				continue
+			}
+			address = item.Address
+			sent = append(sent, item.ID)
+			messages = append(messages, item.Message)
+		}
+		if len(skipped) > 0 {
+			if _, err = tx.Exec(ctx, `UPDATE rumo.notice_deliveries SET cancelled_at=statement_timestamp() WHERE channel='email' AND person_id=$1 AND event_id=ANY($2::uuid[])`, person, skipped); err != nil {
+				return err
+			}
+		}
+		if len(sent) > 0 {
+			body := strings.Join(messages, "\n") + "\n\nO recebimento deste aviso não concede acesso ao sistema."
+			err = deliverLocalMail(ctx, "avisos@rumo.test", address, "Avisos da empresa", body, sent[0].String()+"."+person.String()+"@rumo.test")
+			if err != nil {
+				_, err = tx.Exec(ctx, `UPDATE rumo.notice_deliveries SET attempts=attempts+1,retry_at=statement_timestamp()+interval '30 seconds'
+                    WHERE channel='email' AND person_id=$1 AND event_id=ANY($2::uuid[])`, person, sent)
+				return err
+			}
+			_, err = tx.Exec(ctx, `UPDATE rumo.notice_deliveries SET delivered_at=clock_timestamp(),attempts=attempts+1 WHERE channel='email' AND person_id=$1 AND event_id=ANY($2::uuid[])`, person, sent)
+			if err != nil {
+				return err
+			}
+			_, err = tx.Exec(ctx, `INSERT INTO rumo.audit_events(organization_id,action,resource_type,resource_id,details)
+                VALUES($1,'notification.email_sent','notification',$2,jsonb_build_object('events',$3::int))`, org, sent[0], len(sent))
+			if err != nil {
+				return err
+			}
+		}
+		work = len(list) > 0
+		return nil
+	})
+	return work, err
+}
+func (api demoAPI) runNotices(ctx context.Context) {
+	tick := time.NewTicker(5 * time.Second)
+	defer tick.Stop()
+	for ctx.Err() == nil {
+		if err := api.scheduleNotices(ctx); err != nil && ctx.Err() == nil {
+			log.Printf("falha ao preparar avisos (%T)", err)
+		}
+		for i := 0; i < 100 && ctx.Err() == nil; i++ {
+			more, err := api.deliverNotices(ctx)
+			if err != nil && ctx.Err() == nil {
+				log.Printf("falha ao processar avisos (%T)", err)
+			}
+			if !more || err != nil {
+				break
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+		}
+	}
+}
+
+func contractNotice(state string, through *time.Time) string {
+	switch state {
+	case "ended":
+		return fmt.Sprintf("Encerramento contratual registrado. A consulta e a exportação ficam disponíveis até %s.", through.Format("02/01/2006"))
+	case "arrears":
+		return "Foi registrado um atraso no contrato. Consulte a administração da empresa."
+	default:
+		return "A regularização do acesso da empresa foi registrada."
+	}
+}

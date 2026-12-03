@@ -317,6 +317,19 @@ func (api demoAPI) releaseAssessment(w http.ResponseWriter, r *http.Request) {
 		if count == 0 {
 			return nil
 		}
+		if *in.Release && in.Kind == "risk_matrix" {
+		prioritySearch:
+			for _, s := range calc.Scopes {
+				for _, risk := range s.Risks {
+					if risk.Level == "Crítico" {
+						if err = enqueueNotice(ctx, tx, ac.org, "critico", ac.cycle.String(), "Há uma prioridade técnica para acompanhamento pelos perfis autorizados.", nil); err != nil {
+							return err
+						}
+						break prioritySearch
+					}
+				}
+			}
+		}
 		return recordAssessmentEvent(ctx, tx, ac, event, map[string]string{"product": in.Kind})
 	})
 	if err != nil {
