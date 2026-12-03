@@ -30,6 +30,7 @@ type programActivity struct {
 }
 
 type programSummary struct {
+	ShowFarol    bool              `json:"showFarol,omitempty"`
 	ID           string            `json:"id"`
 	Organization string            `json:"organization"`
 	Cycle        string            `json:"cycle"`
@@ -85,8 +86,8 @@ func buildProgramSummary(ctx context.Context, tx pgx.Tx, ac assessmentAccess, id
 	doc := programSummary{ID: id.String()}
 	err := tx.QueryRow(ctx, `SELECT o.name,c.name,j.version || CASE WHEN c.journey_edition>1 THEN ' · edição editorial ' || c.journey_edition::text ELSE '' END,to_char(j.started_at AT TIME ZONE 'America/Fortaleza','DD/MM/YYYY'),
         COALESCE(NULLIF(j.coordinator,''),'A definir'),to_char(statement_timestamp() AT TIME ZONE 'America/Fortaleza','DD/MM/YYYY HH24:MI'),
-        s.done,s.total FROM rumo.journeys j JOIN rumo.cycles c ON c.id=j.cycle_id JOIN rumo.organizations o ON o.id=j.organization_id
-        JOIN rumo.journey_summaries s ON s.cycle_id=j.cycle_id WHERE j.cycle_id=$1`, ac.cycle).Scan(&doc.Organization, &doc.Cycle, &doc.Version, &doc.Start, &doc.Coordinator, &doc.Generated, &doc.Done, &doc.Total)
+        s.done,s.total,rumo.show_farol(c.organization_id) FROM rumo.journeys j JOIN rumo.cycles c ON c.id=j.cycle_id JOIN rumo.organizations o ON o.id=j.organization_id
+        JOIN rumo.journey_summaries s ON s.cycle_id=j.cycle_id WHERE j.cycle_id=$1`, ac.cycle).Scan(&doc.Organization, &doc.Cycle, &doc.Version, &doc.Start, &doc.Coordinator, &doc.Generated, &doc.Done, &doc.Total, &doc.ShowFarol)
 	if err != nil {
 		return doc, err
 	}
@@ -177,7 +178,11 @@ func (d *summaryPDF) start(header string) error {
 
 func renderProgram(doc programSummary) ([]byte, error) {
 	var d summaryPDF
-	if err := d.start("Resumo do programa"); err != nil {
+	header := "Resumo do programa"
+	if doc.ShowFarol {
+		header += " · Método FAROL"
+	}
+	if err := d.start(header); err != nil {
 		return nil, err
 	}
 	if err := d.paragraph(doc.Cycle, "bold", 20, 6); err != nil {

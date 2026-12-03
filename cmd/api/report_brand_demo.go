@@ -98,6 +98,7 @@ func (api demoAPI) saveReportLogo(w http.ResponseWriter, r *http.Request) {
 }
 
 type reportBrand struct {
+	ShowFarol   bool   `json:"showFarol,omitempty"`
 	Issuer      string `json:"issuer"`
 	Credit      string `json:"credit"`
 	Rumo        bool   `json:"rumo"`
@@ -111,9 +112,9 @@ func reportBrandAtDraft(ctx context.Context, tx pgx.Tx, org pgtype.UUID) (report
 	err := tx.QueryRow(ctx, `WITH partners AS (SELECT o.id,o.name FROM rumo.portfolio_assignments a JOIN rumo.organizations o ON o.id=a.partner_id
         WHERE a.client_id=$1 AND a.white_label AND a.revoked_at IS NULL AND o.archived_at IS NULL),
         brand AS (SELECT * FROM partners ORDER BY id LIMIT 1)
-        SELECT (SELECT count(*) FROM partners),COALESCE((SELECT name FROM brand),'Rumo Insights'),
+        SELECT rumo.show_farol($1),(SELECT count(*) FROM partners),COALESCE((SELECT name FROM brand),'Rumo Insights'),
         COALESCE((SELECT CASE WHEN png IS NOT NULL THEN id::text END FROM rumo.report_logos WHERE organization_id=(SELECT id FROM brand) ORDER BY revision DESC LIMIT 1),''),
-        COALESCE((SELECT CASE WHEN png IS NOT NULL THEN id::text END FROM rumo.report_logos WHERE organization_id=$1 ORDER BY revision DESC LIMIT 1),'')`, org).Scan(&count, &b.Issuer, &b.IssuerLogo, &b.CompanyLogo)
+        COALESCE((SELECT CASE WHEN png IS NOT NULL THEN id::text END FROM rumo.report_logos WHERE organization_id=$1 ORDER BY revision DESC LIMIT 1),'')`, org).Scan(&b.ShowFarol, &count, &b.Issuer, &b.IssuerLogo, &b.CompanyLogo)
 	if err != nil {
 		return b, err
 	}

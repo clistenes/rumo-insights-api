@@ -132,7 +132,7 @@ func (api demoAPI) journey(w http.ResponseWriter, r *http.Request) {
             SELECT u.*,p.name AS author
             FROM rumo.journey_updates u JOIN rumo.accounts a ON a.id=u.author_id JOIN rumo.people p ON p.id=a.person_id
             WHERE u.cycle_id=$1
-        ) SELECT jsonb_build_object('version',version,'startedAt',started_at,'starter',starter,'stages',stages,
+        ) SELECT jsonb_build_object('showFarol',rumo.show_farol((SELECT organization_id FROM rumo.cycles WHERE id=$1)),'version',version,'startedAt',started_at,'starter',starter,'stages',stages,
             'total',COALESCE(summary.total,(SELECT sum(jsonb_array_length(s->'activities')) FROM jsonb_array_elements(stages) s)),
             'done',COALESCE(summary.done,0),'next',CASE WHEN started_at IS NULL THEN stages->0->'activities'->0 ELSE summary.next END,
             'coordinator',COALESCE((SELECT coordinator FROM rumo.journeys WHERE cycle_id=$1),''),

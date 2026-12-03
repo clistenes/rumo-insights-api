@@ -97,6 +97,8 @@ func mountDemo(ctx context.Context, r chi.Router, db *pgxpool.Pool, frontendOrig
 			r.Get("/organizations/{id}/quotes", api.assistedQuotes)
 			r.Post("/organizations/{id}/quotes", api.makeQuote)
 			r.Post("/organizations/{id}/quotes/{quote}", api.decideQuote)
+			r.Get("/commercial/method-brand", api.brandContracts)
+			r.Post("/commercial/method-brand/{id}", api.saveBrandContract)
 			r.Get("/commercial/sellers", api.sellers)
 			r.Get("/commercial/sellers/{id}/offers", api.sellerCatalog)
 			r.Post("/commercial/sellers/{id}/offers", api.saveOffer)

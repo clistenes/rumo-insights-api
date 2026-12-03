@@ -181,6 +181,9 @@ func renderReport(doc reportContent, version int, signer, credential, at, editor
 		fmt.Sprintf("Versão %d · Assinatura em ambiente de demonstração · %s", version, at), "Responsabilidade técnica pelos dados e resultados", "Redação · " + editor, "Análise e aprovação · " + analyst, "Assinatura · " + signer + " · " + credential}
 	if doc.Brand != nil {
 		labels = append(labels, doc.Brand.Credit)
+		if doc.Brand.ShowFarol {
+			labels = append(labels, "Método FAROL")
+		}
 		header = doc.Brand.Issuer + "  /  Relatórios"
 	}
 	return renderNarrativeDocuments(doc, stem, header, labels, images)

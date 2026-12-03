@@ -175,6 +175,8 @@ A Rumo e cada parceira administram seu próprio catálogo de venda assistida. As
 
 Na venda assistida, a proposta registra a referência, a validade, a revisão de cada oferta, a quantidade, o preço negociado quando sob consulta e o desconto por item em centavos. A empresa recebe a sua proposta e decide. O vendedor pode retirá-la enquanto estiver aberta. O [teste comercial](../tests/propostas_demo.py) confirmou os totais de dois itens, o preço original após reajuste, a reversão integral de um pedido com item inválido, o isolamento White Label e uma única decisão em duas solicitações simultâneas.
 
+A administração geral pode habilitar a identidade Método FAROL por parte contratante, vigência e uso da marca Rumo ou da marca própria. A Jornada consulta a condição vigente. O resumo do programa e os relatórios preservam a identidade da versão emitida. O [teste de identidade contratual](../tests/identidade_farol_demo.py) alternou a condição de uma parceira privada, verificou que o roteiro técnico permaneceu idêntico e recuperou o PDF com a identidade da emissão anterior. A regressão local reuniu 61 testes após os marcos comerciais.
+
 ## 3. Empresa, pessoas e coleta
 
 **Cadastro e carteira.** Manter identificadores estáveis para empresa, unidade, setor, função, pessoa e ciclo. Versionar população elegível, abrangência, grupos de exposição opcionais e responsáveis. Avisar sobre sobreposição de grupos ou de ciclos. Contar a pessoa uma vez no agregado sem exigir lista nominal de trabalhadores para responder. Permitir reavaliação localizada e consulta ao histórico após renomeação, desativação ou transferência autorizada.
