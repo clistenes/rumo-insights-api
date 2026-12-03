@@ -83,6 +83,12 @@ O aceite HTTP conferiu as duas revisões no histórico técnico, a exibição da
 
 O próximo marco da Jornada é registrar o levantamento preliminar antes da coleta e vinculá-lo ao inventário, às medidas preventivas e às execuções setoriais descritas na seção 6. O fornecedor de IA, a homologação independente do método e os documentos finais assinados seguem pendentes.
 
+### Jornada e levantamento preliminar em desenvolvimento
+
+A administração já pode registrar local e atividade, situação observada, fonte e providência em ciclo oficial sem respostas. A equipe técnica pode vincular o registro à caracterização de um perigo do mesmo ciclo após o encerramento. O aceite exercitou a repetição do envio, os perfis e o vínculo ao inventário. [Aceite do levantamento](../tests/preliminar_demo.py)
+
+Ao iniciar a Jornada, o sistema grava o roteiro V8.1.12 de oito etapas e 40 atividades no ciclo. O Painel e a Jornada consultam a mesma próxima atividade. As revisões registram situação, responsável, prazo, datas, observações, data de gravação e autor. O aceite confirmou que reabrir uma atividade concluída exige motivo e que duas edições simultâneas da mesma revisão preservam a primeira gravação. [Aceite da Jornada](../tests/jornada_demo.py)
+
 ## 3. Empresa, pessoas e coleta
 
 **Cadastro e carteira.** Manter identificadores estáveis para empresa, unidade, setor, função, pessoa e ciclo. Versionar população elegível, abrangência, grupos de exposição opcionais e responsáveis. Avisar sobre sobreposição de grupos ou de ciclos. Contar a pessoa uma vez no agregado sem exigir lista nominal de trabalhadores para responder. Permitir reavaliação localizada e consulta ao histórico após renomeação, desativação ou transferência autorizada.

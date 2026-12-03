@@ -1,0 +1,362 @@
+[
+  {
+    "name": "Preparar e planejar",
+    "purpose": "Organizar responsabilidades, escopo e recursos antes da avaliação.",
+    "basis": "NR-1, capítulo 1.5; NR-17, item 17.3. A empresa deve designar responsáveis competentes e documentar os critérios de avaliação aplicáveis.",
+    "example": "Uma rede de lojas organiza o levantamento por estabelecimento, turno e atividade, incluindo estoque e atendimento.",
+    "mistake": "Iniciar pelo questionário sem conhecer as atividades ou deixar riscos evidentes sem resposta.",
+    "outcome": "Escopo, responsáveis e estratégia documentados.",
+    "activities": [
+      {
+        "id": "1.1",
+        "name": "Definir responsáveis",
+        "guide": "Identifique quem coordena, avalia tecnicamente, aprova recursos e acompanha medidas. A contratação de apoio especializado depende da competência disponível.",
+        "area": "acessos",
+        "evidence": "Registro de responsabilidades e designação técnica"
+      },
+      {
+        "id": "1.2",
+        "name": "Caracterizar a organização",
+        "guide": "A empresa deve mapear unidades, setores, atividades, turnos, efetivos e interfaces com contratadas, incluindo trabalho remoto e híbrido.",
+        "area": "empresa",
+        "evidence": "Cadastro e caracterização das atividades"
+      },
+      {
+        "id": "1.3",
+        "name": "Reunir informações",
+        "guide": "A empresa deve reunir PGR, AEP, AET quando existente, indicadores coletivos do PCMSO, afastamentos, rotatividade, ocorrências e controles existentes. Não anexar prontuários ou dados clínicos identificáveis.",
+        "area": "evidencias",
+        "evidence": "Relação de fontes e documentos"
+      },
+      {
+        "id": "1.4",
+        "name": "Levantar perigos evidentes",
+        "guide": "Verifique condições que permitam eliminar perigos ou controlar riscos evidentes desde já. Situações urgentes não devem aguardar a coleta.",
+        "area": "inventario",
+        "evidence": "Registro preliminar e medidas imediatas"
+      },
+      {
+        "id": "1.5",
+        "name": "Planejar a avaliação",
+        "guide": "A empresa deve escolher métodos adequados, definir cobertura, critérios documentados, recursos e cronograma. Conferir requisitos de AEP e PGR conforme aplicabilidade.",
+        "area": "metodo",
+        "evidence": "Plano de trabalho e documento de critérios"
+      },
+      {
+        "id": "1.6",
+        "name": "Organizar o ciclo",
+        "guide": "Confira datas, grupos elegíveis e responsáveis pela coleta.",
+        "area": "ciclo",
+        "evidence": "Cronograma e configuração do ciclo"
+      }
+    ]
+  },
+  {
+    "name": "Comunicar e mobilizar",
+    "purpose": "Criar condições de participação e confiança.",
+    "basis": "NR-1, capítulo 1.5: consulta e comunicação aos trabalhadores durante o gerenciamento; NR-5 quando aplicável.",
+    "example": "Uma equipe de RH comunica o objetivo da avaliação, reserva tempo durante a jornada e orienta supervisores a não pressionar participantes.",
+    "mistake": "Prometer sigilo absoluto ou pedir comprovação individual de resposta.",
+    "outcome": "Comunicação realizada e condições de participação registradas.",
+    "activities": [
+      {
+        "id": "2.1",
+        "name": "Sensibilizar direção",
+        "guide": "Apresente objetivos, responsabilidades e recursos necessários à direção.",
+        "area": "evidencias",
+        "evidence": "Ata ou registro de alinhamento"
+      },
+      {
+        "id": "2.2",
+        "name": "Orientar lideranças",
+        "guide": "Faça uma apresentação breve aos líderes. Explique como reservar tempo para a participação, responder dúvidas e orientar as equipes sem pedir comprovantes nem acompanhar respostas individuais.",
+        "area": "evidencias",
+        "evidence": "Roteiro e registro da orientação"
+      },
+      {
+        "id": "2.3",
+        "name": "Comunicar trabalhadores",
+        "guide": "Use os canais habituais da empresa, como reunião de equipe, mural ou intranet. Explique o que será feito, por que as condições de trabalho serão avaliadas, como participar e quando haverá devolutiva coletiva.",
+        "area": "evidencias",
+        "evidence": "Comunicado utilizado"
+      },
+      {
+        "id": "2.4",
+        "name": "Viabilizar participação",
+        "guide": "Organize tempo, acessibilidade e meios de participação para diferentes atividades e turnos.",
+        "area": "ciclo",
+        "evidence": "Estratégia de participação"
+      },
+      {
+        "id": "2.5",
+        "name": "Registrar consulta",
+        "guide": "Documente os mecanismos de consulta aos trabalhadores, inclusive CIPA quando existente, durante todo o processo.",
+        "area": "evidencias",
+        "evidence": "Registro de consulta sem identificação desnecessária"
+      }
+    ]
+  },
+  {
+    "name": "Identificar e avaliar",
+    "purpose": "Investigar perigos nas atividades reais e reunir informações suficientes.",
+    "basis": "NR-1, identificação e avaliação; NR-17, AEP e AET quando aplicável. Questionário não é obrigatório nem suficiente isoladamente.",
+    "example": "Em atendimento, a empresa investiga filas, metas, agressões de clientes, pausas e suporte disponível.",
+    "mistake": "Confundir ausência de respostas com ausência de perigo; usar o questionário como diagnóstico clínico.",
+    "outcome": "Fontes de informação documentadas e cobertura analisada.",
+    "activities": [
+      {
+        "id": "3.1",
+        "name": "Investigar trabalho real",
+        "guide": "Observe as atividades efetivamente realizadas, fontes de pressão, autonomia, relações, recursos e diferenças entre turnos.",
+        "area": "escuta",
+        "evidence": "Síntese de observação"
+      },
+      {
+        "id": "3.2",
+        "name": "Realizar escuta complementar",
+        "guide": "Selecione entrevistas, grupos focais ou outras fontes conforme necessidade. O roteiro de apoio inclui perguntas abertas e fatores protetores.",
+        "area": "escuta",
+        "evidence": "Síntese coletiva, sem nomes"
+      },
+      {
+        "id": "3.3",
+        "name": "Configurar e testar questionário",
+        "guide": "Quando utilizar COPSOQ, a empresa deve conferir instrumento, grupos, comunicação, período e teste separado da coleta oficial.",
+        "area": "ciclo",
+        "evidence": "Configuração e teste"
+      },
+      {
+        "id": "3.4",
+        "name": "Acompanhar coleta",
+        "guide": "Acompanhe adesão agregada e enviar lembretes sem coerção; avaliar barreiras de acesso e cobertura.",
+        "area": "ciclo",
+        "evidence": "Registro de adesão e providências"
+      },
+      {
+        "id": "3.5",
+        "name": "Conferir lacunas",
+        "guide": "Avalie grupos não contemplados e limitações dos dados, utilizando outras fontes quando necessário.",
+        "area": "resultados",
+        "evidence": "Registro de cobertura e limitações"
+      }
+    ]
+  },
+  {
+    "name": "Analisar e compreender",
+    "purpose": "Transformar informações em avaliação técnica fundamentada.",
+    "basis": "NR-1, 1.5.4.4.5.3: considerar exigências da atividade e eficácia das medidas ao graduar probabilidade de agravos ergonômicos.",
+    "example": "Exigências quantitativas desfavoráveis levam à investigação de metas, equipes, distribuição de demandas e controles; o resultado do questionário não determina sozinho o risco.",
+    "mistake": "Confundir semáforo COPSOQ com nível de risco ou atribuir causalidade clínica aos escores.",
+    "outcome": "Inventário fundamentado e integrado à AEP/GRO.",
+    "activities": [
+      {
+        "id": "4.1",
+        "name": "Interpretar dados quantitativos",
+        "guide": "Verifique participação, exclusões e limites de confidencialidade e interprete exposições e proteção conforme a versão do instrumento.",
+        "area": "resultados",
+        "evidence": "Resultados e limitações"
+      },
+      {
+        "id": "4.2",
+        "name": "Integrar escuta e observações",
+        "guide": "A empresa deve confrontar achados, divergências e hipóteses sobre fontes; verificar duração, frequência, intensidade e controles existentes.",
+        "area": "escuta",
+        "evidence": "Síntese de convergências e lacunas"
+      },
+      {
+        "id": "4.3",
+        "name": "Verificar ocorrências críticas",
+        "guide": "A empresa deve adotar encaminhamentos proporcionais diante de sinais de violência ou assédio, proteger contra retaliação e utilizar canais apropriados, sem investigar pessoas no dashboard.",
+        "area": "plano",
+        "evidence": "Registro coletivo de providências"
+      },
+      {
+        "id": "4.4",
+        "name": "Classificar riscos",
+        "guide": "A equipe competente deve fundamentar a classificação conforme critérios documentados e revisar tecnicamente quando necessário, preservando cálculo original e justificativa.",
+        "area": "inventario",
+        "evidence": "Classificação e justificativa"
+      },
+      {
+        "id": "4.5",
+        "name": "Validar inventário e documentação",
+        "guide": "Verifique perigos, fontes, grupos expostos, possíveis danos, exposição, controles e classificação; integrar resultados à AEP e ao PGR quando exigível.",
+        "area": "fiscal",
+        "evidence": "Inventário, AEP e critérios aplicáveis"
+      }
+    ]
+  },
+  {
+    "name": "Planejar a prevenção",
+    "purpose": "Selecionar medidas que atuem nas fontes e estabelecer responsabilidades.",
+    "basis": "NR-1, itens 1.4.1(g) e 1.5.5: ordem de prioridade, plano de ação e acompanhamento.",
+    "example": "Para sobrecarga, a empresa revisa metas e dimensionamento antes de considerar ações individuais complementares.",
+    "mistake": "Substituir mudanças organizacionais por palestras ou benefícios de bem-estar.",
+    "outcome": "Plano de ação aprovado, com indicadores e prazos.",
+    "activities": [
+      {
+        "id": "5.1",
+        "name": "Priorizar riscos",
+        "guide": "Considere classificação, número de expostos e urgência. Situações graves exigem resposta adequada sem aguardar o cronograma.",
+        "area": "inventario",
+        "evidence": "Prioridades fundamentadas"
+      },
+      {
+        "id": "5.2",
+        "name": "Escolher medidas",
+        "guide": "A empresa deve buscar eliminação ou controle na fonte, priorizar medidas coletivas e de organização do trabalho e consultar trabalhadores.",
+        "area": "plano",
+        "evidence": "Recomendações técnicas vinculadas ao risco"
+      },
+      {
+        "id": "5.3",
+        "name": "Definir execução",
+        "guide": "Estabeleça responsáveis, recursos, prazos e indicadores; distinguir recomendações técnicas de decisões assumidas.",
+        "area": "plano",
+        "evidence": "Plano de ação com responsáveis e prazos"
+      },
+      {
+        "id": "5.4",
+        "name": "Planejar eficácia",
+        "guide": "Defina linha de base, resultados esperados, método e data de verificação.",
+        "area": "v7monitor",
+        "evidence": "Critérios de eficácia"
+      },
+      {
+        "id": "5.5",
+        "name": "Aprovar e documentar",
+        "guide": "A empresa deve formalizar as medidas assumidas e integrar o plano à documentação ocupacional aplicável.",
+        "area": "fiscal",
+        "evidence": "Plano datado e aprovado"
+      }
+    ]
+  },
+  {
+    "name": "Implementar",
+    "purpose": "Executar as medidas assumidas e registrar sua realização.",
+    "basis": "NR-1, 1.5.5: implementação, acompanhamento e registro das medidas de prevenção.",
+    "example": "A empresa altera escalas e redistribui demandas, registra a mudança e comunica as equipes afetadas.",
+    "mistake": "Marcar uma medida concluída só porque foi planejada.",
+    "outcome": "Medidas implementadas e evidências vinculadas.",
+    "activities": [
+      {
+        "id": "6.1",
+        "name": "Realizar devolutiva",
+        "guide": "Informe resultados coletivos pertinentes e medidas assumidas, preservando a confidencialidade.",
+        "area": "plano",
+        "evidence": "Comunicado ou apresentação efetivamente utilizada"
+      },
+      {
+        "id": "6.2",
+        "name": "Executar medidas",
+        "guide": "A empresa deve disponibilizar recursos e acompanhar os responsáveis pelas intervenções.",
+        "area": "plano",
+        "evidence": "Registro de execução"
+      },
+      {
+        "id": "6.3",
+        "name": "Tratar impedimentos",
+        "guide": "A empresa deve analisar atrasos e registrar alterações justificadas, sem apagar a recomendação original.",
+        "area": "plano",
+        "evidence": "Registro de impedimentos e decisão"
+      },
+      {
+        "id": "6.4",
+        "name": "Registrar evidências",
+        "guide": "A empresa deve vincular documentos e registros existentes à medida correspondente.",
+        "area": "evidencias",
+        "evidence": "Evidência de execução"
+      }
+    ]
+  },
+  {
+    "name": "Monitorar",
+    "purpose": "Verificar se as medidas são mantidas e efetivamente controlam o risco.",
+    "basis": "NR-1, 1.5.5: acompanhamento das medidas e desempenho de SST.",
+    "example": "Após revisar metas, a empresa compara horas extras e percepção de sobrecarga; nenhum indicador isolado comprova causalidade.",
+    "mistake": "Confundir conclusão da ação com eficácia ou utilizar dados de saúde individuais.",
+    "outcome": "Eficácia avaliada e correções identificadas.",
+    "activities": [
+      {
+        "id": "7.1",
+        "name": "Acompanhar implementação",
+        "guide": "Confira prazos, continuidade dos controles e evidências.",
+        "area": "plano",
+        "evidence": "Situação das medidas"
+      },
+      {
+        "id": "7.2",
+        "name": "Comparar indicadores",
+        "guide": "Registre linha de base, resultado observado, contexto e periodicidade; usar indicadores coletivos pertinentes.",
+        "area": "v7monitor",
+        "evidence": "Registro comparativo"
+      },
+      {
+        "id": "7.3",
+        "name": "Consultar trabalhadores",
+        "guide": "Verifique se a mudança foi percebida e se as dificuldades permanecem, utilizando escuta adequada.",
+        "area": "escuta",
+        "evidence": "Síntese de consulta"
+      },
+      {
+        "id": "7.4",
+        "name": "Avaliar eficácia",
+        "guide": "A equipe responsável deve avaliar eficácia, incertezas e necessidade de reavaliação ou medidas adicionais.",
+        "area": "v7monitor",
+        "evidence": "Conclusão técnica fundamentada"
+      },
+      {
+        "id": "7.5",
+        "name": "Corrigir medidas",
+        "guide": "Revise intervenções insuficientes e atualizar o plano.",
+        "area": "plano",
+        "evidence": "Medida revisada"
+      }
+    ]
+  },
+  {
+    "name": "Revisar e melhorar",
+    "purpose": "Manter o gerenciamento atualizado e preservar o histórico.",
+    "basis": "NR-1, capítulo 1.5: revisão da avaliação nos prazos e eventos previstos; histórico do inventário por no mínimo 20 anos ou prazo específico aplicável.",
+    "example": "Uma mudança de sistema altera ritmo e autonomia; a empresa reavalia as atividades afetadas sem aguardar o ciclo regular.",
+    "mistake": "Encerrar a gestão depois da entrega do relatório.",
+    "outcome": "Inventário e plano atualizados, com continuidade planejada.",
+    "activities": [
+      {
+        "id": "8.1",
+        "name": "Verificar necessidade de revisão",
+        "guide": "Considere mudanças, inadequação de controles, acidentes ou doenças relacionadas ao trabalho, requisitos legais e prazos normativos aplicáveis.",
+        "area": "ciclo",
+        "evidence": "Registro do motivo e prazo de revisão"
+      },
+      {
+        "id": "8.2",
+        "name": "Comparar resultados",
+        "guide": "A empresa deve comparar ciclos compatíveis, observando diferenças de grupos, instrumento, cobertura e contexto.",
+        "area": "resultados",
+        "evidence": "Análise comparativa e limitações"
+      },
+      {
+        "id": "8.3",
+        "name": "Atualizar riscos e medidas",
+        "guide": "A empresa deve reavaliar perigos e atualizar inventário e plano quando necessário.",
+        "area": "inventario",
+        "evidence": "Inventário revisado"
+      },
+      {
+        "id": "8.4",
+        "name": "Preservar documentação",
+        "guide": "A empresa deve manter histórico, critérios, versões e documentos pertinentes disponíveis conforme requisitos aplicáveis.",
+        "area": "fiscal",
+        "evidence": "Documentação atualizada"
+      },
+      {
+        "id": "8.5",
+        "name": "Planejar continuidade",
+        "guide": "Defina próximos acompanhamentos, comunicar mudanças relevantes e registrar aprendizados.",
+        "area": "relatorio",
+        "evidence": "Relatório de acompanhamento e próximos passos"
+      }
+    ]
+  }
+]
