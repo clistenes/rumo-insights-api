@@ -142,14 +142,15 @@ type participation struct {
 }
 
 type assessmentView struct {
-	Participation *participation  `json:"participation,omitempty"`
-	Notice        string          `json:"notice,omitempty"`
-	Version       string          `json:"version,omitempty"`
-	Scopes        []scoredScope   `json:"scopes,omitempty"`
-	Actions       []actionView    `json:"actions,omitempty"`
-	Alternatives  []string        `json:"alternatives,omitempty"`
-	Release       map[string]bool `json:"release,omitempty"`
-	Reviews       []riskReview    `json:"reviews,omitempty"`
+	Inventory     []inventoryEntry `json:"inventory,omitempty"`
+	Participation *participation   `json:"participation,omitempty"`
+	Notice        string           `json:"notice,omitempty"`
+	Version       string           `json:"version,omitempty"`
+	Scopes        []scoredScope    `json:"scopes,omitempty"`
+	Actions       []actionView     `json:"actions,omitempty"`
+	Alternatives  []string         `json:"alternatives,omitempty"`
+	Release       map[string]bool  `json:"release,omitempty"`
+	Reviews       []riskReview     `json:"reviews,omitempty"`
 }
 
 func (api demoAPI) readAssessmentView(w http.ResponseWriter, r *http.Request) (assessmentView, error) {
@@ -202,6 +203,10 @@ func (api demoAPI) readAssessmentView(w http.ResponseWriter, r *http.Request) (a
 		}
 		if matrix {
 			view.Reviews, err = loadReviews(ctx, tx, ac.cycle, ac.reviewer)
+			if err != nil {
+				return err
+			}
+			view.Inventory, err = loadInventory(ctx, tx, ac.cycle, ac.reviewer)
 			if err != nil {
 				return err
 			}

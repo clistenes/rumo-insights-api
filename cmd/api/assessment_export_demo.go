@@ -20,10 +20,14 @@ var assessmentExtract = template.Must(template.New("extract").Parse(`<!doctype h
 <p>Prioridade 1 · prazo {{.Due}} · {{if .Completed}}Concluída{{else}}Pendente{{end}}</p>
 {{with .Responsible}}<p>Responsável: {{.}}</p>{{end}}{{with .Measure}}<p>Medida: {{.}}</p>{{end}}
 {{with .Protection}}<p>{{.}}</p>{{end}}{{range $origin,$count:=.Origins}}<p>{{$origin}}: {{$count}}</p>{{end}}</section>{{end}}
-{{range .View.Scopes}}<section><h2>{{.Name}}</h2><p>Base válida: {{.Base}}</p>
+{{range .View.Scopes}}{{$scope := .}}<section><h2>{{.Name}}</h2><p>Base válida: {{.Base}}</p>
 {{range .Reports}}<p>{{.Type}} · sob apuração</p>{{with .Protection}}<p>{{.}}</p>{{end}}{{range $origin,$count:=.Origins}}<p>{{$origin}}: {{$count}}</p>{{end}}{{end}}
 {{range .Indicators}}{{if or $.Technical .Domain (eq .Direction "exposicao")}}<p>{{.ID}} · {{.Name}} · {{.Class}} · base {{.Base}} · desfavorável {{.UnfavorablePercent}}%{{with .Mean}} · escore {{.}}{{end}}{{with .MeanSum}} · soma média {{.}}{{end}}</p>{{end}}{{end}}
-{{range .Risks}}<p>{{.Name}} · cálculo {{.Level}}{{if $.Technical}} · P {{.Probability}} × S {{.Severity}} · prevalência {{.Prevalence}}%{{end}}{{if .UnderReview}} · sob apuração{{end}}</p>{{end}}</section>{{end}}
+{{range .Risks}}{{$risk := .}}<p>{{.Name}} · cálculo {{.Level}}{{if $.Technical}} · P {{.Probability}} × S {{.Severity}} · prevalência {{.Prevalence}}%{{end}}{{if .UnderReview}} · sob apuração{{end}}</p>
+{{if $.Technical}}{{range $.View.Inventory}}{{if and (eq .Hazard $risk.Name) (eq .Sector $scope.ID)}}<h3>Caracterização · {{.Hazard}} · revisão {{.Revision}}</h3>
+<p>{{.Author}} · {{.At}}</p><dl>{{with .Fields}}<dt>Fonte</dt><dd>{{.Source}}</dd><dt>Circunstâncias</dt><dd>{{.Circumstances}}</dd>
+<dt>Atividades</dt><dd>{{.Activities}}</dd><dt>Grupos expostos</dt><dd>{{.Groups}}</dd><dt>Agravos potenciais</dt><dd>{{.Harm}}</dd>
+<dt>Controles existentes</dt><dd>{{.Controls}}</dd><dt>Referência de evidência</dt><dd>{{.Evidence}}</dd>{{end}}</dl>{{end}}{{end}}{{end}}{{end}}</section>{{end}}
 {{range .View.Reviews}}<p>Revisão {{.Revision}} · {{.Hazard}} · {{.ScopeName}} · {{.Level}} · {{.Author}}{{if $.Technical}} · {{.Source}} · {{.Justification}} · {{.Evidence}}{{end}}</p>{{end}}
 </html>`))
 

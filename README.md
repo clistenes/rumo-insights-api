@@ -103,4 +103,4 @@ docker compose exec -T -e RUMO_ACCEPTANCE_DB=1 api go test -count=1 -tags rumo_d
 
 A rota `/assessment/listening` do ciclo encerrado considera as respostas abertas e complementares da coleta, inclusive as de questionários excluídos da pontuação. Os temas automáticos são categorias neutras. Contagens distintas por pessoa, denominadores e complementos passam por proteção antes de sair da API. O perfil técnico salva uma síntese própria e registra quais fontes consultou. A cliente recebe somente a revisão atual liberada. O agrupamento é local e determinístico.
 
-Para reproduzir com credenciais e conteúdo fictícios, aplique a migração 0007, carregue as sementes das etapas 1 a 3 e execute `python3 -B tests/escuta_demo.py` com a API de desenvolvimento em execução.
+Para reproduzir com credenciais e conteúdo fictícios, aplique as migrações disponíveis, carregue as sementes das etapas 1 a 3 e execute `python3 -B tests/escuta_demo.py` com a API de desenvolvimento em execução.

@@ -73,17 +73,7 @@ func (api demoAPI) reviewRisk(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return err
 		}
-		var target *risk
-		for _, s := range calc.Scopes {
-			if s.ID == in.Sector {
-				for i := range s.Risks {
-					if s.Risks[i].Name == in.Hazard {
-						target = &s.Risks[i]
-						break
-					}
-				}
-			}
-		}
+		target := calc.hazard(in.Sector, in.Hazard)
 		if target == nil {
 			return pgx.ErrNoRows
 		}
@@ -105,12 +95,7 @@ func (api demoAPI) reviewRisk(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return err
 		}
-		_, err = tx.Exec(ctx, `UPDATE rumo.cycle_releases SET revoked_at=clock_timestamp() WHERE cycle_id=$1 AND kind='risk_matrix' AND revoked_at IS NULL`, ac.cycle)
-		if err != nil {
-			return err
-		}
-		// The client can read generic cycle history before a matrix is released.
-		return recordAssessmentEvent(ctx, tx, ac, "matrix.reviewed", json.RawMessage("{}"))
+		return withholdMatrix(ctx, tx, ac, "matrix.reviewed")
 	})
 	if err != nil {
 		assessmentFailure(w, err)

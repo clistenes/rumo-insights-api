@@ -75,6 +75,14 @@ O aceite HTTP com dados fictícios conferiu o denominador de pessoas que escreve
 
 O caderno técnico registra entrevistas, observações, grupos de discussão e análises documentais, inclusive temas emergentes. Um código de campo permite contar participantes distintos no próprio ciclo. Um documento fornece contexto, sem acrescentar pessoas. O aceite confirmou que a mesma pessoa em três fontes contou uma vez, que repetir um envio preservou uma nota e que a cliente e o RH não consultaram o caderno. Na base de campo, temas com cinco ou mais participantes e complemento protegido admitem síntese própria para a empresa toda. A equipe revisa e libera cada versão. A cliente recebe a síntese e as fontes autorizadas. Acrescentar uma nota retira a publicação anterior até nova revisão, inclusive quando a fonte é um documento. A base de campo permanece distinta da coleta anônima. O agrupamento contextual com IA e a homologação humana permanecem em aberto. O agrupamento por palavras-chave identifica menções e requer interpretação da equipe técnica.
 
+### Inventário e vínculo com a matriz — 03/12/2026
+
+Em cada perigo de um recorte autorizado, a equipe técnica registra fonte, circunstâncias, atividades, grupos expostos, agravos potenciais, controles e evidências. Cada revisão conserva a autoria e a data. A matriz e o inventário usam o mesmo cálculo e a mesma liberação. A caracterização alterada aguarda nova liberação da matriz. O extrato técnico usa a mesma projeção de dados da tela.
+
+O aceite HTTP conferiu as duas revisões no histórico técnico, a exibição da revisão vigente na cliente, a proteção do recorte, a preservação dos valores de P e S e os arquivos HTML antes e depois da liberação. No Firefox local, a revisão técnica abriu o caderno e a cliente visualizou a síntese de campo liberada sem acesso às notas. [Aceite do inventário](../tests/inventario_demo.py)
+
+O próximo marco da Jornada é registrar o levantamento preliminar antes da coleta e vinculá-lo ao inventário, às medidas preventivas e às execuções setoriais descritas na seção 6. O fornecedor de IA, a homologação independente do método e os documentos finais assinados seguem pendentes.
+
 ## 3. Empresa, pessoas e coleta
 
 **Cadastro e carteira.** Manter identificadores estáveis para empresa, unidade, setor, função, pessoa e ciclo. Versionar população elegível, abrangência, grupos de exposição opcionais e responsáveis. Avisar sobre sobreposição de grupos ou de ciclos. Contar a pessoa uma vez no agregado sem exigir lista nominal de trabalhadores para responder. Permitir reavaliação localizada e consulta ao histórico após renomeação, desativação ou transferência autorizada.
