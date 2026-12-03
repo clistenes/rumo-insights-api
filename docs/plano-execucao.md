@@ -147,6 +147,8 @@ A administradora da empresa seleciona os ciclos oficiais ou todos e recebe um pe
 
 No ensaio de retorno, um PostgreSQL vazio recebeu a empresa fictícia e uma API com outra identidade de emissão. A importação verificou a chave pública de origem, o manifesto, os limites do ZIP e cada hash, mostrou a prévia e preservou as duplicatas. A instalação recuperou o PDF técnico com os mesmos bytes e o painel com os agregados originais. Uma falha de gravação desfez o lote, e o destino permaneceu com zero submissões individuais. [Formato e ensaio de retorno](portabilidade.md)
 
+No T13 de contratação direta, a cliente teve 15 dias corridos de consulta e exportação, com extensão registrada pelo comercial. No atraso, o quinto dia bloqueou alterações e o décimo quinto restringiu o acesso aos relatórios assinados e ainda liberados. A regularização restabeleceu o acesso da sessão existente. As datas usam o calendário de Fortaleza. O exercício registra as regras da demonstração para revisão contratual. [Aceite de encerramento e atraso](../tests/encerramento_demo.py)
+
 ## 3. Empresa, pessoas e coleta
 
 **Cadastro e carteira.** Manter identificadores estáveis para empresa, unidade, setor, função, pessoa e ciclo. Versionar população elegível, abrangência, grupos de exposição opcionais e responsáveis. Avisar sobre sobreposição de grupos ou de ciclos. Contar a pessoa uma vez no agregado sem exigir lista nominal de trabalhadores para responder. Permitir reavaliação localizada e consulta ao histórico após renomeação, desativação ou transferência autorizada.

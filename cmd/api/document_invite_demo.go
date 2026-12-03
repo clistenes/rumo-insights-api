@@ -186,7 +186,7 @@ func activeInvite(ctx context.Context, tx pgx.Tx, id pgtype.UUID) (guestInvite, 
 		return inv, err
 	}
 	err = tx.QueryRow(ctx, `SELECT i.id,c.organization_id,i.revision,i.recipient FROM rumo.document_invitations i JOIN rumo.cycles c ON c.id=i.cycle_id
-        JOIN rumo.organizations o ON o.id=c.organization_id WHERE i.id=$1 AND i.revoked_at IS NULL AND i.expires_at>clock_timestamp() AND o.archived_at IS NULL
+        JOIN rumo.organizations o ON o.id=c.organization_id WHERE i.id=$1 AND rumo.contract_access(o.id) NOT IN ('signed_only','expired') AND i.revoked_at IS NULL AND i.expires_at>clock_timestamp() AND o.archived_at IS NULL
         AND i.revision=(SELECT max(revision) FROM rumo.document_selections WHERE cycle_id=i.cycle_id) FOR UPDATE OF i`, id).Scan(&inv.ID, &inv.Org, &inv.Revision, &inv.Email)
 	return inv, err
 }

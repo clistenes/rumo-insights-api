@@ -62,7 +62,7 @@ const surveyFrom = `
     FROM rumo_survey.invites i
     JOIN rumo.cycles c ON c.id=i.cycle_id AND c.organization_id=i.organization_id
     JOIN rumo.organizations o ON o.id=c.organization_id
-    WHERE i.token_digest=$1 AND i.revoked_at IS NULL AND o.archived_at IS NULL
+    WHERE i.token_digest=$1 AND rumo.contract_access(o.id) IN ('active','warning') AND i.revoked_at IS NULL AND o.archived_at IS NULL
         AND jsonb_typeof(c.scope_snapshot->'instrument'->'itens')='array'
         AND NOT EXISTS (SELECT 1 FROM rumo.cycles parent WHERE parent.id=c.test_for_cycle_id
             AND parent.status='scheduled' AND parent.scheduled_start_at<=clock_timestamp())

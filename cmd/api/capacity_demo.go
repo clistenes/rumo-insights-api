@@ -162,6 +162,13 @@ func reserveCycleCapacity(ctx context.Context, tx pgx.Tx, cycle pgtype.UUID) err
 	if err != nil || mode != "official" {
 		return err
 	}
+	var access string
+	if err = tx.QueryRow(ctx, `SELECT rumo.contract_access($1)`, org).Scan(&access); err != nil {
+		return err
+	}
+	if access != "active" && access != "warning" {
+		return cycleError("A situação contratual impede uma nova abertura.")
+	}
 	var contract pgtype.UUID
 	var basis, overage string
 	var revision, limit, registered int32

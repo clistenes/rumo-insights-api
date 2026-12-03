@@ -53,6 +53,11 @@ func mountDemo(ctx context.Context, r chi.Router, db *pgxpool.Pool, frontendOrig
 		r.Post("/survey/submissions", api.submitSurvey)
 		r.Group(func(r chi.Router) {
 			r.Use(api.authenticate)
+			r.Use(api.contractAccessGuard)
+			r.Get("/organizations/{id}/contract-access", api.contractAccess)
+			r.Post("/organizations/{id}/contract-access", api.changeContractAccess)
+			r.Get("/organizations/{id}/signed-documents", api.signedDocuments)
+			r.Get("/organizations/{id}/signed-documents/{cycleID}/{docID}/{format}", api.signedOriginal)
 			r.Get("/organizations/{id}/monitors", api.monitors)
 			r.With(api.requireModule("v7config")).Post("/organizations/{id}/cycles/{cycleID}/configure", api.configureCycle)
 			r.Post("/organizations/{id}/cycles/{cycleID}/monitor", api.changeMonitor)

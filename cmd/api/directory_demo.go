@@ -41,7 +41,7 @@ func (api demoAPI) directory(w http.ResponseWriter, r *http.Request) {
         SELECT (EXISTS(SELECT FROM administrator) OR `+commercialActor+`) AS commercial
     ), visible AS MATERIALIZED (
         SELECT o.id,o.name,o.document_number,EXISTS(SELECT FROM rumo.portfolio_assignments a WHERE a.client_id=o.id AND a.revoked_at IS NULL) AS partner
-        FROM rumo.organizations o WHERE o.kind='client' AND `+directoryVisible+`
+        FROM rumo.organizations o WHERE o.kind='client' AND ((SELECT commercial FROM managers) OR rumo.contract_access(o.id) NOT IN ('signed_only','expired')) AND `+directoryVisible+`
     ), scoped AS (
         SELECT v.*,EXISTS(SELECT FROM grants WHERE organization_id=v.id AND role_code='client_admin') AS owner,
           EXISTS(SELECT FROM grants WHERE organization_id=v.id AND role_code='cycle_reviewer') AS reviewer,
