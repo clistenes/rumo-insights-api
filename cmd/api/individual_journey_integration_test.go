@@ -135,3 +135,80 @@ func exerciseJourney(t *testing.T, db *pgxpool.Pool, router http.Handler, front,
 		t.Fatal("reabertura alterou a versão anterior")
 	}
 }
+
+func exerciseTeamJourney(t *testing.T, db *pgxpool.Pool, router http.Handler, issuer, front, org, cycle string, owner *http.Cookie, signIn func(string, bool, int) *http.Cookie) {
+	t.Helper()
+	subject := loginRandom()
+	var member string
+	if err := db.QueryRow(t.Context(), `WITH p AS (INSERT INTO rumo.people(organization_id,name) VALUES($1,'Integrante da Jornada') RETURNING id),
+        a AS (INSERT INTO rumo.accounts(person_id,identity_issuer,identity_subject) SELECT id,$2,$3 FROM p RETURNING id)
+        INSERT INTO rumo.access_grants(account_id,organization_id,role_code) SELECT id,$1,'journey_member' FROM a RETURNING account_id`, org, issuer, subject).Scan(&member); err != nil {
+		t.Fatal(err)
+	}
+	session := signIn(subject, false, 303)
+	client := "/auth/organizations/" + org
+	list := client + "/journeys"
+	journey := list + "/" + cycle
+	settings := client + "/dashboard/" + cycle + "/journey/permissions"
+	call := func(method, path, body string, cookie *http.Cookie, want int) string {
+		t.Helper()
+		w := individualRequest(router, method, path, front, body, cookie)
+		if w.Code != want {
+			t.Fatalf("%s %s: %d, esperava %d: %s", method, path, w.Code, want, w.Body)
+		}
+		return w.Body.String()
+	}
+	post := func(mode string, rev int, ids []string) {
+		t.Helper()
+		payload, err := json.Marshal(map[string]any{"mode": mode, "revision": rev, "accounts": ids, "activity": "1.1"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		call("POST", settings, string(payload), owner, 204)
+	}
+	if !strings.Contains(call("GET", list, "", session, 200), cycle) {
+		t.Fatal("o ciclo não aparece para o integrante")
+	}
+	if !strings.Contains(call("GET", settings, "", owner, 200), member) {
+		t.Fatal("integrante ausente na administração")
+	}
+	call("GET", settings, "", session, 404)
+	call("GET", client+"/dashboard/"+cycle+"/preliminary", "", session, 404)
+	payload := `{"activity":"1.1","status":"underway","revision":0}`
+	call("POST", journey+"/activities", payload, session, 404)
+	read := func(want bool) {
+		t.Helper()
+		var j struct {
+			Summary    any
+			Activities []struct {
+				ID       string
+				Editable bool
+			}
+		}
+		if err := json.Unmarshal([]byte(call("GET", journey, "", session, 200)), &j); err != nil || j.Summary != nil || len(j.Activities) != 1 || j.Activities[0].Editable != want {
+			t.Fatal("projeção indevida para o integrante", err)
+		}
+	}
+	read(false)
+	post("assigned", 0, []string{member})
+	read(true)
+	call("POST", journey+"/activities", payload, session, 204)
+	post("assigned", 1, []string{})
+	read(false)
+	payload = `{"activity":"1.1","status":"underway","revision":1,"note":"Acompanhamento"}`
+	call("POST", journey+"/activities", payload, session, 404)
+	post("all", 2, []string{})
+	read(true)
+	call("POST", journey+"/activities", payload, session, 204)
+	var author string
+	if err := db.QueryRow(t.Context(), `SELECT author_id FROM rumo.journey_updates WHERE cycle_id=$1 AND activity='1.1' AND revision=2`, cycle).Scan(&author); err != nil || author != member {
+		t.Fatal("autoria do integrante incorreta")
+	}
+	post("admin", 3, []string{})
+	read(false)
+	call("POST", journey+"/activities", payload, session, 404)
+	if _, err := db.Exec(t.Context(), `UPDATE rumo.access_grants SET revoked_at=now() WHERE organization_id=$1 AND account_id=$2`, org, member); err != nil {
+		t.Fatal(err)
+	}
+	call("GET", list, "", session, 401)
+}

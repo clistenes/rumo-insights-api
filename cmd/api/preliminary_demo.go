@@ -60,8 +60,7 @@ func (api demoAPI) withWorkingCycle(w http.ResponseWriter, r *http.Request, capa
                 ($4 IN ('read','journey_read','preliminary_read') AND status='closed' AND EXISTS(SELECT 1 FROM roles WHERE role_code='cycle_reviewer')) OR
                 (EXISTS(SELECT 1 FROM roles WHERE role_code='journey_member') AND EXISTS(
                     SELECT FROM rumo.journeys j WHERE j.cycle_id=$3 AND
-                    ($4='journey_read' OR ($4='journey_write' AND (j.edit_mode='all' OR
-                     (j.edit_mode='assigned' AND EXISTS(SELECT FROM rumo.journey_assignments d WHERE d.cycle_id=j.cycle_id AND d.activity=$5 AND d.account_id=$1))))))))
+                    ($4='journey_read' OR ($4='journey_write' AND rumo.journey_member_can_edit($3,$1,$5))))))
             `, ac.actor, org, cycle, string(capability), activity).Scan(&ac.client, &ac.planAdmin, &ac.partnerRead, &ac.partnerEdit)
 		if err != nil {
 			return err

@@ -187,6 +187,8 @@ Pela sessão individual da administração, já é possível iniciar a Jornada n
 
 O levantamento preliminar também está disponível para a sessão individual no Inventário. A atividade 1.4 abre as observações do ciclo e oferece retorno à tarefa. O [teste com identidade individual](../cmd/api/individual_journey_integration_test.go) registrou um perigo antes da coleta, repetiu o envio sem duplicar registro ou evento e recuperou autor e conteúdo em outro dispositivo simulado.
 
+Integrantes autenticados consultam as Jornadas iniciadas da empresa. A administração configura os três modos e os designados por atividade. O [aceite de permissões](../cmd/api/individual_journey_integration_test.go) usou contas distintas para trocar o modo, retirar a designação durante a sessão, conferir a autoria e verificar as restrições de acesso ao levantamento e ao resumo do comitê.
+
 ## 3. Empresa, pessoas e coleta
 
 **Cadastro e carteira.** Manter identificadores estáveis para empresa, unidade, setor, função, pessoa e ciclo. Versionar população elegível, abrangência, grupos de exposição opcionais e responsáveis. Avisar sobre sobreposição de grupos ou de ciclos. Contar a pessoa uma vez no agregado sem exigir lista nominal de trabalhadores para responder. Permitir reavaliação localizada e consulta ao histórico após renomeação, desativação ou transferência autorizada.

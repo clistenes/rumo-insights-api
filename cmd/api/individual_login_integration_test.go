@@ -250,6 +250,7 @@ func TestIndividualIdentityFlow(t *testing.T) {
 		t.Fatal("Jornada ou versão do resumo incorretas")
 	}
 	t.Run("andamento_da_jornada", func(t *testing.T) { exerciseJourney(t, pool, router, front, org, one, two) })
+	t.Run("designacoes_da_equipe", func(t *testing.T) { exerciseTeamJourney(t, pool, router, provider.URL, front, org, cycle, one, signIn) })
 	file := workspace + "/" + cycle + "/summary/" + summary
 	pdf := call("GET", file, front, one, 200)
 	content, err := io.ReadAll(pdf.Body)
