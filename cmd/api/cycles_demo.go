@@ -157,9 +157,9 @@ func (api demoAPI) createCycle(w http.ResponseWriter, r *http.Request) {
         SELECT s.id,x.eligible FROM jsonb_to_recordset($9::jsonb) AS x(id uuid,eligible integer)
         JOIN rumo.sectors s ON s.id=x.id WHERE s.organization_id=$2 AND s.archived_at IS NULL
     ), created AS (
-        INSERT INTO rumo.cycles (organization_id,instrument_version_id,name,purpose,eligible_count,response_deadline_at,matrix_size,settings)
+        INSERT INTO rumo.cycles (organization_id,instrument_version_id,name,purpose,eligible_count,response_deadline_at,matrix_size,settings,journey_edition)
         SELECT DISTINCT a.id, v.id, $3::text, $4::text, $5::integer, $6::timestamptz, $7::smallint,
-            jsonb_build_object('closingMessage',$8::text,'additionalQuestions',$10::jsonb)
+            jsonb_build_object('closingMessage',$8::text,'additionalQuestions',$10::jsonb),`+activeEdition+`
         FROM allowed a CROSS JOIN rumo.instrument_versions v JOIN rumo.instruments i ON i.id=v.instrument_id
         WHERE i.code='copsoq-ii-br-demo' AND v.version='V8.1.12-demo' AND v.published_at IS NOT NULL
             AND (SELECT count(*) FROM selected)=jsonb_array_length($9::jsonb)
@@ -365,9 +365,9 @@ func applyCycleAction(ctx context.Context, tx pgx.Tx, c cycleState, actor pgtype
 		if action == "test" {
 			var testID pgtype.UUID
 			err = tx.QueryRow(ctx, `INSERT INTO rumo.cycles (organization_id,instrument_version_id,name,purpose,
-                eligible_count,response_deadline_at,matrix_size,settings,mode,test_for_cycle_id)
+                eligible_count,response_deadline_at,matrix_size,settings,mode,test_for_cycle_id,journey_edition)
                 SELECT organization_id,instrument_version_id,name,purpose,eligible_count,response_deadline_at,
-                    matrix_size,settings,'test',id FROM rumo.cycles WHERE id=$1 RETURNING id`, c.ID).Scan(&testID)
+                    matrix_size,settings,'test',id,journey_edition FROM rumo.cycles WHERE id=$1 RETURNING id`, c.ID).Scan(&testID)
 			if err != nil {
 				return result, err
 			}

@@ -133,6 +133,8 @@ A administração configura os 26 módulos do catálogo V8, confere o rascunho p
 
 Os tutoriais operacionais têm busca e orientação em texto. O material técnico exige plano vigente e público autorizado. O T28 publicou uma orientação, manteve a versão anterior durante a edição, publicou a substituição técnica e a retirou de circulação. As referências públicas de vídeo são carregadas por escolha do leitor. O provedor privado de produção e o catálogo de gravações reais aguardam homologação. A regressão integrada após a publicação do catálogo modular passou nos 39 testes existentes. [Aceite dos tutoriais](../tests/ajuda_demo.py)
 
+No Firefox, a Beta abriu a orientação em texto de **Preparar uma avaliação**. A edição do roteiro segue a decisão DEC-17. Cada ciclo recebe a edição vigente na criação. Uma atualização normativa fictícia preservou no ciclo antigo as orientações e as atividades e passou a valer no ciclo novo. A migração do antigo exigiu parecer técnico favorável, justificativa da cliente e registro na trilha. A vigência e a aplicabilidade de normas reais exigem avaliação dos responsáveis. [Aceite das edições](../tests/edicoes_jornada_demo.py)
+
 ## 3. Empresa, pessoas e coleta
 
 **Cadastro e carteira.** Manter identificadores estáveis para empresa, unidade, setor, função, pessoa e ciclo. Versionar população elegível, abrangência, grupos de exposição opcionais e responsáveis. Avisar sobre sobreposição de grupos ou de ciclos. Contar a pessoa uma vez no agregado sem exigir lista nominal de trabalhadores para responder. Permitir reavaliação localizada e consulta ao histórico após renomeação, desativação ou transferência autorizada.
