@@ -109,6 +109,12 @@ Na conferência de recuperação de 03/12/2026, a restauração em outro Postgre
 
 O resumo para o comitê conserva a prévia e o PDF original a cada geração. O aceite verificou o texto, a paginação, as datas e a preservação do PDF após a mudança de coordenação.
 
+### Relatórios e devolutiva em desenvolvimento
+
+Os relatórios executivo e técnico percorrem rascunho, revisão, aprovação, assinatura com credencial fictícia e disponibilização da versão exata à cliente. Uma correção abre nova versão. A conferência de 03/12/2026 abriu o executivo de uma página e o técnico de sete páginas no Writer e em PDF. Os dois modelos respeitaram os cenários 5+3 e 5+5 de origens, a retirada de liberação e a guarda do original assinado. [Aceite editorial](../tests/relatorios_demo.py)
+
+Na devolutiva completa, resumida ou em texto, a empresa escolhe as medidas assumidas, edita a comunicação e confere a prévia antes de emitir os arquivos. O aceite comparou TXT, DOCX, PDF e PPTX com a seleção. O Impress abriu os 13 slides da devolutiva fictícia completa, com a medida escolhida e a mensagem de proteção. [Aceite da devolutiva](../tests/devolutiva_demo.py)
+
 ## 3. Empresa, pessoas e coleta
 
 **Cadastro e carteira.** Manter identificadores estáveis para empresa, unidade, setor, função, pessoa e ciclo. Versionar população elegível, abrangência, grupos de exposição opcionais e responsáveis. Avisar sobre sobreposição de grupos ou de ciclos. Contar a pessoa uma vez no agregado sem exigir lista nominal de trabalhadores para responder. Permitir reavaliação localizada e consulta ao histórico após renomeação, desativação ou transferência autorizada.

@@ -165,8 +165,18 @@ func makeReportContent(ctx context.Context, tx pgx.Tx, ac assessmentAccess, kind
 }
 
 func renderReport(doc reportContent, version int, signer, credential, at string) ([]documentFormat, error) {
+	stem := "relatorio-executivo"
+	if doc.Title == reportTitles["technical_report"] {
+		stem = "relatorio-tecnico"
+	}
+	stem += fmt.Sprintf("-v%d", version)
+	return renderNarrativeDocuments(doc, stem, "Rumo Insights · Relatórios", []string{
+		fmt.Sprintf("Versão %d · Assinatura em ambiente de demonstração · %s", version, at), "Responsável · " + signer + " · " + credential})
+}
+
+func renderNarrativeDocuments(doc reportContent, stem, header string, labels []string) ([]documentFormat, error) {
 	var pdf summaryPDF
-	if err := pdf.start("Rumo Insights · Relatórios"); err != nil {
+	if err := pdf.start(header); err != nil {
 		return nil, err
 	}
 	var word strings.Builder
@@ -194,8 +204,7 @@ func renderReport(doc reportContent, version int, signer, credential, at string)
 	if err := paragraph(doc.Title, true, 19); err != nil {
 		return nil, err
 	}
-	for _, s := range []string{doc.Organization + " · " + doc.Cycle, "Coleta efetiva · " + doc.Collection, "Método · " + doc.Method,
-		fmt.Sprintf("Versão %d · Assinatura em ambiente de demonstração · %s", version, at), "Responsável · " + signer + " · " + credential} {
+	for _, s := range append([]string{doc.Organization + " · " + doc.Cycle, "Coleta efetiva · " + doc.Collection, "Método · " + doc.Method}, labels...) {
 		if err := paragraph(s, false, 11); err != nil {
 			return nil, err
 		}
@@ -224,10 +233,5 @@ func renderReport(doc reportContent, version int, signer, credential, at string)
 	if _, err = pdf.pdf.WriteTo(&buffer); err != nil {
 		return nil, err
 	}
-	stem := "relatorio-executivo"
-	if doc.Title == reportTitles["technical_report"] {
-		stem = "relatorio-tecnico"
-	}
-	stem += fmt.Sprintf("-v%d", version)
 	return []documentFormat{{Key: "pdf", Name: stem + ".pdf", Media: "application/pdf", Bytes: buffer.Bytes()}, {Key: "docx", Name: stem + ".docx", Media: wordMime, Bytes: docx}}, nil
 }
