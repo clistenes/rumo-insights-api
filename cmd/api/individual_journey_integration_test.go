@@ -306,6 +306,47 @@ func exerciseJourney(t *testing.T, db *pgxpool.Pool, router http.Handler, front,
 		}
 	})
 
+	t.Run("resumos_do_programa", func(t *testing.T) {
+		var first, second string
+		if err := db.QueryRow(t.Context(), `SELECT gen_random_uuid(),gen_random_uuid()`).Scan(&first, &second); err != nil {
+			t.Fatal(err)
+		}
+		request("POST", "/coordinator", `{"coordinator":"Coordenação A","revision":0}`, one, 204)
+		issue := func(id string, c *http.Cookie) programSummary {
+			t.Helper()
+			var d programSummary
+			if err := json.Unmarshal(request("POST", "/summaries", `{"id":"`+id+`"}`, c, 200).Body.Bytes(), &d); err != nil {
+				t.Fatal(err)
+			}
+			return d
+		}
+		d := issue(first, one)
+		if d.Total != 41 || len(d.Activities) != 41 || d.Coordinator != "Coordenação A" {
+			t.Fatal("resumo divergente da Jornada")
+		}
+		pdf := func(id string) string {
+			t.Helper()
+			w := individualRequest(router, "GET", strings.TrimSuffix(path, "/journey")+"/summary/"+id, front, "", two)
+			if w.Code != 200 || !strings.HasPrefix(w.Body.String(), "%PDF-") {
+				t.Fatal("resumo PDF ausente")
+			}
+			return w.Body.String()
+		}
+		saved := pdf(first)
+		request("POST", "/coordinator", `{"coordinator":"Atribuição antiga","revision":0}`, two, 409)
+		request("POST", "/coordinator", `{"coordinator":"Coordenação B","revision":1}`, two, 204)
+		if issue(first, two).Coordinator != "Coordenação A" || issue(second, two).Coordinator != "Coordenação B" || pdf(first) != saved || pdf(second) == saved {
+			t.Fatal("repetição ou reemissão modificou o original")
+		}
+		var versions []struct{ ID, Author string }
+		if err := json.Unmarshal(request("GET", "/summaries", "", two, 200).Body.Bytes(), &versions); err != nil || len(versions) != 2 || versions[1].ID != first || versions[1].Author == "" {
+			t.Fatal("histórico de emissões divergente")
+		}
+		if !strings.Contains(request("GET", "/summaries/"+first, "", one, 200).Body.String(), "Coordenação A") {
+			t.Fatal("prévia histórica divergente do original")
+		}
+	})
+
 }
 
 func exerciseTeamJourney(t *testing.T, db *pgxpool.Pool, router http.Handler, issuer, front, org, cycle string, owner *http.Cookie, signIn func(string, bool, int) *http.Cookie) {

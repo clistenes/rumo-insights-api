@@ -16,7 +16,7 @@ const journeyTeamScope = `SELECT o.id FROM rumo.organizations o JOIN grants g ON
 
 const individualJourneySQL = accessSQL + `
     SELECT jsonb_build_object('id',c.id,'name',c.name,'started',j.started_at,'version',j.version,'showFarol',rumo.show_farol(c.organization_id),
-        'structureRevision',j.structure_revision,'stages',COALESCE((SELECT jsonb_agg(stage-'activities' ORDER BY n)
+        'coordinator',j.coordinator,'coordinationRevision',j.coordination_revision,'structureRevision',j.structure_revision,'stages',COALESCE((SELECT jsonb_agg(stage-'activities' ORDER BY n)
             FROM jsonb_array_elements(COALESCE(j.custom_stages,j.stages)) WITH ORDINALITY stages(stage,n)),'[]'),
         'accessRevision',j.access_revision,'canWrite',rumo.contract_access(c.organization_id) IN ('active','warning'),'next',s.next,'done',s.done,'total',s.total,'activities',COALESCE((SELECT jsonb_agg(jsonb_build_object(
             'editable',($4 OR rumo.journey_member_can_edit(c.id,$1,a->>'id')),'stage',stage->>'name','complementary',COALESCE((a->>'complementary')::boolean,false),'id',a->>'id','name',a->>'name','guide',a->>'guide','evidence',a->>'evidence','status',COALESCE(u.status,'pending'),
@@ -45,7 +45,7 @@ func (a individualLogin) scopedWorkspace(page string, team bool) http.HandlerFun
 		}
 		var org, cycle, summary, fileID pgtype.UUID
 		if org.Scan(chi.URLParam(r, "id")) != nil || page != "cycles" && cycle.Scan(chi.URLParam(r, "cycleID")) != nil ||
-			page == "file" && fileID.Scan(chi.URLParam(r, "fileID")) != nil || page == "summary" && summary.Scan(chi.URLParam(r, "summaryID")) != nil {
+			page == "file" && fileID.Scan(chi.URLParam(r, "fileID")) != nil || (page == "summary" || page == "summaryView") && summary.Scan(chi.URLParam(r, "summaryID")) != nil {
 			http.Error(w, "Identificador inválido.", 400)
 			return
 		}
@@ -62,6 +62,24 @@ func (a individualLogin) scopedWorkspace(page string, team bool) http.HandlerFun
 			}
 			if preference.Receive == nil {
 				http.Error(w, "Informe a preferência.", 400)
+				return
+			}
+		}
+		var coordinator programCoordinator
+		var generation struct{ ID pgtype.UUID }
+		if page == "coordinator" {
+			var ok bool
+			coordinator, ok = readProgramCoordinator(w, r)
+			if !ok {
+				return
+			}
+		}
+		if page == "generate" {
+			if !readLimitedJSON(w, r, &generation, 2048) {
+				return
+			}
+			if !generation.ID.Valid {
+				http.Error(w, "Identificador da geração inválido.", 400)
 				return
 			}
 		}
@@ -150,6 +168,21 @@ func (a individualLogin) scopedWorkspace(page string, team bool) http.HandlerFun
 				return err
 			case "preference":
 				return saveJourneyPreference(ctx, tx, ac, *preference.Receive)
+			case "coordinator":
+				return saveProgramCoordinator(ctx, tx, ac, coordinator)
+			case "generate":
+				var doc programSummary
+				if err = storeProgramSummary(ctx, tx, ac, generation.ID, &doc); err != nil {
+					return err
+				}
+				data, err = json.Marshal(doc)
+				return err
+			case "summaries":
+				return tx.QueryRow(ctx, `SELECT COALESCE(jsonb_agg(jsonb_build_object('id',s.id,'at',s.generated_at,'author',p.name)
+                    ORDER BY s.generated_at DESC,s.id DESC),'[]') FROM rumo.program_summaries s JOIN rumo.accounts a ON a.id=s.generated_by
+                    JOIN rumo.people p ON p.id=a.person_id WHERE s.organization_id=$1 AND s.cycle_id=$2`, org, cycle).Scan(&data)
+			case "summaryView":
+				return tx.QueryRow(ctx, `SELECT projection FROM rumo.program_summaries WHERE organization_id=$1 AND cycle_id=$2 AND id=$3`, org, cycle, summary).Scan(&data)
 			case "structure":
 				return saveJourneyStructure(ctx, tx, ac, structure)
 			case "start":
@@ -189,7 +222,7 @@ func (a individualLogin) scopedWorkspace(page string, team bool) http.HandlerFun
 			loginUnavailable(w)
 			return
 		}
-		if writing && page != "visit" {
+		if writing && page != "visit" && page != "generate" {
 			w.WriteHeader(http.StatusNoContent)
 			return
 		}

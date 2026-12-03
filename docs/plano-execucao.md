@@ -215,6 +215,8 @@ Em 03/12/2026, uma restauração lógica do banco fictício em outro PostgreSQL 
 
 O Painel individual e a Jornada da equipe mostram até três atualizações desde o acesso anterior da conta, com data e autoria. Duas consultas simultâneas na primeira sessão recuperaram as mesmas três atualizações. O segundo dispositivo recebeu apenas a alteração seguinte, e a preferência pessoal acompanhou a conta. O integrante da equipe consultou o andamento da atividade sem receber o evento do levantamento preliminar. [Aceite de atualizações entre acessos](../cmd/api/individual_journey_integration_test.go)
 
+O Painel individual permite identificar a coordenação do programa, emitir o resumo das atividades e consultar as versões anteriores com data e autoria. No teste, uma repetição recuperou a mesma versão, uma alteração da coordenação apareceu na emissão seguinte e o PDF da primeira emissão conservou os mesmos bytes. [Aceite dos resumos do programa](../cmd/api/individual_journey_integration_test.go)
+
 ## 3. Empresa, pessoas e coleta
 
 **Cadastro e carteira.** Manter identificadores estáveis para empresa, unidade, setor, função, pessoa e ciclo. Versionar população elegível, abrangência, grupos de exposição opcionais e responsáveis. Avisar sobre sobreposição de grupos ou de ciclos. Contar a pessoa uma vez no agregado sem exigir lista nominal de trabalhadores para responder. Permitir reavaliação localizada e consulta ao histórico após renomeação, desativação ou transferência autorizada.
