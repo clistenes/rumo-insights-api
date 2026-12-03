@@ -75,8 +75,20 @@ func (api demoAPI) libraryAccess(w http.ResponseWriter, r *http.Request, company
 }
 func (api demoAPI) libraryCatalog(w http.ResponseWriter, r *http.Request) {
 	var catalog json.RawMessage
-	err := api.db.QueryRow(r.Context(), `SELECT COALESCE(jsonb_agg(jsonb_build_object('id',c.public_id,'content',v.candidate) ORDER BY v.candidate->>'measure',c.public_id),'[]')
-        FROM rumo.library_contributions c`+latestContribution+` WHERE v.state='published'`).Scan(&catalog)
+	var company pgtype.UUID
+	if chi.URLParam(r, "id") != "" {
+		var ok bool
+		company, ok = routeID(w, r)
+		if !ok {
+			return
+		}
+	}
+	err := api.db.QueryRow(r.Context(), accessSQL+` SELECT COALESCE(jsonb_agg(jsonb_build_object('id',c.public_id,'content',v.candidate) ORDER BY v.candidate->>'measure',c.public_id),'[]')
+        FROM rumo.library_contributions c`+latestContribution+` WHERE v.state='published'
+        HAVING ($2::uuid IS NULL AND EXISTS(SELECT FROM grants g JOIN rumo.organizations o ON o.id=g.organization_id
+            WHERE o.kind='rumo' AND g.role_code='library_curator')) OR EXISTS(
+            SELECT FROM rumo.organizations o WHERE o.kind='client' AND ($2::uuid IS NULL OR o.id=$2) AND `+visibleOrganization+`
+            AND EXISTS(SELECT FROM rumo.company_menu(o.id,`+publishedMenu+`) WHERE code='v8library' AND available))`, actorID(r), company).Scan(&catalog)
 	writeOne(w, 200, catalog, err)
 }
 func (api demoAPI) libraryDesk(w http.ResponseWriter, r *http.Request) {

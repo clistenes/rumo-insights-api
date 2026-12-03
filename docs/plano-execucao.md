@@ -129,6 +129,8 @@ Na governança metodológica, a administração importa os originais, identifica
 
 Na contratação direta fictícia, a administração cadastra planos e registra condições de capacidade com vigência, motivo e histórico. O T23 abriu dois ciclos concorrentes para as dez últimas vagas e apenas um consumiu a reserva. O ciclo já autorizado continuou recebendo respostas. O aceite verificou os alertas únicos em 80%, 90% e 100%, a abertura agendada recusada, o aditivo para excedente e a assinatura por população ativa, que permite repetir a avaliação sem debitar a população outra vez. A demonstração usa configuração comercial local e não realiza cobranças. [Aceite de capacidade](../tests/capacidade_demo.py)
 
+A administração configura os 26 módulos do catálogo V8, confere o rascunho por empresa e publica ou restaura uma versão anterior. O aceite combinou filtro de plano e empresa, ocultação da Jornada, dependência do pulso e ordenação da biblioteca. Com a mesma sessão, a API passou a negar as rotas ocultas na requisição seguinte e voltou a autorizar após a restauração. O Firefox abriu a prévia administrativa e o menu efetivo da Beta. A configuração de catálogo inclui recursos ainda previstos na V8. [Aceite modular](../tests/modulos_demo.py)
+
 ## 3. Empresa, pessoas e coleta
 
 **Cadastro e carteira.** Manter identificadores estáveis para empresa, unidade, setor, função, pessoa e ciclo. Versionar população elegível, abrangência, grupos de exposição opcionais e responsáveis. Avisar sobre sobreposição de grupos ou de ciclos. Contar a pessoa uma vez no agregado sem exigir lista nominal de trabalhadores para responder. Permitir reavaliação localizada e consulta ao histórico após renomeação, desativação ou transferência autorizada.

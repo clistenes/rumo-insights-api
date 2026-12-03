@@ -85,7 +85,7 @@ func (api demoAPI) cycles(w http.ResponseWriter, r *http.Request) {
         SELECT COALESCE((SELECT jsonb_agg(to_jsonb(item) ORDER BY item."createdAt" DESC, item.id)
             FROM (
                 SELECT c.id, c.name, c.purpose, c.mode,
-                    CASE WHEN c.mode='official' AND EXISTS (SELECT 1 FROM allowed WHERE role_code='client_admin') THEN
+                    CASE WHEN c.mode='official' AND EXISTS (SELECT FROM rumo.company_menu($2,`+publishedMenu+`) WHERE code='v7journey' AND available) AND EXISTS (SELECT 1 FROM allowed WHERE role_code='client_admin') THEN
                         (SELECT jsonb_build_object('done',j.done,'total',j.total,'next',j.next)
                          FROM rumo.journey_summaries j WHERE j.cycle_id=c.id) END AS journey,
                     CASE WHEN c.mode='official' AND EXISTS(SELECT FROM allowed WHERE role_code='client_admin') THEN
@@ -103,7 +103,7 @@ func (api demoAPI) cycles(w http.ResponseWriter, r *http.Request) {
                         FROM rumo.cycle_monitors m JOIN rumo.accounts a ON a.id=m.account_id
                         JOIN rumo.people p ON p.id=a.person_id WHERE m.cycle_id=c.id AND m.revoked_at IS NULL),'[]'::jsonb)
                       ELSE '[]'::jsonb END AS monitors,
-                    CASE WHEN c.status='draft' AND EXISTS (SELECT 1 FROM allowed WHERE role_code='client_admin')
+                    CASE WHEN c.status='draft' AND EXISTS (SELECT FROM rumo.company_menu($2,`+publishedMenu+`) WHERE code='v7config' AND available) AND EXISTS (SELECT 1 FROM allowed WHERE role_code='client_admin')
                         THEN c.settings ELSE NULL END AS "draftSettings",
                     c.created_at AS "createdAt"
                 FROM rumo.cycles c WHERE c.organization_id = $2
