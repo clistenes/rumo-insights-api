@@ -3,7 +3,9 @@
 package main
 
 import (
+	"archive/zip"
 	"encoding/json"
+	"io"
 	"net/http"
 	"strings"
 	"testing"
@@ -107,7 +109,39 @@ func exerciseIndividualAssessment(t *testing.T, db *pgxpool.Pool, router http.Ha
 	if call("GET", actionPath+"/evidence", owner, nil, 200) != "Evidência do teste" {
 		t.Fatal("anexo divergente")
 	}
+	docs := root + "/dashboard/" + cycle + "/documents"
+	call("POST", docs+"/pathway", owner, map[string]any{"pathway": "pgr", "revision": 0}, 204)
+	var aep, annex string
+	if err := db.QueryRow(ctx, `SELECT gen_random_uuid(),gen_random_uuid()`).Scan(&aep, &annex); err != nil {
+		t.Fatal(err)
+	}
+	create := map[string]any{"id": annex, "pathwayRevision": 1}
+	call("POST", docs+"/inventory", owner, create, 409)
+	call("POST", docs+"/aep", owner, map[string]any{"id": aep, "pathwayRevision": 1, "title": "AEP de teste", "file": map[string]any{"name": "aep.txt", "data": []byte("Enquadramento fictício")}}, 204)
+	call("POST", docs+"/inventory", reviewer, create, 404)
+	call("POST", docs+"/inventory", owner, create, 204)
+	call("POST", docs+"/inventory", owner, create, 204)
+	for format, part := range map[string]string{"docx": "word/document.xml", "xlsx": "xl/worksheets/sheet1.xml"} {
+		raw := call("GET", docs+"/"+annex+"/"+format, owner, nil, 200)
+		z, err := zip.NewReader(strings.NewReader(raw), int64(len(raw)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		f, err := z.Open(part)
+		if err != nil {
+			t.Fatal(err)
+		}
+		xml, err := io.ReadAll(f)
+		f.Close()
+		if err != nil || !strings.Contains(string(xml), "Troca de turno") {
+			t.Fatalf("anexo %s sem a caracterização", format)
+		}
+	}
 	release(reviewer, "risk_matrix", false, 204)
+	call("GET", docs+"/"+annex+"/docx", owner, nil, 404)
+	if strings.Contains(call("GET", docs, owner, nil, 200), annex) {
+		t.Fatal("pasta ofereceu inventário retirado")
+	}
 	release(reviewer, "survey_results", false, 204)
 	if withhold := view(owner); len(withhold.Scopes) > 0 || withhold.Participation != nil || len(withhold.Inventory) > 0 {
 		t.Fatal("retirada manteve produção técnica acessível")

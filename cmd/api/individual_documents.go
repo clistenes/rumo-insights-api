@@ -45,7 +45,7 @@ func (a individualLogin) documents(page string) http.HandlerFunc {
 				os.Remove(archive.Name())
 			}
 		}()
-		var plan struct {
+		var generation struct {
 			ID              pgtype.UUID
 			PathwayRevision int
 		}
@@ -89,11 +89,11 @@ func (a individualLogin) documents(page string) http.HandlerFunc {
 			if !ok {
 				return
 			}
-		case "plan":
-			if !readLimitedJSON(w, r, &plan, 8192) {
+		case "plan", "inventory":
+			if !readLimitedJSON(w, r, &generation, 8192) {
 				return
 			}
-			if !plan.ID.Valid {
+			if !generation.ID.Valid {
 				http.Error(w, "Identificador inválido.", 400)
 				return
 			}
@@ -160,8 +160,11 @@ func (a individualLogin) documents(page string) http.HandlerFunc {
 				return storePathway(ctx, tx, ac, pathway)
 			case "aep":
 				return storeAEP(ctx, tx, ac, aep)
-			case "plan", "evidence":
+			case "plan", "evidence", "inventory":
 				module := "plano"
+				if page == "inventory" {
+					module = "inventario"
+				}
 				if page == "evidence" {
 					module = "evidencias"
 				}
@@ -175,7 +178,17 @@ func (a individualLogin) documents(page string) http.HandlerFunc {
 				if page == "evidence" {
 					return storeExecutionEvidence(ctx, tx, ac, evidence)
 				}
-				return emitPlanDocument(ctx, tx, ac, plan.ID, plan.PathwayRevision)
+				if page == "inventory" {
+					var current bool
+					if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 `+assessmentCycle+` AND c.id=$1)`, ac.cycle, ac.org, a.config.Issuer, nativeMethodVersion).Scan(&current); err != nil {
+						return err
+					}
+					if !current {
+						return pgx.ErrNoRows
+					}
+					return emitInventory(ctx, tx, ac, generation.ID, generation.PathwayRevision)
+				}
+				return emitPlanDocument(ctx, tx, ac, generation.ID, generation.PathwayRevision)
 			case "original":
 				return tx.QueryRow(ctx, `SELECT f.name,f.media_type,f.content FROM rumo.document_originals f JOIN rumo.cycle_documents d ON d.cycle_id=f.cycle_id AND d.id=f.document_id
                     WHERE d.organization_id=$1 AND d.cycle_id=$2 AND d.id=$3 AND f.format=$4 AND `+individualDocumentVisible, ac.org, ac.cycle, id, chi.URLParam(r, "format")).Scan(&f.Name, &f.Media, &f.Bytes)
@@ -183,12 +196,15 @@ func (a individualLogin) documents(page string) http.HandlerFunc {
 				return tx.QueryRow(ctx, `WITH paths AS (SELECT e.revision,e.pathway,e.grounds,p.name AS author,e.recorded_at AS at FROM rumo.document_pathways e
                     JOIN rumo.accounts a ON a.id=e.actor_id JOIN rumo.people p ON p.id=a.person_id WHERE e.organization_id=$1 AND e.cycle_id=$2)
                     SELECT jsonb_build_object('pathway',(SELECT to_jsonb(p) FROM paths p ORDER BY revision DESC LIMIT 1),'history',COALESCE((SELECT jsonb_agg(to_jsonb(p) ORDER BY revision DESC) FROM paths p),'[]'),
-                    'evidenceAvailable',EXISTS(SELECT FROM rumo.company_menu($1,`+publishedMenu+`) WHERE code='evidencias' AND available),'planAvailable',EXISTS(SELECT FROM rumo.company_menu($1,`+publishedMenu+`) WHERE code='plano' AND available),
+                    'inventoryAvailable',EXISTS(SELECT FROM rumo.cycles c JOIN rumo.native_method_editions e ON e.published_version=c.instrument_version_id
+                        WHERE c.id=$2 AND c.organization_id=$1 AND `+nativeAssessmentEdition+`)
+                        AND EXISTS(SELECT FROM rumo.cycle_releases WHERE cycle_id=$2 AND kind='risk_matrix' AND revoked_at IS NULL) AND
+                        EXISTS(SELECT FROM rumo.company_menu($1,`+publishedMenu+`) WHERE code='inventario' AND available),'evidenceAvailable',EXISTS(SELECT FROM rumo.company_menu($1,`+publishedMenu+`) WHERE code='evidencias' AND available),'planAvailable',EXISTS(SELECT FROM rumo.company_menu($1,`+publishedMenu+`) WHERE code='plano' AND available),
                     'documents',COALESCE((SELECT jsonb_agg(jsonb_build_object('id',d.id,'title',d.title,'kind',d.kind,'version',d.version,'pathwayRevision',d.pathway_revision,
                         'author',p.name,'at',d.created_at,'plan',CASE WHEN d.kind='plan' THEN d.projection END,'formats',(SELECT jsonb_agg(jsonb_build_object('format',f.format,'name',f.name,'size',octet_length(f.content),'sha256',f.sha256) ORDER BY f.format)
                         FROM rumo.document_originals f WHERE f.cycle_id=d.cycle_id AND f.document_id=d.id)) ORDER BY d.created_at DESC,d.id)
                         FROM rumo.cycle_documents d JOIN rumo.accounts a ON a.id=d.author_id JOIN rumo.people p ON p.id=a.person_id
-                        WHERE d.organization_id=$1 AND d.cycle_id=$2 AND `+individualDocumentVisible+`),'[]'))`, ac.org, ac.cycle).Scan(&data)
+                        WHERE d.organization_id=$1 AND d.cycle_id=$2 AND `+individualDocumentVisible+`),'[]'))`, ac.org, ac.cycle, a.config.Issuer, nativeMethodVersion).Scan(&data)
 			}
 			return pgx.ErrNoRows
 		})

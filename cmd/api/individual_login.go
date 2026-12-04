@@ -137,6 +137,7 @@ func configureLogin(ctx context.Context, r chi.Router, db *pgxpool.Pool, c login
 		r.Post("/organizations/{id}/dashboard/{cycleID}/documents/pathway", login.documents("pathway"))
 		r.Post("/organizations/{id}/dashboard/{cycleID}/documents/evidence", login.documents("evidence"))
 		r.Post("/organizations/{id}/dashboard/{cycleID}/documents/aep", login.documents("aep"))
+		r.Post("/organizations/{id}/dashboard/{cycleID}/documents/inventory", login.documents("inventory"))
 		r.Post("/organizations/{id}/dashboard/{cycleID}/documents/plan", login.documents("plan"))
 		r.Get("/organizations/{id}/cycles/preparation", login.cycleDraft)
 		assessmentHTTP{authorize: login.assessmentAccessFor}.routes(r)

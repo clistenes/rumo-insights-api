@@ -15,9 +15,10 @@ const assessmentRoles = `, roles AS (
     WHERE o.id=$2 AND o.kind='client' AND o.archived_at IS NULL AND g.role_code IN ('client_admin','cycle_reviewer')
 )`
 const assessmentModules = ` (SELECT count(*)=2 FROM rumo.company_menu($2,` + publishedMenu + `) WHERE code IN ('resultados','inventario') AND available)`
-const assessmentCycle = ` FROM rumo.cycles c JOIN rumo.native_method_editions e ON e.published_version=c.instrument_version_id
-    WHERE c.organization_id=$2 AND e.issuer=$3 AND c.mode='official' AND c.status='closed'
+const nativeAssessmentEdition = `e.issuer=$3 AND c.mode='official' AND c.status='closed'
         AND c.scope_snapshot->>'method'=$4 AND c.scope_snapshot->'instrument'->>'packageDigest'=e.package_digest`
+const assessmentCycle = ` FROM rumo.cycles c JOIN rumo.native_method_editions e ON e.published_version=c.instrument_version_id
+    WHERE c.organization_id=$2 AND ` + nativeAssessmentEdition
 
 func (a individualLogin) assessments(w http.ResponseWriter, r *http.Request) {
 	cookie, err := r.Cookie(sessionCookie)
