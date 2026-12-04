@@ -36,6 +36,9 @@ func exerciseIndividualCommercial(t *testing.T, db *pgxpool.Pool, call func(stri
 		return signIn(subject, true, 303)
 	}
 	admin, finance := login("rumo_admin"), login("finance")
+	t.Run("biblioteca", func(t *testing.T) {
+		exerciseIndividualLibrary(t, db, call, org, foreign, owner, login("library_curator"), finance)
+	})
 	const directory = "/auth/commercial/organizations"
 	registration := map[string]any{"id": company, "kind": "client", "name": "Nova cliente de capacidade"}
 	call("POST", directory, finance, registration, 404)

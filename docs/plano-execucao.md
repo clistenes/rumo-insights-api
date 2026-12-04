@@ -251,6 +251,8 @@ No [aceite de avisos individuais](../cmd/api/individual_notices_integration_test
 
 O diretório por conta individual respeita a carteira e sua revogação. O [aceite de diretório e auditoria](../cmd/api/individual_commercial_integration_test.go) conferiu as 14 participações oficiais na visão da empresa, a restrição dos totais para o financeiro e a exportação dos eventos comerciais filtrados em CSV e PDF.
 
+Na [biblioteca com login individual](../cmd/api/individual_library_integration_test.go), a empresa confere o texto e autoriza seu envio. A curadoria trabalha na mesma instalação. Alterações materiais exigem nova autorização. O catálogo apresenta apenas o identificador público e o texto revisado, e o pedido de remoção retira a publicação do catálogo.
+
 ## 3. Empresa, pessoas e coleta
 
 **Cadastro e carteira.** Manter identificadores estáveis para empresa, unidade, setor, função, pessoa e ciclo. Versionar população elegível, abrangência, grupos de exposição opcionais e responsáveis. Avisar sobre sobreposição de grupos ou de ciclos. Contar a pessoa uma vez no agregado sem exigir lista nominal de trabalhadores para responder. Permitir reavaliação localizada e consulta ao histórico após renomeação, desativação ou transferência autorizada.
