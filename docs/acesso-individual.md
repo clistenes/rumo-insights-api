@@ -12,6 +12,8 @@ A API oferece login por código de autorização com PKCE S256. O navegador reto
 
 ## Ciclo de vida
 
+Para publicar tutoriais técnicos em vídeo, configure `RUMO_PRIVATE_MEDIA_HOST` com o nome do servidor HTTPS que controla o acesso aos arquivos. A ajuda também aceita transcrições. Na carteira, o acesso cadastral permite consultar as orientações operacionais. A consulta ao conteúdo técnico requer leitura ou edição técnica e um plano que inclua o material.
+
 O pedido de login expira em cinco minutos e vale uma vez, no navegador que iniciou o fluxo. A sessão local expira após oito horas ou trinta minutos sem atividade autenticada. Os botões de saída permitem encerrar o acesso neste dispositivo ou em todos os dispositivos da conta. A desativação ou troca de identidade da conta também invalida as sessões existentes. Login e saídas explícitas têm registro de auditoria.
 
 A concessão de administração de um projeto do Plano a um integrante também exige autenticação com MFA. A conta básica acompanha os projetos aos quais foi vinculada ou em que responde por execuções.

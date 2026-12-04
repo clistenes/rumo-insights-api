@@ -93,6 +93,10 @@ func (api accountDesk) companyHelp(w http.ResponseWriter, r *http.Request) {
         FROM rumo.published_help h JOIN rumo.help_articles item ON item.id=h.article_id
             JOIN rumo.accounts creator ON creator.id=item.created_by AND creator.identity_issuer=$3 JOIN modules m ON m.code=h.module_code AND m.available
         WHERE (h.audience='all' OR EXISTS(SELECT FROM roles WHERE role_code=h.audience))
+        AND (h.category='operational' OR EXISTS(SELECT FROM grants WHERE organization_id=$2 AND role_code IN
+            ('client_admin','client_monitor','cycle_reviewer','effect_reviewer','journey_member','plan_member'))
+            OR EXISTS(SELECT FROM partner_scope WHERE client_id=$2 AND access_mode IN ('read','edit'))
+            OR (EXISTS(SELECT FROM administrator) AND NOT EXISTS(SELECT FROM portfolio WHERE white_label)))
         AND (h.partner_id IS NULL OR EXISTS(SELECT FROM portfolio p WHERE p.partner_id=h.partner_id))
         AND (h.plan_id IS NULL OR EXISTS(SELECT FROM rumo.capacity_contracts c JOIN rumo.current_capacity_terms t ON t.contract_id=c.id
             WHERE c.organization_id=$2 AND t.plan_id=h.plan_id AND `+commercialDay+` BETWEEN t.starts_on AND t.ends_on))

@@ -31,6 +31,28 @@ func exerciseIndividualPartner(t *testing.T, db *pgxpool.Pool, call func(string,
 	}
 	_, manager := login("partner_admin")
 	id, staff := login("partner_consultant")
+	help := "/auth/organizations/" + org + "/help"
+	var operational, technical string
+	if err := db.QueryRow(ctx, `WITH articles AS (INSERT INTO rumo.help_articles(id,created_by)
+            VALUES(gen_random_uuid(),$1),(gen_random_uuid(),$1) RETURNING id),
+        material AS (SELECT id,row_number() OVER (ORDER BY id) AS n FROM articles),
+        terms AS (SELECT t.plan_id FROM rumo.capacity_contracts c JOIN rumo.current_capacity_terms t ON t.contract_id=c.id WHERE c.organization_id=$2),
+        published AS (INSERT INTO rumo.help_revisions(article_id,revision,state,category,plan_id,module_code,audience,partner_id,content,author_id)
+            SELECT id,1,'published',CASE WHEN n=1 THEN 'operational' ELSE 'technical' END,
+                CASE WHEN n=2 THEN terms.plan_id END,'ciclo','all',$3,'{"title":"Material da carteira"}',$1 FROM material,terms
+            RETURNING article_id,category)
+        SELECT (SELECT article_id FROM published WHERE category='operational'),(SELECT article_id FROM published WHERE category='technical')`, id, org, partner).Scan(&operational, &technical); err != nil {
+		t.Fatal(err)
+	}
+	checkHelp := func(who *http.Cookie, allowTechnical bool) {
+		t.Helper()
+		body := call("GET", help, who, nil, 200)
+		if !strings.Contains(body, operational) || strings.Contains(body, technical) != allowTechnical {
+			t.Fatal("tutoriais divergentes da permissão na carteira")
+		}
+	}
+	checkHelp(manager, false)
+	call("GET", help, staff, nil, 404)
 	portfolio := "/auth/partner/portfolio"
 	assigned := "/auth/partner/clients"
 	list := "/auth/organizations/" + org + "/assessments"
@@ -56,6 +78,7 @@ func exerciseIndividualPartner(t *testing.T, db *pgxpool.Pool, call func(string,
 		t.Fatal("empresa de marca própria visível sem atribuição")
 	}
 	seat("directory", 0)
+	checkHelp(staff, false)
 	card := call("GET", "/auth/directory?q="+org, staff, nil, 200)
 	if !strings.Contains(card, org) || strings.Contains(card, `"completed":14`) {
 		t.Fatal("projeção cadastral incorreta")
@@ -66,6 +89,7 @@ func exerciseIndividualPartner(t *testing.T, db *pgxpool.Pool, call func(string,
 	call("GET", list, staff, nil, 404)
 	call("GET", path, staff, nil, 404)
 	seat("read", 1)
+	checkHelp(staff, true)
 	if !strings.Contains(call("GET", list, staff, nil, 200), cycle) {
 		t.Fatal("ciclo atribuído ausente")
 	}
@@ -79,6 +103,7 @@ func exerciseIndividualPartner(t *testing.T, db *pgxpool.Pool, call func(string,
 	requests := "/auth/organizations/" + org + "/cycle-requests"
 	call("GET", requests, staff, nil, 404)
 	seat("edit", 2)
+	checkHelp(staff, true)
 	form := map[string]any{"id": other, "assignment": assignment}
 	call("POST", requests, staff, form, 202)
 	call("POST", requests, staff, form, 202)
@@ -96,6 +121,7 @@ func exerciseIndividualPartner(t *testing.T, db *pgxpool.Pool, call func(string,
 	call("GET", path+"/listening/fieldwork", staff, nil, 404)
 	call("GET", strings.TrimSuffix(path, "/assessment")+"/reports", staff, nil, 404)
 	seat("revoked", 3)
+	call("GET", help, staff, nil, 404)
 	if strings.Contains(call("GET", "/auth/directory?q="+org, staff, nil, 200), org) {
 		t.Fatal("a revogação manteve a empresa no diretório")
 	}
