@@ -98,7 +98,7 @@ func (api accountDesk) libraryCatalog(w http.ResponseWriter, r *http.Request) {
             ORDER BY v.candidate->>'measure',c.public_id),'[]') FROM rumo.library_contributions c
             JOIN rumo.accounts a ON a.id=c.representative_id `+latestContribution+` WHERE a.identity_issuer=$3 AND v.state='published'
             HAVING ($2::uuid IS NULL AND `+curatorAccess+`) OR EXISTS(SELECT FROM rumo.organizations o WHERE o.kind='client'
-                AND ($2::uuid IS NULL OR o.id=$2) AND `+visibleOrganization+`
+                AND ($2::uuid IS NULL OR o.id=$2) AND (`+visibleOrganization+` OR (o.archived_at IS NULL AND EXISTS(SELECT FROM grants g WHERE g.organization_id=o.id AND g.role_code='effect_reviewer')))
                 AND ($4 OR rumo.organization_in_issuer(o.id,$3)) AND rumo.contract_access(o.id) IN ('active','warning','read_only','export')
                 AND EXISTS(SELECT FROM rumo.company_menu(o.id,`+publishedMenu+`) WHERE code='v8library' AND available))`, actor, company, api.issuer, api.demo).Scan(&catalog)
 	})

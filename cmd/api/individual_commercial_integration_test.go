@@ -70,6 +70,9 @@ func exerciseIndividualCommercial(t *testing.T, db *pgxpool.Pool, call func(stri
 	if err := json.Unmarshal([]byte(call("GET", capPath, finance, nil, 200)), &caps); err != nil || len(caps) != 1 || len(caps[0].Terms) != 2 || caps[0].Terms[0].Limit != 18 {
 		t.Fatal("histórico da capacidade divergente")
 	}
+	t.Run("tutoriais", func(t *testing.T) {
+		exerciseIndividualHelp(t, db, call, org, company, foreign, plan.ID, owner, admin, finance)
+	})
 	t.Run("avisos_e_destinatarios", func(t *testing.T) {
 		exerciseIndividualNotices(t, db, call, issuer, company, contract, today, finance, signIn)
 	})

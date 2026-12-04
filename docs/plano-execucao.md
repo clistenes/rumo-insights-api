@@ -255,6 +255,8 @@ Na [biblioteca com login individual](../cmd/api/individual_library_integration_t
 
 A [configuração de módulos por instalação](../cmd/api/individual_menu_integration_test.go) separa rascunho, prévia e publicação. O aceite confere a dependência entre monitoramento e pulso, o bloqueio na mesma sessão e a restauração da publicação anterior. O histórico da demonstração permanece em seu próprio escopo.
 
+O [aceite de tutoriais com conta individual](../cmd/api/individual_help_integration_test.go) verificou a orientação operacional, a transcrição técnica disponível pelo plano, a continuidade da versão publicada durante a edição e a retirada de circulação. A tentativa de editar um material de outro emissor foi recusada.
+
 ## 3. Empresa, pessoas e coleta
 
 **Cadastro e carteira.** Manter identificadores estáveis para empresa, unidade, setor, função, pessoa e ciclo. Versionar população elegível, abrangência, grupos de exposição opcionais e responsáveis. Avisar sobre sobreposição de grupos ou de ciclos. Contar a pessoa uma vez no agregado sem exigir lista nominal de trabalhadores para responder. Permitir reavaliação localizada e consulta ao histórico após renomeação, desativação ou transferência autorizada.
