@@ -194,9 +194,7 @@ func mountDemo(ctx context.Context, r chi.Router, db *pgxpool.Pool, frontendOrig
 			r.Get("/portfolio/transfers", api.incomingTransfers)
 			r.Get("/portfolio/transfers/{transferID}/authorization", api.transferAuthorization)
 			r.Post("/portfolio/transfers/{transferID}/decision", api.decideTransfer)
-			r.Get("/partner/portfolio", api.partnerDirectory)
-			r.Post("/partner/portfolio", api.addPartnerClient)
-			r.Post("/partner/portfolio/{assignment}", api.changePartnerAccess)
+			api.accountDesk().partnerRoutes(r)
 			r.Get("/portfolio", api.portfolio)
 			r.Post("/portfolio", api.assign)
 			r.Post("/portfolio/{id}/revoke", api.revoke)
@@ -490,15 +488,6 @@ func (api demoAPI) revoke(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
-}
-
-func routeID(w http.ResponseWriter, r *http.Request) (pgtype.UUID, bool) {
-	var id pgtype.UUID
-	if err := id.Scan(chi.URLParam(r, "id")); err != nil {
-		http.Error(w, "Identificador inválido.", http.StatusBadRequest)
-		return id, false
-	}
-	return id, true
 }
 
 func writeRows[T any](w http.ResponseWriter, rows pgx.Rows, err error) {

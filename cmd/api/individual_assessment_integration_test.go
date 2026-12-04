@@ -156,6 +156,9 @@ func exerciseIndividualAssessment(t *testing.T, db *pgxpool.Pool, router http.Ha
 	if strings.Contains(call("GET", path+"/export/tecnico", owner, nil, 200), "Troca de turno") {
 		t.Fatal("extrato expôs matriz retirada")
 	}
+	t.Run("carteira_e_acesso_entre_empresas", func(t *testing.T) {
+		exerciseIndividualPartner(t, db, call, issuer, org, cycle, path, owner, signIn, risk.Name, fields)
+	})
 	t.Run("escuta_reservada", func(t *testing.T) { exerciseIndividualListening(t, call, path, reviewer, owner) })
 	if _, err := db.Exec(ctx, `UPDATE rumo.access_grants SET revoked_at=now() WHERE account_id=$1`, reviewerID); err != nil {
 		t.Fatal(err)

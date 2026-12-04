@@ -14,6 +14,8 @@ const assessmentRoles = `, roles AS (
     SELECT g.role_code FROM grants g JOIN rumo.organizations o ON o.id=g.organization_id
     WHERE o.id=$2 AND o.kind='client' AND o.archived_at IS NULL AND g.role_code IN ('client_admin','cycle_reviewer')
 )`
+const partnerAssessmentRead = `EXISTS(SELECT FROM partner_scope WHERE client_id=$2 AND access_mode IN ('read','edit'))`
+const partnerAssessmentEdit = `EXISTS(SELECT FROM partner_scope WHERE client_id=$2 AND access_mode='edit')`
 const assessmentModules = ` (SELECT count(*)=2 FROM rumo.company_menu($2,` + publishedMenu + `) WHERE code IN ('resultados','inventario') AND available)`
 const nativeAssessmentEdition = `e.issuer=$3 AND c.mode='official' AND c.status='closed'
         AND c.scope_snapshot->>'method'=$4 AND c.scope_snapshot->'instrument'->>'packageDigest'=e.package_digest`
@@ -42,7 +44,7 @@ func (a individualLogin) assessments(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		return tx.QueryRow(ctx, accessSQL+assessmentRoles+` SELECT COALESCE((SELECT jsonb_agg(jsonb_build_object('id',c.id,'name',c.name,'reports',(SELECT label FROM rumo.company_menu($2,`+publishedMenu+`) WHERE code='relatorio' AND available),'listening',(SELECT label FROM rumo.company_menu($2,`+publishedMenu+`) WHERE code='escuta' AND available),'canWrite',rumo.contract_access($2) IN ('active','warning')) ORDER BY c.closed_at DESC,c.id)`+assessmentCycle+`),'[]')
-            WHERE EXISTS(SELECT FROM roles) AND rumo.contract_access($2) IN ('active','warning','read_only','export') AND `+assessmentModules, p.Account, org, a.config.Issuer, nativeMethodVersion).Scan(&cycles)
+            WHERE (EXISTS(SELECT FROM roles) OR `+partnerAssessmentRead+`) AND rumo.contract_access($2) IN ('active','warning','read_only','export') AND `+assessmentModules, p.Account, org, a.config.Issuer, nativeMethodVersion).Scan(&cycles)
 	})
 	if err != nil {
 		assessmentFailure(w, err)
@@ -51,7 +53,7 @@ func (a individualLogin) assessments(w http.ResponseWriter, r *http.Request) {
 	writeOne(w, 200, cycles, nil)
 }
 
-func (a individualLogin) assessmentAccessFor(w http.ResponseWriter, r *http.Request, _ bool, fn func(pgx.Tx, assessmentAccess) error) error {
+func (a individualLogin) assessmentAccessFor(w http.ResponseWriter, r *http.Request, partners bool, fn func(pgx.Tx, assessmentAccess) error) error {
 	cookie, err := r.Cookie(sessionCookie)
 	if err != nil || !validLoginToken(cookie.Value) {
 		return errIndividualSession
@@ -71,9 +73,9 @@ func (a individualLogin) assessmentAccessFor(w http.ResponseWriter, r *http.Requ
 		}
 		ac.actor = p.Account
 		err = tx.QueryRow(ctx, accessSQL+assessmentRoles+` SELECT EXISTS(SELECT FROM roles WHERE role_code='cycle_reviewer'),
-            EXISTS(SELECT FROM roles WHERE role_code='client_admin')`+assessmentCycle+` AND c.id=$5 AND EXISTS(SELECT FROM roles)
+            EXISTS(SELECT FROM roles WHERE role_code='client_admin'),$7 AND `+partnerAssessmentRead+`,$7 AND `+partnerAssessmentEdit+assessmentCycle+` AND c.id=$5 AND (EXISTS(SELECT FROM roles) OR $7 AND `+partnerAssessmentRead+`)
             AND rumo.contract_access($2) IN ('active','warning','read_only','export') AND (NOT $6 OR rumo.contract_access($2) IN ('active','warning'))
-            AND `+assessmentModules+` FOR UPDATE OF c`, ac.actor, ac.org, a.config.Issuer, nativeMethodVersion, ac.cycle, r.Method == http.MethodPost).Scan(&ac.reviewer, &ac.client)
+            AND `+assessmentModules+` FOR UPDATE OF c`, ac.actor, ac.org, a.config.Issuer, nativeMethodVersion, ac.cycle, r.Method == http.MethodPost, partners).Scan(&ac.reviewer, &ac.client, &ac.partnerRead, &ac.partnerEdit)
 		if err != nil {
 			return err
 		}

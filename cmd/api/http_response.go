@@ -3,8 +3,10 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
 	"log"
 	"net/http"
 )
@@ -35,6 +37,8 @@ func cycleFailure(w http.ResponseWriter, err error) {
 func apiError(w http.ResponseWriter, err error) {
 	var dbError *pgconn.PgError
 	switch {
+	case errors.Is(err, errIndividualSession):
+		authFailure(w)
 	case errors.Is(err, pgx.ErrNoRows):
 		http.Error(w, "Recurso indisponível para este perfil.", http.StatusNotFound)
 	case errors.As(err, &dbError) && dbError.Code == "23505":
@@ -43,4 +47,13 @@ func apiError(w http.ResponseWriter, err error) {
 		log.Printf("database operation failed (%T)", err)
 		http.Error(w, "Não foi possível concluir a operação.", http.StatusInternalServerError)
 	}
+}
+
+func routeID(w http.ResponseWriter, r *http.Request) (pgtype.UUID, bool) {
+	var id pgtype.UUID
+	if err := id.Scan(chi.URLParam(r, "id")); err != nil {
+		http.Error(w, "Identificador inválido.", http.StatusBadRequest)
+		return id, false
+	}
+	return id, true
 }
