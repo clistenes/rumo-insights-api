@@ -1,5 +1,3 @@
-//go:build rumo_demo
-
 package main
 
 import (
@@ -59,7 +57,7 @@ func (a assessment) hazard(sector, name string) *risk {
 	return nil
 }
 
-func (api demoAPI) saveInventory(w http.ResponseWriter, r *http.Request) {
+func (api assessmentHTTP) saveInventory(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Preliminary    *pgtype.UUID
 		Sector, Hazard string
@@ -77,7 +75,7 @@ func (api demoAPI) saveInventory(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	ctx := r.Context()
-	err := api.assessmentAccessFor(w, r, true, func(tx pgx.Tx, ac assessmentAccess) error {
+	err := api.authorize(w, r, true, func(tx pgx.Tx, ac assessmentAccess) error {
 		if !ac.reviewer && !ac.partnerEdit {
 			return pgx.ErrNoRows
 		}

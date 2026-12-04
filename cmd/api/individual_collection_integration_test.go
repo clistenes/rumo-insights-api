@@ -13,7 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-func exerciseIndividualCollection(t *testing.T, db *pgxpool.Pool, router http.Handler, front, org, cycle, account string, owner *http.Cookie) {
+func exerciseIndividualCollection(t *testing.T, db *pgxpool.Pool, router http.Handler, front, org, cycle, account string, owner *http.Cookie, signIn func(string, bool, int) *http.Cookie) {
 	t.Helper()
 	ctx := t.Context()
 	uuid := func() string {
@@ -215,7 +215,21 @@ func exerciseIndividualCollection(t *testing.T, db *pgxpool.Pool, router http.Ha
 		manage("POST", extend, 200)
 		manage("POST", issue("resume"), 200)
 		survey(active, "", nil, 200)
+		// Six valid submissions and one excluded response with all four signals.
+		for i := 0; i < 6; i++ {
+			form["key"] = uuid()
+			survey(active, "/submissions", form, 204)
+		}
+		for k := range answers {
+			answers[k] = 1
+		}
+		form["key"] = uuid()
+		form["open"] = map[string]string{info.Instrument.Open[0].ID: "Texto reservado fictício"}
+		survey(active, "/submissions", form, 204)
 		manage("POST", issue("close"), 200)
+		t.Run("revisao_e_liberacoes", func(t *testing.T) {
+			exerciseIndividualAssessment(t, db, router, issuer, front, org, scheduled, cycle, owner, signIn)
+		})
 	})
 
 }

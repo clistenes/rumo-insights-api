@@ -84,12 +84,6 @@ func (api demoAPI) channelTerms(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(204)
 }
 
-type externalChannel struct {
-	Label   string `json:"label"`
-	URL     string `json:"url"`
-	Service string `json:"service"`
-}
-
 func validChannelURL(raw string) bool {
 	if len(raw) > 2000 || strings.ContainsAny(raw, "\r\n\t\\ ") {
 		return false

@@ -1,5 +1,3 @@
-//go:build rumo_demo
-
 package main
 
 import (
@@ -42,7 +40,7 @@ func loadReviews(ctx context.Context, tx pgx.Tx, cycle pgtype.UUID, history bool
 	return pgx.CollectRows(rows, pgx.RowToStructByPos[riskReview])
 }
 
-func (api demoAPI) reviewRisk(w http.ResponseWriter, r *http.Request) {
+func (api assessmentHTTP) reviewRisk(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Sector, Hazard, Level, Source, Justification, Evidence string
 		Revision                                               int
@@ -58,7 +56,7 @@ func (api demoAPI) reviewRisk(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	err := api.withAssessment(w, r, func(tx pgx.Tx, ac assessmentAccess) error {
+	err := api.authorize(w, r, false, func(tx pgx.Tx, ac assessmentAccess) error {
 		if !ac.reviewer {
 			return pgx.ErrNoRows
 		}
@@ -106,7 +104,7 @@ func actionID(w http.ResponseWriter, r *http.Request) (pgtype.UUID, bool) {
 	return id, true
 }
 
-func (api demoAPI) updateReportAction(w http.ResponseWriter, r *http.Request) {
+func (api assessmentHTTP) updateReportAction(w http.ResponseWriter, r *http.Request) {
 	id, ok := actionID(w, r)
 	if !ok {
 		return
@@ -137,7 +135,7 @@ func (api demoAPI) updateReportAction(w http.ResponseWriter, r *http.Request) {
 		name = &file.Name
 	}
 	ctx := r.Context()
-	err := api.withAssessment(w, r, func(tx pgx.Tx, ac assessmentAccess) error {
+	err := api.authorize(w, r, false, func(tx pgx.Tx, ac assessmentAccess) error {
 		if !ac.client {
 			return pgx.ErrNoRows
 		}
@@ -177,14 +175,14 @@ func (api demoAPI) updateReportAction(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (api demoAPI) actionEvidence(w http.ResponseWriter, r *http.Request) {
+func (api assessmentHTTP) actionEvidence(w http.ResponseWriter, r *http.Request) {
 	id, ok := actionID(w, r)
 	if !ok {
 		return
 	}
 	var name string
 	var data []byte
-	err := api.withAssessment(w, r, func(tx pgx.Tx, ac assessmentAccess) error {
+	err := api.authorize(w, r, false, func(tx pgx.Tx, ac assessmentAccess) error {
 		return tx.QueryRow(r.Context(), `SELECT evidence_name,evidence FROM rumo.report_actions WHERE
             id=$1 AND organization_id=$2 AND cycle_id=$3 AND completed_at IS NOT NULL`, id, ac.org, ac.cycle).Scan(&name, &data)
 	})

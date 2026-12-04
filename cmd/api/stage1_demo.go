@@ -4,15 +4,12 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
-	"log"
 	"net/http"
 	"strings"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -77,14 +74,7 @@ func mountDemo(ctx context.Context, r chi.Router, db *pgxpool.Pool, frontendOrig
 			r.With(api.requireModule("escuta")).Post("/organizations/{id}/cycles/{cycleID}/assessment/listening", api.changeListening)
 			r.With(api.requireModule("escuta")).Get("/organizations/{id}/cycles/{cycleID}/assessment/listening/fieldwork", api.fieldwork)
 			r.With(api.requireModule("escuta")).Post("/organizations/{id}/cycles/{cycleID}/assessment/listening/fieldwork", api.addFieldwork)
-			r.Get("/organizations/{id}/cycles/{cycleID}/assessment", api.assessmentView)
-			r.Get("/organizations/{id}/cycles/{cycleID}/assessment/export/{format}", api.exportAssessment)
-			r.Post("/organizations/{id}/cycles/{cycleID}/assessment/reprocess", api.reprocessAssessment)
-			r.Post("/organizations/{id}/cycles/{cycleID}/assessment/release", api.releaseAssessment)
-			r.Post("/organizations/{id}/cycles/{cycleID}/assessment/inventory", api.saveInventory)
-			r.Post("/organizations/{id}/cycles/{cycleID}/assessment/reviews", api.reviewRisk)
-			r.Post("/organizations/{id}/cycles/{cycleID}/assessment/actions/{actionID}", api.updateReportAction)
-			r.Get("/organizations/{id}/cycles/{cycleID}/assessment/actions/{actionID}/evidence", api.actionEvidence)
+			assessmentHTTP{authorize: api.assessmentAccessFor, demo: true}.routes(r)
 			r.Get("/commercial/journey-editions", api.editionDesk)
 			r.Post("/commercial/journey-editions", api.publishEdition)
 			r.With(api.requireModule("v7journey")).Get("/organizations/{id}/edition-reviews", api.editionQueue)
@@ -518,10 +508,6 @@ func routeID(w http.ResponseWriter, r *http.Request) (pgtype.UUID, bool) {
 	return id, true
 }
 
-func readJSON(w http.ResponseWriter, r *http.Request, target any) bool {
-	return readLimitedJSON(w, r, target, 8192)
-}
-
 func writeRows[T any](w http.ResponseWriter, rows pgx.Rows, err error) {
 	if err != nil {
 		apiError(w, err)
@@ -531,32 +517,9 @@ func writeRows[T any](w http.ResponseWriter, rows pgx.Rows, err error) {
 	writeOne(w, http.StatusOK, items, err)
 }
 
-func writeOne(w http.ResponseWriter, status int, item any, err error) {
-	if err != nil {
-		apiError(w, err)
-		return
-	}
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(item)
-}
-
 func missingUnless(found bool) error {
 	if !found {
 		return pgx.ErrNoRows
 	}
 	return nil
-}
-
-func apiError(w http.ResponseWriter, err error) {
-	var dbError *pgconn.PgError
-	switch {
-	case errors.Is(err, pgx.ErrNoRows):
-		http.Error(w, "Recurso indisponível para este perfil.", http.StatusNotFound)
-	case errors.As(err, &dbError) && dbError.Code == "23505":
-		http.Error(w, "Já existe um registro com esses dados.", http.StatusConflict)
-	default:
-		log.Printf("demo database failure (%T)", err)
-		http.Error(w, "Não foi possível concluir a operação.", http.StatusInternalServerError)
-	}
 }

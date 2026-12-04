@@ -1,5 +1,3 @@
-//go:build rumo_demo
-
 package main
 
 import (
@@ -12,7 +10,7 @@ import (
 
 var assessmentExtract = template.Must(template.New("extract").Parse(`<!doctype html>
 <html lang="pt-BR"><meta charset="utf-8"><title>Extrato {{.Title}} de apuração</title>
-<h1>Extrato {{.Title}} de apuração</h1><p>Ciclo {{.Cycle}} · demonstração · consulta autorizada</p>
+<h1>Extrato {{.Title}} de apuração</h1><p>Ciclo {{.Cycle}}{{if .Demo}} · demonstração{{end}} · consulta autorizada</p>
 {{with .View.Notice}}<p>{{.}}</p>{{end}}
 {{with .View.Version}}<p>Método {{.}}</p>{{end}}
 {{with .View.Participation}}<p>Empresa toda · {{.Completed}} concluídos · {{.Excluded}} excluídos da pontuação · {{.Valid}} válidos · {{.Eligible}} elegíveis</p>{{end}}
@@ -31,7 +29,7 @@ var assessmentExtract = template.Must(template.New("extract").Parse(`<!doctype h
 {{range .View.Reviews}}<p>Revisão {{.Revision}} · {{.Hazard}} · {{.ScopeName}} · {{.Level}} · {{.Author}}{{if $.Technical}} · {{.Source}} · {{.Justification}} · {{.Evidence}}{{end}}</p>{{end}}
 </html>`))
 
-func (api demoAPI) exportAssessment(w http.ResponseWriter, r *http.Request) {
+func (api assessmentHTTP) exportAssessment(w http.ResponseWriter, r *http.Request) {
 	format := chi.URLParam(r, "format")
 	if format != "tecnico" && format != "executivo" {
 		http.NotFound(w, r)
@@ -48,10 +46,10 @@ func (api demoAPI) exportAssessment(w http.ResponseWriter, r *http.Request) {
 	}
 	var buf bytes.Buffer
 	err = assessmentExtract.Execute(&buf, struct {
-		Title, Cycle string
-		Technical    bool
-		View         assessmentView
-	}{title, chi.URLParam(r, "cycleID"), format == "tecnico", view})
+		Title, Cycle    string
+		Technical, Demo bool
+		View            assessmentView
+	}{title, chi.URLParam(r, "cycleID"), format == "tecnico", api.demo, view})
 	if err != nil {
 		apiError(w, err)
 		return

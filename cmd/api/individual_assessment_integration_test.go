@@ -1,0 +1,122 @@
+//go:build rumo_oidc_test
+
+package main
+
+import (
+	"encoding/json"
+	"net/http"
+	"strings"
+	"testing"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+func exerciseIndividualAssessment(t *testing.T, db *pgxpool.Pool, router http.Handler, issuer, front, org, cycle, protected string, owner *http.Cookie, signIn func(string, bool, int) *http.Cookie) {
+	t.Helper()
+	ctx := t.Context()
+	subject := loginRandom()
+	var reviewerID string
+	if err := db.QueryRow(ctx, `WITH p AS (INSERT INTO rumo.people(organization_id,name) VALUES($1,'Revisão técnica fictícia') RETURNING id),
+        a AS (INSERT INTO rumo.accounts(person_id,identity_issuer,identity_subject) SELECT id,$2,$3 FROM p RETURNING id)
+        INSERT INTO rumo.access_grants(account_id,organization_id,role_code) SELECT id,$1,'cycle_reviewer' FROM a RETURNING account_id`, org, issuer, subject).Scan(&reviewerID); err != nil {
+		t.Fatal(err)
+	}
+	signIn(subject, false, 401)
+	reviewer := signIn(subject, true, 303)
+	root := "/auth/organizations/" + org
+	path := root + "/cycles/" + cycle + "/assessment"
+	call := func(method, url string, session *http.Cookie, body any, want int) string {
+		t.Helper()
+		var data []byte
+		if body != nil {
+			data, _ = json.Marshal(body)
+		}
+		w := individualRequest(router, method, url, front, string(data), session)
+		if w.Code != want {
+			t.Fatalf("%s %s: HTTP %d esperava %d: %s", method, url, w.Code, want, w.Body)
+		}
+		if strings.Contains(w.Body.String(), "Texto reservado fictício") {
+			t.Fatal("texto aberto na apuração agregada")
+		}
+		return w.Body.String()
+	}
+	view := func(session *http.Cookie) assessmentView {
+		t.Helper()
+		var v assessmentView
+		if err := json.Unmarshal([]byte(call("GET", path, session, nil, 200)), &v); err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	release := func(session *http.Cookie, kind string, on bool, want int) {
+		t.Helper()
+		call("POST", path+"/release", session, map[string]any{"kind": kind, "release": on}, want)
+	}
+	call("GET", path, nil, nil, 401)
+	if !strings.Contains(call("GET", root+"/assessments", reviewer, nil, 200), cycle) {
+		t.Fatal("ciclo oficial ausente da lista do revisor")
+	}
+	var small assessmentView
+	smallPath := root + "/cycles/" + protected + "/assessment"
+	if err := json.Unmarshal([]byte(call("GET", smallPath, reviewer, nil, 200)), &small); err != nil || small.Participation != nil || len(small.Actions)+len(small.Scopes) != 0 {
+		t.Fatal("base pequena revelou quantitativos ou tipo de relato")
+	}
+	call("POST", smallPath+"/release", reviewer, map[string]any{"kind": "survey_results", "release": true}, 409)
+	initial := view(owner)
+	if len(initial.Scopes) != 0 || initial.Participation != nil || len(initial.Actions) != 4 || initial.Version != nativeMethodVersion {
+		t.Fatalf("liberação inicial indevida ou encaminhamentos ausentes: escopos=%d ações=%d versão=%q", len(initial.Scopes), len(initial.Actions), initial.Version)
+	}
+	technical := view(reviewer)
+	if technical.Participation == nil || technical.Participation.Valid != 6 || technical.Participation.Excluded != 1 || len(technical.Scopes) == 0 || len(technical.Scopes[0].Risks) == 0 {
+		t.Fatal("apuração técnica divergente")
+	}
+	release(owner, "survey_results", true, 404)
+	release(reviewer, "survey_results", true, 204)
+	release(reviewer, "survey_results", true, 204)
+	partial := view(owner)
+	if !partial.Release["survey_results"] || partial.Release["risk_matrix"] || len(partial.Scopes[0].Risks) != 0 || len(partial.Scopes[0].Indicators) == 0 {
+		t.Fatal("produtos não foram liberados separadamente")
+	}
+	release(reviewer, "risk_matrix", true, 204)
+	risk := technical.Scopes[0].Risks[0]
+	review := map[string]any{"sector": "", "hazard": risk.Name, "level": risk.Level, "source": "Observação direta", "justification": "Conferência de teste", "evidence": "Visita fictícia", "revision": 0}
+	call("POST", path+"/reviews", reviewer, review, 204)
+	call("POST", path+"/reviews", reviewer, review, 409)
+	if view(owner).Release["risk_matrix"] || !view(owner).Release["survey_results"] {
+		t.Fatal("revisão não retirou somente a matriz")
+	}
+	fields := map[string]string{"source": "Visita", "circumstances": "Troca de turno", "activities": "Recepção", "groups": "Equipe fictícia", "harm": "Descrição fictícia", "controls": "Escala da equipe", "evidence": "Registro da visita"}
+	entry := map[string]any{"sector": "", "hazard": risk.Name, "revision": 0, "fields": fields}
+	call("POST", path+"/inventory", reviewer, entry, 204)
+	release(reviewer, "risk_matrix", true, 204)
+	published := view(owner)
+	if len(published.Inventory) != 1 || len(published.Reviews) != 1 || len(published.MatrixLegend) == 0 {
+		t.Fatal("inventário e revisão publicados ausentes")
+	}
+	html := call("GET", path+"/export/tecnico", owner, nil, 200)
+	if !strings.Contains(html, "Troca de turno") || strings.Contains(html, "· demonstração") {
+		t.Fatal("extrato técnico divergente")
+	}
+	call("POST", path+"/reprocess", reviewer, nil, 204)
+	act := initial.Actions[0]
+	actionPath := path + "/actions/" + act.ID
+	completion := map[string]any{"responsible": "Equipe fictícia", "measure": "Acompanhar a medida", "revision": act.Revision, "complete": true,
+		"evidence": map[string]any{"name": "aceite.txt", "data": []byte("Evidência do teste")}}
+	call("POST", actionPath, reviewer, completion, 404)
+	call("POST", actionPath, owner, completion, 204)
+	if call("GET", actionPath+"/evidence", owner, nil, 200) != "Evidência do teste" {
+		t.Fatal("anexo divergente")
+	}
+	release(reviewer, "risk_matrix", false, 204)
+	release(reviewer, "survey_results", false, 204)
+	if withhold := view(owner); len(withhold.Scopes) > 0 || withhold.Participation != nil || len(withhold.Inventory) > 0 {
+		t.Fatal("retirada manteve produção técnica acessível")
+	}
+	if strings.Contains(call("GET", path+"/export/tecnico", owner, nil, 200), "Troca de turno") {
+		t.Fatal("extrato expôs matriz retirada")
+	}
+	if _, err := db.Exec(ctx, `UPDATE rumo.access_grants SET revoked_at=now() WHERE account_id=$1`, reviewerID); err != nil {
+		t.Fatal(err)
+	}
+	call("GET", path, reviewer, nil, 401)
+}

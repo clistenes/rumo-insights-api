@@ -225,6 +225,8 @@ A administração individual pode preparar um ciclo oficial com a edição publi
 
 A administradora autenticada pode ensaiar o questionário, abrir ou agendar a coleta da edição publicada e administrar convites por empresa ou setor. O [aceite de coleta individual](../cmd/api/individual_collection_integration_test.go) verificou que a abertura encerra o convite de teste, começa com zero respostas oficiais e debita os nove elegíveis uma única vez. A repetição de um envio anônimo também contou apenas uma resposta. O encerramento preservou a edição congelada na apuração.
 
+Na edição publicada, o revisor da empresa entra com MFA para conferir o cálculo, registrar a revisão e liberar separadamente resultados e matriz. O [aceite de revisão técnica](../cmd/api/individual_assessment_integration_test.go) usou seis respostas válidas e uma resposta excluída da pontuação. Os quatro encaminhamentos apareceram, o texto aberto ficou reservado e a alteração do inventário exigiu nova liberação da matriz. A retirada da liberação também retirou a caracterização do extrato baixado pela cliente.
+
 ## 3. Empresa, pessoas e coleta
 
 **Cadastro e carteira.** Manter identificadores estáveis para empresa, unidade, setor, função, pessoa e ciclo. Versionar população elegível, abrangência, grupos de exposição opcionais e responsáveis. Avisar sobre sobreposição de grupos ou de ciclos. Contar a pessoa uma vez no agregado sem exigir lista nominal de trabalhadores para responder. Permitir reavaliação localizada e consulta ao histórico após renomeação, desativação ou transferência autorizada.

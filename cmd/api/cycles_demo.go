@@ -4,7 +4,6 @@ package main
 
 import (
 	"encoding/json"
-	"errors"
 	"net/http"
 	"strings"
 	"time"
@@ -14,15 +13,6 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 )
-
-func cycleFailure(w http.ResponseWriter, err error) {
-	var conflict cycleError
-	if errors.As(err, &conflict) {
-		http.Error(w, conflict.Error(), http.StatusConflict)
-		return
-	}
-	apiError(w, err)
-}
 
 func (api demoAPI) sectors(w http.ResponseWriter, r *http.Request) {
 	org, ok := routeID(w, r)
