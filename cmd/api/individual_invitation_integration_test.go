@@ -120,6 +120,35 @@ func exerciseEnrollment(t *testing.T, db *pgxpool.Pool, router http.Handler, cfg
 		provider.mu.Unlock()
 		return invoke("GET", "/auth/callback?"+url.Values{"state": {q.Get("state")}, "code": {code}}.Encode(), "", "", start.Cookies()[0], want)
 	}
+	contacts := "/auth/organizations/" + org + "/people"
+	person := id2
+	contact, _ := json.Marshal(map[string]string{"id": person, "name": "Integrante OIDC de teste", "email": addr})
+	invoke("POST", contacts, "application/json", string(contact), owner, 201)
+	invoke("POST", contacts, "application/json", string(contact), owner, 201)
+	conflict, _ := json.Marshal(map[string]string{"id": id, "name": "Outro nome", "email": addr})
+	invoke("POST", contacts, "application/json", string(conflict), owner, 409)
+	var hasAccount bool
+	if err := db.QueryRow(ctx, `SELECT EXISTS(SELECT FROM rumo.accounts WHERE person_id=$1)`, person).Scan(&hasAccount); err != nil || hasAccount {
+		t.Fatal("cadastro de contato criou acesso")
+	}
+	contactResponse := invoke("GET", contacts, "", "", owner, 200)
+	var entries []struct {
+		ID      string
+		Account bool
+	}
+	if err := json.NewDecoder(contactResponse.Body).Decode(&entries); err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, entry := range entries {
+		if entry.ID == person && !entry.Account {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("contato sem conta não retornado")
+	}
+
 	create(id, "commercial", 400)
 	create(id, "client_monitor", 201)
 	create(id, "client_monitor", 201)

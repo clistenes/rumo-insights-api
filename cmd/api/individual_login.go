@@ -147,6 +147,7 @@ func configureLogin(ctx context.Context, r chi.Router, db *pgxpool.Pool, c login
 		portfolio.transferRoutes(r)
 		portfolio.commercialRoutes(r)
 		portfolio.structureRoutes(r)
+		portfolio.contactRoutes(r)
 		portfolio.monitoringRoutes(r)
 		assessmentHTTP{authorize: login.assessmentAccessFor}.reevaluationRoutes(r)
 		login.accountDeskWithIsolation(pgx.RepeatableRead).portabilityRoutes(r)

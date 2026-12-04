@@ -79,6 +79,7 @@ func mountDemo(ctx context.Context, r chi.Router, db *pgxpool.Pool, frontendOrig
 			r.Post("/commercial/method-brand/{id}", api.saveBrandContract)
 			api.accountDesk().commercialRoutes(r)
 			api.accountDesk().structureRoutes(r)
+			api.accountDesk().contactRoutes(r)
 			api.accountDesk().monitoringRoutes(r)
 			assessmentHTTP{authorize: api.assessmentAccessFor, demo: true}.reevaluationRoutes(r)
 			api.accountDeskWithIsolation(pgx.RepeatableRead).portabilityRoutes(r)
@@ -149,8 +150,6 @@ func mountDemo(ctx context.Context, r chi.Router, db *pgxpool.Pool, frontendOrig
 			r.Get("/organizations", api.organizations)
 			r.Post("/organizations", api.createOrganization)
 			r.Get("/organizations/{id}", api.organization)
-			r.Get("/organizations/{id}/people", api.people)
-			r.Post("/organizations/{id}/people", api.createPerson)
 			api.accountDesk().transferRoutes(r)
 			api.accountDesk().partnerRoutes(r)
 			r.Get("/portfolio", api.portfolio)
@@ -278,78 +277,6 @@ func (api demoAPI) createOrganization(w http.ResponseWriter, r *http.Request) {
 		SELECT id::text, kind, name FROM created
 	`, actorID(r), input.Kind, input.Name).Scan(&org.ID, &org.Kind, &org.Name)
 	writeOne(w, http.StatusCreated, org, err)
-}
-
-type person struct {
-	ID    string  `json:"id"`
-	Name  string  `json:"name"`
-	Email *string `json:"email"`
-}
-
-func (api demoAPI) people(w http.ResponseWriter, r *http.Request) {
-	id, ok := routeID(w, r)
-	if !ok {
-		return
-	}
-	// The NULL row distinguishes an authorized empty list from an inaccessible organization.
-	rows, err := api.db.Query(r.Context(), accessSQL+`, allowed AS (`+clientScope+`)
-		SELECT p.id::text, p.name, p.email FROM (SELECT DISTINCT id FROM allowed) a
-		LEFT JOIN rumo.people p ON p.organization_id = a.id AND p.archived_at IS NULL
-		ORDER BY p.name, p.id
-	`, actorID(r), id)
-	if err != nil {
-		apiError(w, err)
-		return
-	}
-	defer rows.Close()
-
-	result := []person{}
-	allowed := false
-	for rows.Next() {
-		allowed = true
-		var rowID, name, email *string
-		if err := rows.Scan(&rowID, &name, &email); err != nil {
-			apiError(w, err)
-			return
-		}
-		if rowID != nil {
-			result = append(result, person{ID: *rowID, Name: *name, Email: email})
-		}
-	}
-	if err := rows.Err(); err != nil {
-		apiError(w, err)
-		return
-	}
-	writeOne(w, http.StatusOK, result, missingUnless(allowed))
-}
-
-func (api demoAPI) createPerson(w http.ResponseWriter, r *http.Request) {
-	id, ok := routeID(w, r)
-	if !ok {
-		return
-	}
-	var input struct{ Name, Email string }
-	if !readJSON(w, r, &input) {
-		return
-	}
-	input.Name, input.Email = strings.TrimSpace(input.Name), strings.TrimSpace(input.Email)
-	if input.Name == "" || len(input.Name) > 200 || len(input.Email) > 254 {
-		http.Error(w, "Revise o nome e o e-mail do contato.", http.StatusBadRequest)
-		return
-	}
-
-	var record person
-	err := api.db.QueryRow(r.Context(), accessSQL+`, allowed AS (`+clientScope+`), created AS (
-		INSERT INTO rumo.people (organization_id, name, email)
-		SELECT DISTINCT id, $3::text, NULLIF($4::text, '') FROM allowed
-		RETURNING id, organization_id, name, email
-	), audited AS (
-		INSERT INTO rumo.audit_events (organization_id, actor_id, action, resource_type, resource_id)
-		SELECT organization_id, $1, 'person.created', 'person', id FROM created
-	)
-	SELECT id::text, name, email FROM created
-	`, actorID(r), id, input.Name, input.Email).Scan(&record.ID, &record.Name, &record.Email)
-	writeOne(w, http.StatusCreated, record, err)
 }
 
 type assignment struct {
