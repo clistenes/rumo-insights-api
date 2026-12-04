@@ -145,3 +145,7 @@ func createIndividualCycle(ctx context.Context, tx pgx.Tx, ac assessmentAccess, 
 	}
 	return recordAssessmentEvent(ctx, tx, ac, "created", map[string]string{"requestHash": requestHash, "instrument": in.Instrument.String()})
 }
+
+func nativeCycleInIssuer(issuer string) string {
+	return `EXISTS(SELECT FROM rumo.native_method_editions e WHERE e.published_version=c.instrument_version_id AND e.issuer=` + issuer + `)`
+}

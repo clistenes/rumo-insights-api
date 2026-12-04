@@ -243,6 +243,8 @@ O catálogo e as propostas também estão disponíveis às contas individuais. O
 
 Na [portabilidade individual](../cmd/api/individual_portability_integration_test.go), a empresa baixou um manifesto assinado e confirmou o PDF por SHA-256. O retorno reconheceu o ciclo existente e recuperou um ciclo histórico de outro emissor após o cadastro de sua chave pública. Duas confirmações preservaram um só registro. Depois da retirada da matriz, um novo download pelo mesmo pedido excluiu o relatório dependente.
 
+No [aceite de estrutura e abrangência](../cmd/api/individual_cycle_integration_test.go), a administração cadastrou uma unidade, uma função e dois grupos que compartilham o mesmo setor. A preparação exibiu a sobreposição e contou os nove elegíveis uma única vez. A consulta histórica preservou o nome anterior do setor e uma segunda sessão recuperou a seleção dos grupos.
+
 ## 3. Empresa, pessoas e coleta
 
 **Cadastro e carteira.** Manter identificadores estáveis para empresa, unidade, setor, função, pessoa e ciclo. Versionar população elegível, abrangência, grupos de exposição opcionais e responsáveis. Avisar sobre sobreposição de grupos ou de ciclos. Contar a pessoa uma vez no agregado sem exigir lista nominal de trabalhadores para responder. Permitir reavaliação localizada e consulta ao histórico após renomeação, desativação ou transferência autorizada.

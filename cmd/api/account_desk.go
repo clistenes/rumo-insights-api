@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"net/http"
 
@@ -67,6 +68,26 @@ func (api accountDesk) clientOperation(r *http.Request, org pgtype.UUID, fn func
 		}
 		if !allowed {
 			return pgx.ErrNoRows
+		}
+		return fn(tx, actor)
+	})
+}
+
+func requireCompanyModule(ctx context.Context, tx pgx.Tx, org pgtype.UUID, code string) error {
+	var allowed bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT FROM rumo.company_menu($1,`+publishedMenu+`) WHERE code=$2 AND available)`, org, code).Scan(&allowed); err != nil {
+		return err
+	}
+	if !allowed {
+		return pgx.ErrNoRows
+	}
+	return nil
+}
+
+func (api accountDesk) clientModule(r *http.Request, org pgtype.UUID, code string, fn func(pgx.Tx, pgtype.UUID) error) error {
+	return api.clientOperation(r, org, func(tx pgx.Tx, actor pgtype.UUID) error {
+		if err := requireCompanyModule(r.Context(), tx, org, code); err != nil {
+			return err
 		}
 		return fn(tx, actor)
 	})

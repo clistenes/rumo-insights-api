@@ -61,14 +61,10 @@ func (api accountDesk) withPortability(w http.ResponseWriter, r *http.Request, r
 		return fn(tx, org, actor, name)
 	})
 }
-func portableEdition(issuer string) string {
-	return `EXISTS(SELECT FROM rumo.native_method_editions e WHERE e.published_version=c.instrument_version_id AND e.issuer=` + issuer + `)`
-}
-
 func (api accountDesk) portabilityOptions(w http.ResponseWriter, r *http.Request) {
 	var view json.RawMessage
 	err := api.withPortability(w, r, false, func(tx pgx.Tx, org, actor pgtype.UUID, name string) error {
-		return tx.QueryRow(r.Context(), `SELECT COALESCE(jsonb_agg(jsonb_build_object('id',id,'name',name,'status',status) ORDER BY created_at DESC,id),'[]') FROM rumo.cycles c WHERE organization_id=$1 AND mode='official' AND ($3 OR `+portableEdition("$2")+`)`, org, api.issuer, api.demo).Scan(&view)
+		return tx.QueryRow(r.Context(), `SELECT COALESCE(jsonb_agg(jsonb_build_object('id',id,'name',name,'status',status) ORDER BY created_at DESC,id),'[]') FROM rumo.cycles c WHERE organization_id=$1 AND mode='official' AND ($3 OR `+nativeCycleInIssuer("$2")+`)`, org, api.issuer, api.demo).Scan(&view)
 	})
 	if err != nil {
 		assessmentFailure(w, err)
@@ -107,7 +103,7 @@ func (api accountDesk) requestPortability(w http.ResponseWriter, r *http.Request
 			return err
 		}
 		tag, err := tx.Exec(ctx, `INSERT INTO rumo.portability_request_cycles(organization_id,request_id,cycle_id)
-            SELECT organization_id,$2,id FROM rumo.cycles c WHERE organization_id=$1 AND mode='official' AND ($3 OR id=ANY($4::uuid[])) AND ($6 OR `+portableEdition("$5")+`)`, org, ticket.ID, in.All, in.Cycles, api.issuer, api.demo)
+            SELECT organization_id,$2,id FROM rumo.cycles c WHERE organization_id=$1 AND mode='official' AND ($3 OR id=ANY($4::uuid[])) AND ($6 OR `+nativeCycleInIssuer("$5")+`)`, org, ticket.ID, in.All, in.Cycles, api.issuer, api.demo)
 		if err != nil {
 			return err
 		}
@@ -158,7 +154,7 @@ func (api accountDesk) portabilityArchive(w http.ResponseWriter, r *http.Request
 		var cycles []pgtype.UUID
 		err := tx.QueryRow(ctx, `SELECT ARRAY(SELECT cycle_id FROM rumo.portability_request_cycles WHERE request_id=q.id ORDER BY cycle_id) FROM rumo.portability_requests q WHERE id=$1 AND organization_id=$2 AND author_id=$3 AND expires_at>statement_timestamp()
             AND ($5 OR NOT EXISTS(SELECT FROM rumo.portability_request_cycles rc JOIN rumo.cycles c ON c.id=rc.cycle_id
-            WHERE rc.request_id=q.id AND NOT `+portableEdition("$4")+`))`, id, org, actor, api.issuer, api.demo).Scan(&cycles)
+            WHERE rc.request_id=q.id AND NOT `+nativeCycleInIssuer("$4")+`))`, id, org, actor, api.issuer, api.demo).Scan(&cycles)
 		if err != nil {
 			return err
 		}

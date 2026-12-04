@@ -1,5 +1,3 @@
-//go:build rumo_demo
-
 package main
 
 import (
@@ -10,7 +8,7 @@ import (
 
 // Selection is a union of sectors. A sector shared by exposure groups carries
 // one denominator and every submission still belongs to one sector only.
-func (api demoAPI) setCycleScope(w http.ResponseWriter, r *http.Request) {
+func (api accountDesk) setCycleScope(w http.ResponseWriter, r *http.Request) {
 	org, ok := routeID(w, r)
 	if !ok {
 		return
@@ -43,11 +41,11 @@ func (api demoAPI) setCycleScope(w http.ResponseWriter, r *http.Request) {
 		in.IDs = []pgtype.UUID{}
 	}
 	ctx := r.Context()
-	err := pgx.BeginFunc(ctx, api.db, func(tx pgx.Tx) error {
+	err := api.organization(r, org, func(tx pgx.Tx, actor pgtype.UUID) error {
 		var rev int
 		var status string
 		err := tx.QueryRow(ctx, accessSQL+` SELECT COALESCE((c.settings->>'revision')::int,1),c.status
-            FROM rumo.cycles c WHERE c.organization_id IN (`+clientScope+`) AND c.id=$3 AND c.mode='official' FOR UPDATE OF c`, actorID(r), org, cycle).Scan(&rev, &status)
+            FROM rumo.cycles c WHERE c.organization_id IN (`+clientScope+`) AND c.id=$3 AND c.mode='official' AND ($5 OR `+nativeCycleInIssuer("$4")+`) FOR UPDATE OF c`, actor, org, cycle, api.issuer, api.demo).Scan(&rev, &status)
 		if err != nil {
 			return err
 		}
@@ -56,6 +54,14 @@ func (api demoAPI) setCycleScope(w http.ResponseWriter, r *http.Request) {
 		}
 		if _, err = tx.Exec(ctx, `SELECT id FROM rumo.organizations WHERE id=$1 FOR UPDATE`, org); err != nil {
 			return err
+		}
+		if err = requireCompanyModule(ctx, tx, org, "v7config"); err != nil {
+			return err
+		}
+		if !api.demo {
+			if err = authorizeCyclePreparation(ctx, tx, actor, org); err != nil {
+				return err
+			}
 		}
 		var valid bool
 		err = tx.QueryRow(ctx, `WITH chosen AS (SELECT id FROM jsonb_to_recordset($4::jsonb) x(id uuid)),
@@ -85,7 +91,7 @@ func (api demoAPI) setCycleScope(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return err
 		}
-		return recordAssessmentEvent(ctx, tx, assessmentAccess{org: org, cycle: cycle, actor: actorID(r)}, "cycle.scope_changed", map[string]any{"revision": rev + 1, "kind": in.Kind, "eligible": in.Eligible})
+		return recordAssessmentEvent(ctx, tx, assessmentAccess{org: org, cycle: cycle, actor: actor}, "cycle.scope_changed", map[string]any{"revision": rev + 1, "kind": in.Kind, "eligible": in.Eligible})
 	})
 	if err != nil {
 		cycleFailure(w, err)

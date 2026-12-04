@@ -88,6 +88,7 @@ func (a individualLogin) cycleCommands(w http.ResponseWriter, r *http.Request) {
    WHERE e.issuer=$1 AND c.organization_id=$2 AND c.id=$3 AND c.mode='official'`
 		if r.Method == http.MethodGet {
 			return tx.QueryRow(ctx, `SELECT jsonb_build_object('status',c.status,'deadline',c.response_deadline_at,'scheduled',c.scheduled_start_at,
+    'eligible',c.eligible_count,'draftSettings',CASE WHEN c.status='draft' AND EXISTS(SELECT FROM rumo.company_menu(c.organization_id,`+publishedMenu+`) WHERE code='v7config' AND available) THEN c.settings END,
     'expired',c.response_deadline_at<=clock_timestamp(),'sectors',COALESCE(c.scope_snapshot->'sectors',`+cycleSectorSnapshot+`),
     'test',(SELECT jsonb_build_object('id',t.id,'completed',(SELECT count(*) FROM rumo_survey.submissions s WHERE s.cycle_id=t.id)) FROM rumo.cycles t WHERE t.test_for_cycle_id=c.id AND t.status='open' LIMIT 1))`+nativeCycle, a.config.Issuer, ac.org, ac.cycle).Scan(&view)
 		}

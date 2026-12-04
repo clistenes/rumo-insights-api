@@ -1,5 +1,3 @@
-//go:build rumo_demo
-
 package main
 
 import (
@@ -26,22 +24,31 @@ type organizationElement struct {
 	Revision    int           `json:"revision"`
 }
 
-func (api demoAPI) structureDesk(w http.ResponseWriter, r *http.Request) {
+func (api accountDesk) structureRoutes(r chi.Router) {
+	r.Get("/organizations/{id}/structure", api.structureDesk)
+	r.Get("/organizations/{id}/structure/{elementID}", api.structureHistory)
+	r.Post("/organizations/{id}/structure", api.changeStructure)
+	r.Post("/organizations/{id}/cycles/{cycleID}/scope", api.setCycleScope)
+}
+
+func (api accountDesk) structureDesk(w http.ResponseWriter, r *http.Request) {
 	org, ok := routeID(w, r)
 	if !ok {
 		return
 	}
 	var view json.RawMessage
-	err := api.db.QueryRow(r.Context(), accessSQL+`, allowed AS (`+clientScope+`) SELECT jsonb_build_object(
+	err := api.clientModule(r, org, "empresa", func(tx pgx.Tx, actor pgtype.UUID) error {
+		return tx.QueryRow(r.Context(), accessSQL+`, allowed AS (`+clientScope+`) SELECT jsonb_build_object(
         'items',ARRAY(SELECT to_jsonb(s)-'organization_id' FROM rumo.structure_catalog s WHERE s.organization_id=$2 ORDER BY s.archived,s.kind,s.name,s.id),
         'overlaps',ARRAY(SELECT jsonb_build_object('left',l.id,'right',r.id,'sectors',ARRAY(SELECT id FROM rumo.sectors ss
             WHERE ss.archived_at IS NULL AND ss.id=ANY(l.sectors) AND ss.id=ANY(r.sectors) ORDER BY id)) FROM rumo.structure_catalog l
             JOIN rumo.structure_catalog r ON r.organization_id=l.organization_id AND l.id<r.id WHERE l.organization_id=$2
             AND l.kind='group' AND r.kind='group' AND NOT l.archived AND NOT r.archived AND l.sectors && r.sectors ORDER BY l.id,r.id))
-        WHERE EXISTS(SELECT FROM allowed)`, actorID(r), org).Scan(&view)
+        WHERE EXISTS(SELECT FROM allowed)`, actor, org).Scan(&view)
+	})
 	writeOne(w, 200, view, err)
 }
-func (api demoAPI) structureHistory(w http.ResponseWriter, r *http.Request) {
+func (api accountDesk) structureHistory(w http.ResponseWriter, r *http.Request) {
 	org, ok := routeID(w, r)
 	if !ok {
 		return
@@ -51,11 +58,13 @@ func (api demoAPI) structureHistory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var history json.RawMessage
-	err := api.db.QueryRow(r.Context(), accessSQL+`, allowed AS (`+clientScope+`) SELECT COALESCE(jsonb_agg(jsonb_build_object(
+	err := api.clientModule(r, org, "empresa", func(tx pgx.Tx, actor pgtype.UUID) error {
+		return tx.QueryRow(r.Context(), accessSQL+`, allowed AS (`+clientScope+`) SELECT COALESCE(jsonb_agg(jsonb_build_object(
         'revision',h.revision,'record',h.record,'at',h.recorded_at,'author',p.name) ORDER BY h.revision DESC),'[]')
         FROM rumo.structure_changes h LEFT JOIN rumo.accounts a ON a.id=h.actor_id LEFT JOIN rumo.people p ON p.id=a.person_id
         WHERE h.organization_id=$2 AND h.entity_id=$3 HAVING EXISTS(SELECT FROM allowed) AND EXISTS(SELECT FROM rumo.structure_catalog WHERE organization_id=$2 AND id=$3)`,
-		actorID(r), org, id).Scan(&history)
+			actor, org, id).Scan(&history)
+	})
 	writeOne(w, 200, history, err)
 }
 func structureRouteID(w http.ResponseWriter, r *http.Request) (pgtype.UUID, bool) {
@@ -67,7 +76,7 @@ func structureRouteID(w http.ResponseWriter, r *http.Request) (pgtype.UUID, bool
 	return id, true
 }
 
-func (api demoAPI) changeStructure(w http.ResponseWriter, r *http.Request) {
+func (api accountDesk) changeStructure(w http.ResponseWriter, r *http.Request) {
 	org, ok := routeID(w, r)
 	if !ok {
 		return
@@ -90,9 +99,9 @@ func (api demoAPI) changeStructure(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	err := pgx.BeginFunc(ctx, api.db, func(tx pgx.Tx) error {
+	err := api.clientModule(r, org, "empresa", func(tx pgx.Tx, actor pgtype.UUID) error {
 		var locked pgtype.UUID
-		if err := tx.QueryRow(ctx, accessSQL+` SELECT o.id FROM rumo.organizations o WHERE o.id IN (`+clientScope+`) FOR UPDATE OF o`, actorID(r), org).Scan(&locked); err != nil {
+		if err := tx.QueryRow(ctx, accessSQL+` SELECT o.id FROM rumo.organizations o WHERE o.id IN (`+clientScope+`) FOR UPDATE OF o`, actor, org).Scan(&locked); err != nil {
 			return err
 		}
 		var rev int
@@ -102,6 +111,16 @@ func (api demoAPI) changeStructure(w http.ResponseWriter, r *http.Request) {
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return err
 		}
+		if exists && rev == in.Revision+1 {
+			var replay bool
+			if err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT FROM rumo.structure_changes WHERE organization_id=$1 AND entity_id=$2 AND revision=$3 AND actor_id=$4 AND record-'revision'=$5::jsonb-'revision')`, org, in.ID, rev, actor, in).Scan(&replay); err != nil {
+				return err
+			}
+			if replay {
+				return nil
+			}
+		}
+
 		if in.Revision != rev || !exists && in.Archived {
 			return cycleError("O cadastro mudou. Confira a revisão vigente.")
 		}
@@ -157,12 +176,12 @@ func (api demoAPI) changeStructure(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		in.Revision = rev + 1
-		_, err = tx.Exec(ctx, `INSERT INTO rumo.structure_changes(organization_id,kind,entity_id,revision,record,actor_id) VALUES($1,$2,$3,$4,$5,$6)`, org, in.Kind, in.ID, in.Revision, in, actorID(r))
+		_, err = tx.Exec(ctx, `INSERT INTO rumo.structure_changes(organization_id,kind,entity_id,revision,record,actor_id) VALUES($1,$2,$3,$4,$5,$6)`, org, in.Kind, in.ID, in.Revision, in, actor)
 		if err != nil {
 			return err
 		}
 		_, err = tx.Exec(ctx, `INSERT INTO rumo.audit_events(organization_id,actor_id,action,resource_type,resource_id,details)
-            VALUES($1,$2,'structure.changed',$3,$4,jsonb_build_object('previous',$5::jsonb,'current',$6::jsonb))`, org, actorID(r), in.Kind, in.ID, old, in)
+            VALUES($1,$2,'structure.changed',$3,$4,jsonb_build_object('previous',$5::jsonb,'current',$6::jsonb))`, org, actor, in.Kind, in.ID, old, in)
 		return err
 	})
 	if err != nil {
