@@ -7,7 +7,7 @@ import subprocess
 import tarfile
 import tempfile
 import time
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlsplit
@@ -68,7 +68,18 @@ def add_synthetic_responses(api, front, invitation):
                 raise RuntimeError("Falha ao preparar a amostra fictícia para a matriz.")
 
 
-def browse(front, api, driver):
+@contextmanager
+def gecko_server(port):
+    with subprocess.Popen(["geckodriver", "--host", "127.0.0.1", "--port", str(port)],
+                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as gecko:
+        try:
+            yield f"http://127.0.0.1:{port}"
+        finally:
+            gecko.terminate()
+
+
+@contextmanager
+def firefox_session(driver):
     def request(method, path, data=None):
         body = None if data is None else json.dumps(data).encode()
         req = Request(driver + path, data=body, method=method, headers={"Content-Type": "application/json"})
@@ -93,6 +104,39 @@ def browse(front, api, driver):
                       "Botão ausente: " + label)
         request("POST", path + "/element/" + el[ELEMENT] + "/click", {})
 
+    try:
+        yield request, path, js, button
+    finally:
+        request("DELETE", path)
+
+
+def complete_questionnaire(js, button):
+    begin=wait_for(lambda:js("return document.querySelector('main form button')?.textContent"),"Termo e início ausentes.")
+    button(begin)
+    for page in range(8):
+        wait_for(lambda:js("return document.querySelectorAll('fieldset legend + label input[type=radio]').length===5"),"Página de itens ausente.")
+        js("for(const f of document.querySelectorAll('fieldset fieldset')){const radios=f.querySelectorAll('input[type=radio]');if(radios.length)radios[1].click();}")
+        js("document.querySelector('form button[type=submit],form button:not([type])').click()")
+    wait_for(lambda:js("return document.querySelector('main h2')?.textContent.includes('abertas')"),"Perguntas abertas ausentes.")
+    js("document.querySelector('form button[type=submit],form button:not([type])').click()")
+    wait_for(lambda:js("return document.querySelector('h1')?.textContent==='Questionário enviado'"),"O envio anônimo falhou.")
+    return begin
+
+
+def answer_in_another_browser(front, api, invitation):
+    port, = available_ports(1)
+    with gecko_server(port) as driver, firefox_session(driver) as (request, path, js, button):
+        request("POST",path+"/window/rect",{"width":1280,"height":900})
+        request("POST",path+"/url",{"url":front})
+        status = js("return fetch(arguments[0]+'/auth/session',{credentials:'include'}).then(r=>r.status)", api)
+        if status != 401:
+            raise RuntimeError("O segundo navegador recebeu uma sessão autenticada.")
+        request("POST",path+"/url",{"url":invitation})
+        complete_questionnaire(js, button)
+
+
+def browse(front, api, browser):
+    request, path, js, button = browser
     def fill(label, value):
         el = wait_for(lambda: js("return Array.from(document.querySelectorAll('label')).find(l=>l.textContent.trim()===arguments[0])?.querySelector('textarea')", label),
                       "Campo de texto ausente: " + label)
@@ -140,21 +184,14 @@ def browse(front, api, driver):
         request("POST",path+"/url",{"url":test_link})
         wait_for(lambda:js("return document.body.innerText.includes('Convite indisponível')"),"O link de teste continuou ativo.")
         request("POST",path+"/url",{"url":official})
-        begin=wait_for(lambda:js("return document.querySelector('main form button')?.textContent"),"Termo e início ausentes.")
-        button(begin)
-        for page in range(8):
-            wait_for(lambda:js("return document.querySelectorAll('fieldset legend + label input[type=radio]').length===5"),"Página de itens ausente.")
-            js("for(const f of document.querySelectorAll('fieldset fieldset')){const radios=f.querySelectorAll('input[type=radio]');if(radios.length)radios[1].click();}")
-            js("document.querySelector('form button[type=submit],form button:not([type])').click()")
-        wait_for(lambda:js("return document.querySelector('main h2')?.textContent.includes('abertas')"),"Perguntas abertas ausentes.")
-        js("document.querySelector('form button[type=submit],form button:not([type])').click()")
-        wait_for(lambda:js("return document.querySelector('h1')?.textContent==='Questionário enviado'"),"O envio anônimo falhou.")
+        begin = complete_questionnaire(js, button)
         button("Iniciar para outra pessoa")
         button(begin)
         if js("return !!document.querySelector('input:checked') || [...document.querySelectorAll('textarea')].some(e=>e.value)"):
             raise RuntimeError("O aparelho compartilhado conservou respostas anteriores.")
         request("DELETE",path+"/window")
         request("POST",path+"/window",{"handle":desk})
+        answer_in_another_browser(front, api, official)
         add_synthetic_responses(api, front, official)
         button("Encerrar coleta")
         request("POST",path+"/alert/accept",{})
@@ -162,6 +199,7 @@ def browse(front, api, driver):
         js("const s=[...document.querySelectorAll('summary')].find(e=>e.textContent==='Resultados e matriz de riscos');s.click()")
         product="const s=[...document.querySelectorAll('select')].find(e=>e.querySelector('option[value=matrix]'));"
         wait_for(lambda: js(product+"if(!s)return false;s.value='matrix';s.dispatchEvent(new Event('change',{bubbles:true}));return true;"), "Produto da apuração ausente.")
+        wait_for(lambda: js("return document.body.innerText.includes('Empresa toda · 8 concluídos')"), "A participação dos dois navegadores não foi conciliada.")
         button("Liberar · Matriz e inventário")
         wait_for(lambda: js("return document.body.innerText.includes('Retirar liberação · Matriz e inventário')"), "A liberação não foi registrada.")
         request("POST",path+"/refresh",{})
@@ -190,12 +228,10 @@ def browse(front, api, driver):
                 raise RuntimeError("Um destino indisponível abriu a edição de outra atividade.")
             button(action)
         button("Sair deste dispositivo")
-        print(f"Firefox, viewport de {width}px: Jornada, rascunho, coleta oficial, reinício para outra pessoa, matriz liberada e link de designação após novo login conferidos.")
+        print(f"Firefox, viewport de {width}px: Jornada, rascunho, coleta oficial em dois perfis do Firefox, reinício para outra pessoa, matriz liberada e link de designação após novo login conferidos.")
     except RuntimeError:
         print("Estado da tela de teste:", js("return document.body.innerText.slice(-5000)"), file=sys.stderr)
         raise
-    finally:
-        request("DELETE", path)
 
 
 def main():
@@ -219,12 +255,8 @@ def main():
         with subprocess.Popen(cmd, cwd=ROOT) as backend:
             try:
                 wait_for(ready, "A API de teste não iniciou.", 90)
-                with subprocess.Popen(["geckodriver", "--host", "127.0.0.1", "--port", str(driver_port)],
-                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as gecko:
-                    try:
-                        browse(front, api, f"http://127.0.0.1:{driver_port}")
-                    finally:
-                        gecko.kill()
+                with gecko_server(driver_port) as driver, firefox_session(driver) as browser:
+                    browse(front, api, browser)
             finally:
                 (directory / "finished").touch()
                 if backend.wait(timeout=30) and not sys.exc_info()[0]:

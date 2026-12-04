@@ -50,7 +50,7 @@ No ambiente Docker de desenvolvimento, a administradora da cliente pode preparar
 
 A exportação estática do frontend e a compilação da imagem de produção da API passaram localmente. Os testes Go verificam a exclusão das rotas fictícias da compilação de produção. Na imagem de produção local, a verificação HTTP retornou 204 em `/healthz` e 404 em `/v1/survey`. Para a pausa das 16h50 (Fortaleza), os três serviços de desenvolvimento foram parados com o volume do PostgreSQL preservado. As alterações estão nas árvores de trabalho locais de API, frontend e banco.
 
-A verificação da etapa 2 em dois aparelhos e no Safari de um iPhone físico continua pendente. [Aceite HTTP da coleta](../tests/coleta_demo.py) · [Conferência do instrumento](../tests/instrumento_coleta.py)
+Dois perfis independentes do Firefox responderam à mesma coleta oficial no [aceite de navegador](../tests/navegador_individual.py). O segundo perfil começou sem sessão autenticada, e a apuração contou os dois envios junto às seis respostas fictícias de preparação. O primeiro perfil também conferiu o reinício do questionário no aparelho compartilhado. A verificação em dois aparelhos físicos, incluindo o Safari do iPhone, continua pendente. [Aceite HTTP da coleta](../tests/coleta_demo.py) · [Conferência do instrumento](../tests/instrumento_coleta.py)
 
 ### Etapa 3 — apuração de ciclos oficiais no ambiente de desenvolvimento
 
