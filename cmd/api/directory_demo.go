@@ -9,8 +9,6 @@ import (
 	"strings"
 )
 
-const commercialActor = `EXISTS(SELECT FROM grants g JOIN rumo.organizations h ON h.id=g.organization_id
-    WHERE h.kind='rumo' AND h.archived_at IS NULL AND g.role_code IN ('commercial','finance'))`
 const privatePortfolioClient = `EXISTS(SELECT FROM rumo.portfolio_assignments a WHERE a.client_id=o.id AND a.revoked_at IS NULL AND a.white_label)`
 const directoryVisible = `(` + visibleOrganization + ` OR (o.archived_at IS NULL AND NOT ` + privatePortfolioClient + `
     AND ((` + commercialActor + ` AND o.kind IN ('client','partner')) OR (o.kind='client' AND EXISTS(SELECT FROM grants g

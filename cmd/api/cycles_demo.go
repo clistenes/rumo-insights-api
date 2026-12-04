@@ -172,15 +172,6 @@ func (api demoAPI) configureCycle(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func cycleRouteID(w http.ResponseWriter, r *http.Request) (pgtype.UUID, bool) {
-	var id pgtype.UUID
-	if id.Scan(chi.URLParam(r, "cycleID")) != nil {
-		http.Error(w, "Identificador de ciclo inválido.", http.StatusBadRequest)
-		return id, false
-	}
-	return id, true
-}
-
 func (api demoAPI) changeCycle(w http.ResponseWriter, r *http.Request) {
 	org, ok := routeID(w, r)
 	if !ok {

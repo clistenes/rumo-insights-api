@@ -57,3 +57,12 @@ func routeID(w http.ResponseWriter, r *http.Request) (pgtype.UUID, bool) {
 	}
 	return id, true
 }
+
+func cycleRouteID(w http.ResponseWriter, r *http.Request) (pgtype.UUID, bool) {
+	var id pgtype.UUID
+	if id.Scan(chi.URLParam(r, "cycleID")) != nil {
+		http.Error(w, "Identificador de ciclo inválido.", http.StatusBadRequest)
+		return id, false
+	}
+	return id, true
+}

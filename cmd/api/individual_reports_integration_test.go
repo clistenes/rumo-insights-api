@@ -114,5 +114,8 @@ func exerciseIndividualReports(t *testing.T, db *pgxpool.Pool, call func(string,
 			}
 		}
 	}
+	t.Run("contratos_e_guarda", func(t *testing.T) {
+		exerciseIndividualCommercial(t, db, call, issuer, org, path, docs, originals[0], feedback, owner, signIn)
+	})
 	return append(originals, feedback)
 }

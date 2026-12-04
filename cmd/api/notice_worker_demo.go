@@ -5,7 +5,6 @@ package main
 import (
 	"context"
 	"errors"
-	"fmt"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"log"
@@ -179,16 +178,5 @@ func (api demoAPI) runNotices(ctx context.Context) {
 			return
 		case <-tick.C:
 		}
-	}
-}
-
-func contractNotice(state string, through *time.Time) string {
-	switch state {
-	case "ended":
-		return fmt.Sprintf("Encerramento contratual registrado. A consulta e a exportação ficam disponíveis até %s.", through.Format("02/01/2006"))
-	case "arrears":
-		return "Foi registrado um atraso no contrato. Consulte a administração da empresa."
-	default:
-		return "A regularização do acesso da empresa foi registrada."
 	}
 }

@@ -1,0 +1,105 @@
+//go:build rumo_oidc_test
+
+package main
+
+import (
+	"encoding/json"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"net/http"
+	"strings"
+	"testing"
+)
+
+func exerciseIndividualCommercial(t *testing.T, db *pgxpool.Pool, call func(string, string, *http.Cookie, any, int) string, issuer, org, cyclePath, docs, signed, feedback string, owner *http.Cookie, signIn func(string, bool, int) *http.Cookie) {
+	t.Helper()
+	ctx := t.Context()
+	var home, company, foreign, contract, existing, today, older, through string
+	if err := db.QueryRow(ctx, `INSERT INTO rumo.organizations(kind,name) VALUES('rumo','Operação de teste') RETURNING id,gen_random_uuid(),gen_random_uuid(),gen_random_uuid()`).Scan(&home, &company, &foreign, &contract); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.QueryRow(ctx, `SELECT id,(`+commercialDay+`)::text,(`+commercialDay+`-16)::text,(`+commercialDay+`+30)::text FROM rumo.capacity_contracts WHERE organization_id=$1`, org).Scan(&existing, &today, &older, &through); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(ctx, `WITH o AS (INSERT INTO rumo.organizations(id,kind,name) VALUES($1,'client','Outro emissor fictício') RETURNING id),
+        p AS (INSERT INTO rumo.people(organization_id,name) SELECT id,'Titular de outra instalação' FROM o RETURNING id)
+        INSERT INTO rumo.accounts(person_id,identity_issuer,identity_subject) SELECT id,'https://outro.example.test',$2 FROM p`, foreign, foreign); err != nil {
+		t.Fatal(err)
+	}
+	login := func(role string) *http.Cookie {
+		subject := loginRandom()
+		if _, err := db.Exec(ctx, `WITH p AS (INSERT INTO rumo.people(organization_id,name) VALUES($1,$3) RETURNING id),
+            a AS (INSERT INTO rumo.accounts(person_id,identity_issuer,identity_subject) SELECT id,$2,$4 FROM p RETURNING id)
+            INSERT INTO rumo.access_grants(account_id,organization_id,role_code) SELECT id,$1,$3 FROM a`, home, issuer, role, subject); err != nil {
+			t.Fatal(err)
+		}
+		return signIn(subject, true, 303)
+	}
+	admin, finance := login("rumo_admin"), login("finance")
+	const directory = "/auth/commercial/organizations"
+	registration := map[string]any{"id": company, "kind": "client", "name": "Nova cliente de capacidade"}
+	call("POST", directory, finance, registration, 404)
+	first := call("POST", directory, admin, registration, 201)
+	if call("POST", directory, admin, registration, 201) != first {
+		t.Fatal("retentativa de cadastro divergente")
+	}
+	clients := call("GET", directory, finance, nil, 200)
+	if !strings.Contains(clients, company) || !strings.Contains(clients, org) || strings.Contains(clients, foreign) {
+		t.Fatal("lista comercial extrapolou a instalação ou omitiu cliente direta")
+	}
+	call("GET", directory, owner, nil, 404)
+	call("GET", "/auth/organizations/"+foreign+"/capacity", finance, nil, 404)
+	call("GET", cyclePath+"/assessment", finance, nil, 404)
+	var plan struct{ ID string }
+	if err := json.Unmarshal([]byte(call("POST", "/auth/commercial/plans", finance, map[string]string{"label": "Plano de teste " + company}, 201)), &plan); err != nil || plan.ID == "" {
+		t.Fatal("plano comercial ausente")
+	}
+	capPath := "/auth/organizations/" + company + "/capacity"
+	terms := map[string]any{"id": contract, "plan": plan.ID, "revision": 0, "limit": 10, "registered": 0, "basis": "per_opening", "reference": "Referência do aceite", "starts": today, "ends": through, "overage": "prepurchase", "reason": "Contratação fictícia"}
+	call("POST", capPath, owner, terms, 404)
+	call("POST", capPath, finance, terms, 204)
+	call("POST", capPath, finance, terms, 204)
+	terms["revision"] = 1
+	terms["limit"] = 18
+	call("POST", capPath, finance, terms, 204)
+	var caps []struct{ Terms []struct{ Limit int } }
+	if err := json.Unmarshal([]byte(call("GET", capPath, finance, nil, 200)), &caps); err != nil || len(caps) != 1 || len(caps[0].Terms) != 2 || caps[0].Terms[0].Limit != 18 {
+		t.Fatal("histórico da capacidade divergente")
+	}
+	root := "/auth/organizations/" + org
+	channel := root + "/channel"
+	term := map[string]any{"revision": 0, "enabled": true, "starts": today, "ends": through, "reference": "Contratação fictícia do canal"}
+	call("POST", channel+"/terms", owner, term, 404)
+	call("POST", channel+"/terms", finance, term, 204)
+	cfg := map[string]any{"label": "Canal fictício", "url": "https://canal.example.test/empresa", "service": "company", "revision": 0, "entitlement": 1, "enabled": true}
+	call("POST", channel, finance, cfg, 404)
+	call("POST", channel, owner, cfg, 204)
+	if strings.Contains(call("GET", channel, finance, nil, 200), "canal.example.test") || !strings.Contains(call("GET", cyclePath+"/assessment", owner, nil, 200), "canal.example.test") {
+		t.Fatal("canal da cliente fora do escopo esperado")
+	}
+	logo := root + "/report-logo"
+	call("POST", logo, finance, map[string]any{"revision": 0, "image": rumoReportLogo}, 404)
+	call("POST", logo, owner, map[string]any{"revision": 0, "image": rumoReportLogo}, 204)
+	call("POST", logo, owner, map[string]any{"revision": 0, "remove": true}, 409)
+	call("POST", logo, owner, map[string]any{"revision": 1, "remove": true}, 204)
+	state := root + "/contract-access"
+	event := map[string]any{"contract": existing, "revision": 0, "state": "arrears", "effective": older, "reason": "Atraso fictício de dezesseis dias"}
+	call("POST", state, owner, event, 404)
+	call("POST", state, finance, event, 204)
+	if !strings.Contains(call("GET", state, owner, nil, 200), "signed_only") {
+		t.Fatal("acesso residual aos assinados não ativado")
+	}
+	call("GET", cyclePath+"/assessment", owner, nil, 404)
+	call("GET", docs, owner, nil, 404)
+	residual := call("GET", root+"/signed-documents", owner, nil, 200)
+	if !strings.Contains(residual, signed) || strings.Contains(residual, feedback) {
+		t.Fatal("lista residual de assinados incorreta")
+	}
+	cycle := cyclePath[strings.LastIndex(cyclePath, "/")+1:]
+	call("GET", root+"/signed-documents/"+cycle+"/"+signed+"/pdf", owner, nil, 200)
+	call("GET", root+"/signed-documents/"+cycle+"/"+feedback+"/pdf", owner, nil, 404)
+	event["revision"] = 1
+	event["state"] = "active"
+	event["effective"] = today
+	call("POST", state, finance, event, 204)
+	call("GET", cyclePath+"/assessment", owner, nil, 200)
+}

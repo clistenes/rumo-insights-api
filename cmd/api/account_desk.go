@@ -32,3 +32,18 @@ func (a individualLogin) accountDesk() accountDesk {
 		})
 	}}
 }
+
+func (api accountDesk) organization(r *http.Request, org pgtype.UUID, fn func(pgx.Tx, pgtype.UUID) error) error {
+	return api.run(r, func(tx pgx.Tx, actor pgtype.UUID) error {
+		if !api.demo {
+			var present bool
+			if err := tx.QueryRow(r.Context(), `SELECT rumo.organization_in_issuer($1,$2)`, org, api.issuer).Scan(&present); err != nil {
+				return err
+			}
+			if !present {
+				return pgx.ErrNoRows
+			}
+		}
+		return fn(tx, actor)
+	})
+}

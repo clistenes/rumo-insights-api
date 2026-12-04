@@ -1,5 +1,3 @@
-//go:build rumo_demo
-
 package main
 
 import (
@@ -15,19 +13,21 @@ import (
 const logoLimit = 512 << 10
 const logoOwners = clientScope + " UNION " + partnerManagers
 
-func (api demoAPI) reportLogo(w http.ResponseWriter, r *http.Request) {
+func (api accountDesk) reportLogo(w http.ResponseWriter, r *http.Request) {
 	org, ok := routeID(w, r)
 	if !ok {
 		return
 	}
 	var result json.RawMessage
-	err := api.db.QueryRow(r.Context(), accessSQL+` SELECT jsonb_build_object('revision',COALESCE(l.revision,0),'image',encode(l.png,'base64'))
+	err := api.organization(r, org, func(tx pgx.Tx, actor pgtype.UUID) error {
+		return tx.QueryRow(r.Context(), accessSQL+` SELECT jsonb_build_object('revision',COALESCE(l.revision,0),'image',encode(l.png,'base64'))
         FROM rumo.organizations o LEFT JOIN LATERAL (SELECT revision,png FROM rumo.report_logos WHERE organization_id=o.id ORDER BY revision DESC LIMIT 1) l ON true
-        WHERE o.id=$2 AND o.id IN (`+logoOwners+`)`, actorID(r), org).Scan(&result)
+        WHERE o.id=$2 AND (o.kind='partner' OR rumo.contract_access(o.id) IN ('active','warning','read_only','export')) AND o.id IN (`+logoOwners+`)`, actor, org).Scan(&result)
+	})
 	writeOne(w, 200, result, err)
 }
 
-func (api demoAPI) saveReportLogo(w http.ResponseWriter, r *http.Request) {
+func (api accountDesk) saveReportLogo(w http.ResponseWriter, r *http.Request) {
 	org, ok := routeID(w, r)
 	if !ok {
 		return
@@ -64,9 +64,9 @@ func (api demoAPI) saveReportLogo(w http.ResponseWriter, r *http.Request) {
 		normalized = buf.Bytes()
 	}
 	ctx := r.Context()
-	err := pgx.BeginFunc(ctx, api.db, func(tx pgx.Tx) error {
+	err := api.organization(r, org, func(tx pgx.Tx, actor pgtype.UUID) error {
 		var lock pgtype.UUID
-		if err := tx.QueryRow(ctx, accessSQL+` SELECT id FROM rumo.organizations WHERE id=$2 AND id IN (`+logoOwners+`) FOR UPDATE`, actorID(r), org).Scan(&lock); err != nil {
+		if err := tx.QueryRow(ctx, accessSQL+` SELECT id FROM rumo.organizations WHERE id=$2 AND (kind='partner' OR rumo.contract_access(id) IN ('active','warning')) AND id IN (`+logoOwners+`) FOR UPDATE`, actor, org).Scan(&lock); err != nil {
 			return err
 		}
 		var rev int
@@ -78,11 +78,11 @@ func (api demoAPI) saveReportLogo(w http.ResponseWriter, r *http.Request) {
 		}
 		_, err := tx.Exec(ctx, `WITH saved AS (INSERT INTO rumo.report_logos(organization_id,revision,png,actor_id) VALUES($1,$2,$3,$4) RETURNING id)
             INSERT INTO rumo.audit_events(organization_id,actor_id,action,resource_type,resource_id,details)
-            SELECT $1,$4,'report.logo_updated','report_logo',id,jsonb_build_object('revision',$2::int,'removed',$5::bool) FROM saved`, org, rev+1, normalized, actorID(r), in.Remove)
+            SELECT $1,$4,'report.logo_updated','report_logo',id,jsonb_build_object('revision',$2::int,'removed',$5::bool) FROM saved`, org, rev+1, normalized, actor, in.Remove)
 		return err
 	})
 	if err != nil {
-		cycleFailure(w, err)
+		assessmentFailure(w, err)
 		return
 	}
 	w.WriteHeader(204)
