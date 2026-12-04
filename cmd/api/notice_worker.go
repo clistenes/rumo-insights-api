@@ -27,14 +27,14 @@ type pendingNotice struct {
 const scheduledNotices = `WITH day AS (SELECT (statement_timestamp() AT TIME ZONE 'America/Fortaleza')::date AS today),
     terms AS (SELECT DISTINCT ON(organization_id) * FROM rumo.contract_access_changes ORDER BY organization_id,revision DESC),
     changes AS (SELECT t.organization_id,'contract' AS category,t.revision||':'||stage.code AS source,stage.message,ARRAY[]::uuid[] AS people
-        FROM terms t CROSS JOIN day CROSS JOIN LATERAL (VALUES
+        FROM terms t JOIN rumo.accounts author ON author.id=t.author_id AND author.identity_issuer=$1 CROSS JOIN day CROSS JOIN LATERAL (VALUES
         ('5',t.state='ended' AND t.export_through-day.today=4,'Restam cinco dias corridos para consultar e exportar o histórico da empresa.'),
         ('1',t.state='ended' AND t.export_through=day.today,'Hoje é o último dia para consultar e exportar o histórico da empresa.'),
         ('arrears5',t.state='arrears' AND day.today=t.effective_on+5,'O acesso da empresa passou para somente leitura.'),
         ('arrears15',t.state='arrears' AND day.today=t.effective_on+15,'O acesso da empresa está restrito aos documentos assinados disponíveis.')) stage(code,due,message)
         WHERE stage.due
     ), measures AS (
-        SELECT u.*,day.today,due_date-day.today AS days FROM rumo.current_executions u CROSS JOIN day
+        SELECT u.*,day.today,due_date-day.today AS days FROM rumo.current_executions u JOIN rumo.accounts author ON author.id=u.author_id AND author.identity_issuer=$1 CROSS JOIN day
         WHERE status<>'completed' AND due_date<=day.today+15 AND rumo.contract_access(u.organization_id) IN ('active','warning')
     ), deadlines AS (
         SELECT m.organization_id,CASE days WHEN 15 THEN 'prazo15' WHEN 0 THEN 'prazo0' ELSE 'atraso' END,
@@ -44,9 +44,13 @@ const scheduledNotices = `WITH day AS (SELECT (statement_timestamp() AT TIME ZON
             ARRAY(SELECT a.person_id FROM rumo.accounts a WHERE a.id=ANY(m.responsible_ids) AND a.disabled_at IS NULL)
         FROM measures m WHERE days IN (0,15) OR days<0
     ), candidates AS (SELECT * FROM changes UNION ALL SELECT * FROM deadlines UNION ALL
-        SELECT organization_id,category,source,message,people FROM rumo.cycle_notice_targets)
-    SELECT v.* FROM candidates v WHERE COALESCE(rumo.notice_source_issuer(v.organization_id,v.category,v.source),'rumo-local-demo')=$1 AND
-        (v.category NOT IN ('ciclo90','novociclo') OR rumo.organization_in_issuer(v.organization_id,$1)) AND NOT EXISTS(SELECT FROM rumo.notice_events e WHERE
+        SELECT t.organization_id,t.category,t.source,t.message,t.people FROM rumo.cycle_notice_targets t
+        WHERE (t.category='novociclo' AND EXISTS(SELECT FROM rumo.cycle_requests r JOIN rumo.accounts a ON a.id=r.requested_by
+            WHERE r.id::text=t.source AND a.identity_issuer=$1) OR t.category='ciclo90' AND EXISTS(SELECT FROM rumo.current_reevaluations r
+            JOIN rumo.accounts a ON a.id=r.actor_id WHERE r.cycle_id::text=split_part(t.source,':',1) AND a.identity_issuer=$1))
+            AND (t.organization_id=t.client_id OR EXISTS(SELECT FROM rumo.accounts a JOIN rumo.people p ON p.id=a.person_id WHERE
+                    p.organization_id=t.organization_id AND a.identity_issuer=$1)))
+    SELECT v.* FROM candidates v WHERE NOT EXISTS(SELECT FROM rumo.notice_events e WHERE
         (e.organization_id,e.category,e.source)=(v.organization_id,v.category,v.source)) ORDER BY v.organization_id,v.source LIMIT 150`
 
 func (api noticeWorker) scheduleNotices(ctx context.Context) error {
@@ -161,13 +165,29 @@ func (api noticeWorker) deliverNotices(ctx context.Context) (bool, error) {
 	return work, err
 }
 func (api noticeWorker) runNotices(ctx context.Context) {
+	// Urgent delivery must keep running while the scheduler scans deadlines.
+	if api.send != nil {
+		go api.runDelivery(ctx)
+	}
 	tick := time.NewTicker(5 * time.Second)
 	defer tick.Stop()
 	for ctx.Err() == nil {
 		if err := api.scheduleNotices(ctx); err != nil && ctx.Err() == nil {
 			log.Printf("falha ao preparar avisos (%T)", err)
 		}
-		for i := 0; api.send != nil && i < 100 && ctx.Err() == nil; i++ {
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+		}
+	}
+}
+
+func (api noticeWorker) runDelivery(ctx context.Context) {
+	tick := time.NewTicker(3 * time.Second)
+	defer tick.Stop()
+	for ctx.Err() == nil {
+		for i := 0; i < 100 && ctx.Err() == nil; i++ {
 			more, err := api.deliverNotices(ctx)
 			if err != nil && ctx.Err() == nil {
 				log.Printf("falha ao processar avisos (%T)", err)
