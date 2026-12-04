@@ -41,30 +41,10 @@ func (api accountDesk) setCycleScope(w http.ResponseWriter, r *http.Request) {
 		in.IDs = []pgtype.UUID{}
 	}
 	ctx := r.Context()
-	err := api.organization(r, org, func(tx pgx.Tx, actor pgtype.UUID) error {
-		var rev int
-		var status string
-		err := tx.QueryRow(ctx, accessSQL+` SELECT COALESCE((c.settings->>'revision')::int,1),c.status
-            FROM rumo.cycles c WHERE c.organization_id IN (`+clientScope+`) AND c.id=$3 AND c.mode='official' AND ($5 OR `+nativeCycleInIssuer("$4")+`) FOR UPDATE OF c`, actor, org, cycle, api.issuer, api.demo).Scan(&rev, &status)
-		if err != nil {
-			return err
-		}
-		if status != "draft" || rev != in.Revision {
-			return cycleError("O ciclo mudou ou já saiu da preparação. Confira a revisão atual.")
-		}
-		if _, err = tx.Exec(ctx, `SELECT id FROM rumo.organizations WHERE id=$1 FOR UPDATE`, org); err != nil {
-			return err
-		}
-		if err = requireCompanyModule(ctx, tx, org, "v7config"); err != nil {
-			return err
-		}
-		if !api.demo {
-			if err = authorizeCyclePreparation(ctx, tx, actor, org); err != nil {
-				return err
-			}
-		}
+	err := api.cycleDraftAccess(r, org, cycle, in.Revision, func(tx pgx.Tx, actor pgtype.UUID) error {
+		rev := in.Revision
 		var valid bool
-		err = tx.QueryRow(ctx, `WITH chosen AS (SELECT id FROM jsonb_to_recordset($4::jsonb) x(id uuid)),
+		err := tx.QueryRow(ctx, `WITH chosen AS (SELECT id FROM jsonb_to_recordset($4::jsonb) x(id uuid)),
             sources AS (SELECT id,kind,sectors FROM rumo.structure_catalog WHERE organization_id=$1 AND NOT archived AND id=ANY($3::uuid[])
                 AND (($2='units' AND kind='unit') OR ($2='groups' AND kind='group'))),
             expected AS (SELECT s.id FROM rumo.sectors s WHERE s.organization_id=$1 AND s.archived_at IS NULL AND (

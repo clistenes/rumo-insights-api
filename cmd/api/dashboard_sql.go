@@ -38,7 +38,7 @@ const dashboardListSQL = accessSQL + ` SELECT COALESCE((SELECT jsonb_agg(jsonb_b
 
 const dashboardCycleSQL = accessSQL + `, menu AS (SELECT code FROM rumo.company_menu($2,` + publishedMenu + `) WHERE available)
         SELECT jsonb_build_object('id',c.id,'name',c.name,'status',CASE WHEN c.status='open' AND c.response_deadline_at<=statement_timestamp() THEN 'expired' ELSE c.status END,
-            'documentsAvailable',EXISTS(SELECT FROM menu WHERE code='fiscal'),'preliminaryAvailable',EXISTS(SELECT FROM menu WHERE code='inventario'),'canWrite',rumo.contract_access(c.organization_id) IN ('active','warning'),
+            'cycleHistoryAvailable',EXISTS(SELECT FROM menu WHERE code='auditoria') AND EXISTS(SELECT FROM rumo.native_method_editions e WHERE e.published_version=c.instrument_version_id AND e.issuer=current_setting('rumo.identity_issuer',true)),'documentsAvailable',EXISTS(SELECT FROM menu WHERE code='fiscal'),'preliminaryAvailable',EXISTS(SELECT FROM menu WHERE code='inventario'),'canWrite',rumo.contract_access(c.organization_id) IN ('active','warning'),
             'journeyAvailable',EXISTS(SELECT FROM menu WHERE code='v7journey'),
             'journey',CASE WHEN EXISTS(SELECT FROM menu WHERE code='v7journey') THEN
                 (SELECT jsonb_build_object('done',j.done,'total',j.total,'next',j.next,'coordinator',r.coordinator,'coordinationRevision',r.coordination_revision,

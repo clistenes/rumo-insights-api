@@ -73,6 +73,24 @@ func exerciseIndividualCollection(t *testing.T, db *pgxpool.Pool, router http.Ha
 		return w.Body.String()
 	}
 	manage("GET", nil, 200)
+	configuration := strings.TrimSuffix(desk, "/commands") + "/configure"
+	history := strings.TrimSuffix(desk, "/commands") + "/history"
+	var current struct{ DraftSettings struct{ Revision int } }
+	initial := individualRequest(router, "GET", desk, front, "", owner)
+	if err := json.Unmarshal(initial.Body.Bytes(), &current); err != nil || current.DraftSettings.Revision < 1 {
+		t.Fatal("revisão do rascunho ausente", err)
+	}
+	change := map[string]any{"revision": current.DraftSettings.Revision, "additionalQuestions": []string{"Como melhorar o plantão?"}, "closingMessage": "Coleta conferida.", "participationTarget": 75}
+	configure := func(want int) {
+		t.Helper()
+		b, _ := json.Marshal(change)
+		w := individualRequest(router, "POST", configuration, front, string(b), owner)
+		if w.Code != want {
+			t.Fatalf("configuração: %d esperava %d %s", w.Code, want, w.Body)
+		}
+	}
+	configure(204)
+	configure(409)
 	var sector string
 	if err := db.QueryRow(ctx, `SELECT sector_id FROM rumo.cycle_sectors WHERE cycle_id=$1 LIMIT 1`, cycle).Scan(&sector); err != nil {
 		t.Fatal(err)
@@ -113,6 +131,15 @@ func exerciseIndividualCollection(t *testing.T, db *pgxpool.Pool, router http.Ha
 	survey(demo.Token, "", nil, 404)
 	if err := json.Unmarshal([]byte(survey(real.Token, "", nil, 200)), &info); err != nil || info.Mode != "official" || len(info.Instrument.Additional) != 1 {
 		t.Fatal("questionário oficial não congelado")
+	}
+	change["revision"] = current.DraftSettings.Revision + 1
+	configure(409)
+	if info.Instrument.Additional[0].Text != "Como melhorar o plantão?" {
+		t.Fatal("pergunta revisada ausente na coleta oficial")
+	}
+	timeline := individualRequest(router, "GET", history, front, "", owner)
+	if timeline.Code != 200 || !strings.Contains(timeline.Body.String(), "configured") || strings.Contains(timeline.Body.String(), "requestHash") || strings.Contains(timeline.Body.String(), real.Token) {
+		t.Fatal("histórico de configuração e abertura divergente", timeline.Code)
 	}
 	var completed, charges int
 	if err := db.QueryRow(ctx, `SELECT (SELECT count(*) FROM rumo_survey.submissions WHERE cycle_id=$1),(SELECT sum(debited) FROM rumo.capacity_entries WHERE cycle_id=$1)`, cycle).Scan(&completed, &charges); err != nil || charges != 9 || completed != 0 {

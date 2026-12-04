@@ -263,6 +263,8 @@ O [aceite da identidade FAROL por contrato](../cmd/api/individual_commercial_int
 
 No [aceite de edições da Jornada por instalação](../cmd/api/individual_editions_integration_test.go), uma publicação normativa fictícia passou a vigorar no ciclo novo. O ciclo anterior conservou a orientação original até outra conta habilitada emitir o parecer e a empresa registrar a adoção. O Firefox também conferiu que abrir um aviso antes do login retorna à atividade indicada após entrar.
 
+Na [configuração individual da coleta](../cmd/api/individual_collection_integration_test.go), a administração definiu a meta e revisou a pergunta complementar e a mensagem final. O ensaio recusou a gravação em revisão antiga e a edição após a abertura, recuperou a pergunta no questionário oficial e conferiu a abertura no histórico.
+
 ## 3. Empresa, pessoas e coleta
 
 **Cadastro e carteira.** Manter identificadores estáveis para empresa, unidade, setor, função, pessoa e ciclo. Versionar população elegível, abrangência, grupos de exposição opcionais e responsáveis. Avisar sobre sobreposição de grupos ou de ciclos. Contar a pessoa uma vez no agregado sem exigir lista nominal de trabalhadores para responder. Permitir reavaliação localizada e consulta ao histórico após renomeação, desativação ou transferência autorizada.
