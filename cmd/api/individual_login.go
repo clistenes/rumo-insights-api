@@ -167,6 +167,7 @@ func configureLogin(ctx context.Context, r chi.Router, db *pgxpool.Pool, c login
 		portfolio.libraryRoutes(r)
 		portfolio.moduleRoutes(r)
 		portfolio.helpRoutes(r)
+		portfolio.brandRoutes(r)
 		journeyMail := journeyMailDesk{accountDesk: portfolio, enabled: c.Mail != nil}
 		r.Get("/organizations/{id}/dashboard/{cycleID}/journey/mail", journeyMail.list)
 		r.Post("/organizations/{id}/dashboard/{cycleID}/journey/mail", journeyMail.queue)

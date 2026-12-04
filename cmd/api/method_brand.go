@@ -1,5 +1,3 @@
-//go:build rumo_demo
-
 package main
 
 import (
@@ -8,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -15,16 +14,18 @@ import (
 const brandParties = `SELECT o.id,o.name,o.kind FROM rumo.organizations o WHERE EXISTS(SELECT FROM administrator)
     AND o.archived_at IS NULL AND (o.kind='partner' OR (o.kind='client' AND NOT EXISTS(SELECT FROM rumo.portfolio_assignments a WHERE a.client_id=o.id AND a.revoked_at IS NULL)))`
 
-func (api demoAPI) brandContracts(w http.ResponseWriter, r *http.Request) {
+func (api accountDesk) brandContracts(w http.ResponseWriter, r *http.Request) {
 	var data json.RawMessage
-	err := api.db.QueryRow(r.Context(), accessSQL+`, parties AS (`+brandParties+`) SELECT COALESCE(jsonb_agg(jsonb_build_object('id',p.id,'name',p.name,'kind',p.kind,
+	err := api.run(r, func(tx pgx.Tx, actor pgtype.UUID) error {
+		return tx.QueryRow(r.Context(), accessSQL+`, parties AS (`+brandParties+`) SELECT COALESCE(jsonb_agg(jsonb_build_object('id',p.id,'name',p.name,'kind',p.kind,
         'history',COALESCE((SELECT jsonb_agg(jsonb_build_object('revision',t.revision,'reference',t.reference,'starts',t.starts_on,'ends',t.ends_on,
             'showRumo',t.show_rumo,'showPrivate',t.show_private,'at',t.recorded_at) ORDER BY t.revision DESC) FROM rumo.method_brand_terms t WHERE t.contracting_party=p.id),'[]'))
-        ORDER BY p.name,p.id),'[]') FROM parties p HAVING EXISTS(SELECT FROM administrator)`, actorID(r)).Scan(&data)
+        ORDER BY p.name,p.id),'[]') FROM parties p WHERE ($3 OR rumo.organization_in_issuer(p.id,$2)) HAVING EXISTS(SELECT FROM administrator)`, actor, api.issuer, api.demo).Scan(&data)
+	})
 	writeOne(w, 200, data, err)
 }
 
-func (api demoAPI) saveBrandContract(w http.ResponseWriter, r *http.Request) {
+func (api accountDesk) saveBrandContract(w http.ResponseWriter, r *http.Request) {
 	party, ok := routeID(w, r)
 	if !ok {
 		return
@@ -45,10 +46,13 @@ func (api demoAPI) saveBrandContract(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	err = pgx.BeginFunc(ctx, api.db, func(tx pgx.Tx) error {
+	err = api.organization(r, party, func(tx pgx.Tx, actor pgtype.UUID) error {
 		var lock pgtype.UUID
 		var kind string
-		err := tx.QueryRow(ctx, accessSQL+`, parties AS (`+brandParties+`) SELECT o.id,o.kind FROM rumo.organizations o JOIN parties p ON p.id=o.id WHERE o.id=$2 FOR UPDATE OF o`, actorID(r), party).Scan(&lock, &kind)
+		if err := tx.QueryRow(ctx, `SELECT id FROM rumo.organizations WHERE id=$1 FOR UPDATE`, party).Scan(&lock); err != nil {
+			return err
+		}
+		err := tx.QueryRow(ctx, accessSQL+`, parties AS (`+brandParties+`) SELECT kind FROM parties WHERE id=$2`, actor, party).Scan(&kind)
 		if err != nil {
 			return err
 		}
@@ -63,12 +67,12 @@ func (api demoAPI) saveBrandContract(w http.ResponseWriter, r *http.Request) {
 			return cycleError("A configuração contratual mudou. Consulte a edição atual.")
 		}
 		_, err = tx.Exec(ctx, `INSERT INTO rumo.method_brand_terms(contracting_party,revision,reference,starts_on,ends_on,show_rumo,show_private,author_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8)`,
-			party, revision+1, in.Reference, starts, ends, in.ShowRumo, in.ShowPrivate, actorID(r))
+			party, revision+1, in.Reference, starts, ends, in.ShowRumo, in.ShowPrivate, actor)
 		if err != nil {
 			return err
 		}
 		_, err = tx.Exec(ctx, `INSERT INTO rumo.audit_events(organization_id,actor_id,action,resource_type,resource_id,details)
-            VALUES($1,$2,'commercial.method_brand_saved','organization',$1,jsonb_build_object('revision',$3::int))`, party, actorID(r), revision+1)
+            VALUES($1,$2,'commercial.method_brand_saved','organization',$1,jsonb_build_object('revision',$3::int))`, party, actor, revision+1)
 		return err
 	})
 	if err != nil {
@@ -76,4 +80,9 @@ func (api demoAPI) saveBrandContract(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(204)
+}
+
+func (api accountDesk) brandRoutes(r chi.Router) {
+	r.Get("/commercial/method-brand", api.brandContracts)
+	r.Post("/commercial/method-brand/{id}", api.saveBrandContract)
 }

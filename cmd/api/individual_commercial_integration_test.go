@@ -40,6 +40,31 @@ func exerciseIndividualCommercial(t *testing.T, db *pgxpool.Pool, call func(stri
 		exerciseIndividualLibrary(t, db, call, org, foreign, owner, login("library_curator"), finance)
 	})
 	t.Run("modulos", func(t *testing.T) { exerciseIndividualMenu(t, db, call, org, foreign, owner, admin, finance) })
+	t.Run("identidade_contratada", func(t *testing.T) {
+		const brand = "/auth/commercial/method-brand"
+		call("GET", brand, finance, nil, 404)
+		parties := call("GET", brand, admin, nil, 200)
+		if !strings.Contains(parties, org) || strings.Contains(parties, foreign) {
+			t.Fatal("partes contratantes fora do escopo")
+		}
+		term := map[string]any{"reference": "Condição fictícia do método", "starts": today, "ends": through, "showRumo": true, "showPrivate": true, "revision": 0}
+		call("POST", brand+"/"+foreign, admin, term, 404)
+		call("POST", brand+"/"+org, admin, term, 409)
+		term["showPrivate"] = false
+		original := call("GET", docs+"/"+signed+"/pdf", owner, nil, 200)
+		call("POST", brand+"/"+org, admin, term, 204)
+		call("POST", brand+"/"+org, admin, term, 409)
+		journey := strings.TrimSuffix(docs, "/documents") + "/journey"
+		var row struct{ ShowFarol bool }
+		if err := json.Unmarshal([]byte(call("GET", journey, owner, nil, 200)), &row); err != nil || !row.ShowFarol {
+			t.Fatal("marca contratada ausente na Jornada")
+		}
+		term["revision"], term["showRumo"] = 1, false
+		call("POST", brand+"/"+org, admin, term, 204)
+		if err := json.Unmarshal([]byte(call("GET", journey, owner, nil, 200)), &row); err != nil || row.ShowFarol || original != call("GET", docs+"/"+signed+"/pdf", owner, nil, 200) {
+			t.Fatal("retirada da marca ou guarda do original incorreta")
+		}
+	})
 	const directory = "/auth/commercial/organizations"
 	registration := map[string]any{"id": company, "kind": "client", "name": "Nova cliente de capacidade"}
 	call("POST", directory, finance, registration, 404)

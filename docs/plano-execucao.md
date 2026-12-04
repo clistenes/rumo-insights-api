@@ -259,6 +259,8 @@ O [aceite de tutoriais com conta individual](../cmd/api/individual_help_integrat
 
 No [aceite de e-mail da Jornada](../cmd/api/individual_journey_mail_integration_test.go), um contato sem conta recebeu o PDF revisado por SMTP com TLS. O anexo coincidiu com o original da versão selecionada. A designação incluiu prazo e link da atividade. A fila cancelou o envio seguinte após a mudança do endereço.
 
+O [aceite da identidade FAROL por contrato](../cmd/api/individual_commercial_integration_test.go) conferiu a exibição na Jornada durante a vigência contratada e a retirada da marca sem alterar o PDF assinado anteriormente. Somente a administração Rumo da instalação editou a condição.
+
 ## 3. Empresa, pessoas e coleta
 
 **Cadastro e carteira.** Manter identificadores estáveis para empresa, unidade, setor, função, pessoa e ciclo. Versionar população elegível, abrangência, grupos de exposição opcionais e responsáveis. Avisar sobre sobreposição de grupos ou de ciclos. Contar a pessoa uma vez no agregado sem exigir lista nominal de trabalhadores para responder. Permitir reavaliação localizada e consulta ao histórico após renomeação, desativação ou transferência autorizada.
