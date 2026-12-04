@@ -84,6 +84,22 @@ func configureLogin(ctx context.Context, r chi.Router, db *pgxpool.Pool, c login
 	}
 	login := individualLogin{db: db, config: c, httpClient: client, verify: provider.VerifierContext(oidc.ClientContext(ctx, client), &oidc.Config{ClientID: c.ClientID}),
 		oauth: oauth2.Config{ClientID: c.ClientID, ClientSecret: c.Secret, Endpoint: endpoint, RedirectURL: c.API + "/auth/callback", Scopes: []string{oidc.ScopeOpenID}}}
+	r.Route("/survey", func(r chi.Router) {
+		survey := surveyAPI{db: db, issuer: c.Issuer}
+		r.Use(login.origins)
+		r.Use(func(next http.Handler) http.Handler {
+			return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.Header.Get("Origin") == c.Frontend {
+					w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type")
+				}
+				next.ServeHTTP(w, r)
+			})
+		})
+		r.Options("/", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(204) })
+		r.Options("/submissions", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(204) })
+		r.Get("/", survey.survey)
+		r.Post("/submissions", survey.submitSurvey)
+	})
 	r.Route("/auth", func(r chi.Router) {
 		r.Use(login.origins)
 		methodDesk{authorize: login.authorizeMethod}.routes(r)
@@ -123,6 +139,8 @@ func configureLogin(ctx context.Context, r chi.Router, db *pgxpool.Pool, c login
 		r.Post("/organizations/{id}/dashboard/{cycleID}/documents/aep", login.documents("aep"))
 		r.Post("/organizations/{id}/dashboard/{cycleID}/documents/plan", login.documents("plan"))
 		r.Get("/organizations/{id}/cycles/preparation", login.cycleDraft)
+		r.Get("/organizations/{id}/cycles/{cycleID}/commands", login.cycleCommands)
+		r.Post("/organizations/{id}/cycles/{cycleID}/commands", login.cycleCommands)
 		r.Post("/organizations/{id}/cycles/preparation", login.cycleDraft)
 		r.Get("/organizations/{id}/dashboard", login.workspace("cycles"))
 		r.Get("/organizations/{id}/dashboard/{cycleID}", login.workspace("overview"))
@@ -159,6 +177,7 @@ func configureLogin(ctx context.Context, r chi.Router, db *pgxpool.Pool, c login
 		r.Post("/logout", login.logout)
 		r.Post("/logout-all", login.logout)
 	})
+	go (cycleSchedule{db: db, issuer: c.Issuer}).runCycleSchedule(ctx)
 	if c.Mail != nil {
 		go login.runEnrollmentMail(ctx)
 	}

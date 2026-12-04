@@ -43,7 +43,7 @@ type actorKey struct{}
 
 func mountDemo(ctx context.Context, r chi.Router, db *pgxpool.Pool, frontendOrigin string) {
 	api := demoAPI{db: db}
-	go api.runCycleSchedule(ctx)
+	go (cycleSchedule{db: db}).runCycleSchedule(ctx)
 	go api.runNotices(ctx)
 	r.Route("/v1", func(r chi.Router) {
 		r.Use(demoCORS(frontendOrigin))
@@ -51,8 +51,9 @@ func mountDemo(ctx context.Context, r chi.Router, db *pgxpool.Pool, frontendOrig
 		r.Post("/shared/{inviteID}/verify", api.verifyGuestCode)
 		r.Get("/shared/documents", api.guestDocuments)
 		r.Get("/shared/documents/{docID}/{format}", api.guestOriginal)
-		r.Get("/survey", api.survey)
-		r.Post("/survey/submissions", api.submitSurvey)
+		survey := surveyAPI{db: db}
+		r.Get("/survey", survey.survey)
+		r.Post("/survey/submissions", survey.submitSurvey)
 		r.Group(func(r chi.Router) {
 			r.Use(api.authenticate)
 			r.Use(api.contractAccessGuard)

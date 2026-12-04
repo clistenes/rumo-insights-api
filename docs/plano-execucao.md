@@ -223,6 +223,8 @@ A referência COPSOQ II-Br tem um pacote de conferência com questionário, esca
 
 A administração individual pode preparar um ciclo oficial com a edição publicada do COPSOQ, finalidade, prazo, matriz e população da empresa ou dos setores. No teste, duas sessões recuperaram o mesmo ciclo após repetir a criação. A API recusou um setor externo e uma soma de elegíveis divergente. A Jornada foi iniciada no rascunho, com a coleta ainda fechada. [Aceite da preparação](../cmd/api/individual_cycle_integration_test.go)
 
+A administradora autenticada pode ensaiar o questionário, abrir ou agendar a coleta da edição publicada e administrar convites por empresa ou setor. O [aceite de coleta individual](../cmd/api/individual_collection_integration_test.go) verificou que a abertura encerra o convite de teste, começa com zero respostas oficiais e debita os nove elegíveis uma única vez. A repetição de um envio anônimo também contou apenas uma resposta. O encerramento preservou a edição congelada na apuração.
+
 ## 3. Empresa, pessoas e coleta
 
 **Cadastro e carteira.** Manter identificadores estáveis para empresa, unidade, setor, função, pessoa e ciclo. Versionar população elegível, abrangência, grupos de exposição opcionais e responsáveis. Avisar sobre sobreposição de grupos ou de ciclos. Contar a pessoa uma vez no agregado sem exigir lista nominal de trabalhadores para responder. Permitir reavaliação localizada e consulta ao histórico após renomeação, desativação ou transferência autorizada.

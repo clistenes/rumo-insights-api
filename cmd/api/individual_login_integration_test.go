@@ -258,7 +258,10 @@ func TestIndividualIdentityFlow(t *testing.T) {
 	}
 	var published string
 	t.Run("catalogo_metodologico", func(t *testing.T) { published = exerciseMethods(t, pool, router, provider.URL, front, one, signIn) })
-	t.Run("preparacao_do_ciclo", func(t *testing.T) { exerciseCycleDraft(t, pool, router, front, org, published, one, two) })
+	t.Run("preparacao_do_ciclo", func(t *testing.T) {
+		prepared := exerciseCycleDraft(t, pool, router, front, org, published, one, two)
+		t.Run("teste_e_coleta_oficial", func(t *testing.T) { exerciseIndividualCollection(t, pool, router, front, org, prepared, account, one) })
+	})
 	t.Run("andamento_da_jornada", func(t *testing.T) { exerciseJourney(t, pool, router, front, org, one, two) })
 	t.Run("designacoes_da_equipe", func(t *testing.T) { exerciseTeamJourney(t, pool, router, provider.URL, front, org, cycle, one, signIn) })
 	t.Run("adesao_do_rh", func(t *testing.T) { exerciseParticipation(t, pool, router, provider.URL, front, org, one, signIn) })
