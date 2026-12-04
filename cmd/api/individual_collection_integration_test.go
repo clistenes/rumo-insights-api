@@ -202,12 +202,17 @@ func exerciseIndividualCollection(t *testing.T, db *pgxpool.Pool, router http.Ha
 			survey(link.Token, "", nil, 404)
 			return link.Token
 		}
+		schedulePool, err := individualPool(ctx, db, issuer)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(schedulePool.Close)
+		scheduler := cycleSchedule{db: schedulePool, issuer: issuer}
 		checkDue := func(wantState string, wantCharges int) {
 			t.Helper()
 			if _, err := db.Exec(ctx, `UPDATE rumo.cycles SET scheduled_start_at=clock_timestamp()-interval '1 minute' WHERE id=$1`, scheduled); err != nil {
 				t.Fatal(err)
 			}
-			scheduler := cycleSchedule{db: db, issuer: issuer}
 			if _, err := scheduler.openNextScheduled(ctx); err != nil {
 				t.Fatal(err)
 			}
