@@ -253,6 +253,8 @@ O diretório por conta individual respeita a carteira e sua revogação. O [acei
 
 Na [biblioteca com login individual](../cmd/api/individual_library_integration_test.go), a empresa confere o texto e autoriza seu envio. A curadoria trabalha na mesma instalação. Alterações materiais exigem nova autorização. O catálogo apresenta apenas o identificador público e o texto revisado, e o pedido de remoção retira a publicação do catálogo.
 
+A [configuração de módulos por instalação](../cmd/api/individual_menu_integration_test.go) separa rascunho, prévia e publicação. O aceite confere a dependência entre monitoramento e pulso, o bloqueio na mesma sessão e a restauração da publicação anterior. O histórico da demonstração permanece em seu próprio escopo.
+
 ## 3. Empresa, pessoas e coleta
 
 **Cadastro e carteira.** Manter identificadores estáveis para empresa, unidade, setor, função, pessoa e ciclo. Versionar população elegível, abrangência, grupos de exposição opcionais e responsáveis. Avisar sobre sobreposição de grupos ou de ciclos. Contar a pessoa uma vez no agregado sem exigir lista nominal de trabalhadores para responder. Permitir reavaliação localizada e consulta ao histórico após renomeação, desativação ou transferência autorizada.

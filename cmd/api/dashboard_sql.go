@@ -29,7 +29,7 @@ const clientScope = `
 	WHERE o.id = $2 AND o.kind = 'client' AND o.archived_at IS NULL AND g.role_code = 'client_admin'
 `
 
-const publishedMenu = `(SELECT rules FROM rumo.menu_revisions WHERE state='published' ORDER BY revision DESC LIMIT 1)`
+const publishedMenu = `(SELECT rules FROM rumo.active_menu_revisions WHERE state='published' ORDER BY revision DESC LIMIT 1)`
 
 const planSummaryJSON = `jsonb_build_object('measures',ps.measures,'executions',ps.executions,'completed',ps.completed,'overdue',ps.overdue,'pendingProof',ps.pending_proof)`
 

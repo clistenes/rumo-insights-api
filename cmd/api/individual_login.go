@@ -82,6 +82,20 @@ func configureLogin(ctx context.Context, r chi.Router, db *pgxpool.Pool, c login
 	if err = provider.Claims(&meta); err != nil || !trustedLoginURL(meta.JWKS, false) || !trustedLoginURL(endpoint.AuthURL, false) || !trustedLoginURL(endpoint.TokenURL, false) {
 		return errors.New("invalid OIDC discovery endpoints")
 	}
+	// Every connection used by this installation, including survey and delivery workers,
+	// resolves the same published menu. Demo requests keep their original pool.
+	config := db.Config()
+	config.ConnConfig.RuntimeParams["rumo.identity_issuer"] = c.Issuer
+	db, err = pgxpool.NewWithConfig(ctx, config)
+	if err != nil {
+		return err
+	}
+	if _, err = db.Exec(ctx, `INSERT INTO rumo.individual_menu_revisions(issuer,revision,state,rules)
+        VALUES($1,1,'published','{}') ON CONFLICT(issuer,revision) DO NOTHING`, c.Issuer); err != nil {
+		db.Close()
+		return err
+	}
+	context.AfterFunc(ctx, db.Close)
 	login := individualLogin{db: db, config: c, httpClient: client, verify: provider.VerifierContext(oidc.ClientContext(ctx, client), &oidc.Config{ClientID: c.ClientID}),
 		oauth: oauth2.Config{ClientID: c.ClientID, ClientSecret: c.Secret, Endpoint: endpoint, RedirectURL: c.API + "/auth/callback", Scopes: []string{oidc.ScopeOpenID}}}
 	r.Route("/survey", func(r chi.Router) {
@@ -151,6 +165,7 @@ func configureLogin(ctx context.Context, r chi.Router, db *pgxpool.Pool, c login
 		login.accountDeskWithIsolation(pgx.RepeatableRead).directoryRoutes(r)
 		portfolio.noticeRoutes(r)
 		portfolio.libraryRoutes(r)
+		portfolio.moduleRoutes(r)
 		portfolio.monitoringRoutes(r)
 		assessmentHTTP{authorize: login.assessmentAccessFor}.reevaluationRoutes(r)
 		login.accountDeskWithIsolation(pgx.RepeatableRead).portabilityRoutes(r)
