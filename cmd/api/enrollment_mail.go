@@ -6,6 +6,7 @@ import (
 	"crypto/x509"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"mime"
 	"net"
@@ -59,6 +60,13 @@ func (m *enrollmentMailer) deliver(ctx context.Context, to, company, link string
 }
 
 func (m *enrollmentMailer) send(ctx context.Context, to, subject, body, messageID string) error {
+	return m.sendMessage(ctx, to, subject, messageID, func(w io.Writer) error {
+		_, err := fmt.Fprintf(w, "Content-Type: text/plain; charset=UTF-8\r\n\r\n%s\r\n", body)
+		return err
+	})
+}
+
+func (m *enrollmentMailer) sendMessage(ctx context.Context, to, subject, messageID string, writeBody func(io.Writer) error) error {
 	if !inviteAddress(to) {
 		return errors.New("invalid recipient")
 	}
@@ -104,8 +112,11 @@ func (m *enrollmentMailer) send(ctx context.Context, to, subject, body, messageI
 		return err
 	}
 	fromDomain := m.from[strings.LastIndexByte(m.from, '@')+1:]
-	_, err = fmt.Fprintf(message, "From: Rumo Insights <%s>\r\nTo: %s\r\nDate: %s\r\nMessage-ID: <%s@%s>\r\nSubject: %s\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n%s\r\n", m.from, to, time.Now().UTC().Format(time.RFC1123Z), messageID, fromDomain, mime.QEncoding.Encode("utf-8", subject), body)
+	_, err = fmt.Fprintf(message, "From: Rumo Insights <%s>\r\nTo: %s\r\nDate: %s\r\nMessage-ID: <%s@%s>\r\nSubject: %s\r\nMIME-Version: 1.0\r\n", m.from, to, time.Now().UTC().Format(time.RFC1123Z), messageID, fromDomain, mime.QEncoding.Encode("utf-8", subject))
 	if err != nil {
+		return err
+	}
+	if err = writeBody(message); err != nil {
 		return err
 	}
 	return message.Close()

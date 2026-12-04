@@ -54,6 +54,8 @@ var auditQuery = `, events AS (
     LEFT JOIN rumo.accounts a ON a.id=e.actor_id LEFT JOIN rumo.people p ON p.id=a.person_id
     WHERE e.organization_id=$2 AND ($8 OR a.identity_issuer=$7 OR e.actor_id IS NULL AND
         ((e.resource_type='notification' AND EXISTS(SELECT FROM rumo.notice_events n WHERE n.id::text=e.resource AND n.issuer=$7))
+        OR (e.resource_type='journey_mail' AND EXISTS(SELECT FROM rumo.journey_mail_requests j JOIN rumo.accounts a ON a.id=j.actor_id
+              WHERE j.id::text=e.resource AND j.organization_id=e.organization_id AND a.identity_issuer=$7))
         OR (e.resource_type='cycle' AND (EXISTS(SELECT FROM rumo.cycles c WHERE c.id::text=e.resource AND ` + nativeCycleInIssuer("$7") + `)
             OR EXISTS(SELECT FROM rumo.cycle_events ce JOIN rumo.document_invitations inv ON inv.id::text=ce.details->>'invite'
                 WHERE ce.organization_id=e.organization_id AND 'cycle-'||ce.id=e.event_key AND inv.issuer=$7))))) AND (s.access='company' OR s.access='portfolio' AND e.resource_type='portfolio_assignment'

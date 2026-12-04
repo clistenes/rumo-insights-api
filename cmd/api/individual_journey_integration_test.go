@@ -27,7 +27,7 @@ func individualRequest(router http.Handler, method, path, front, body string, se
 	return w
 }
 
-func exerciseJourney(t *testing.T, db *pgxpool.Pool, router http.Handler, front, org string, one, two *http.Cookie) {
+func exerciseJourney(t *testing.T, db *pgxpool.Pool, router http.Handler, issuer, front, org string, one, two *http.Cookie) {
 	t.Helper()
 	var cycle string
 	if err := db.QueryRow(t.Context(), `INSERT INTO rumo.cycles(organization_id,instrument_version_id,name,matrix_size)
@@ -333,6 +333,9 @@ func exerciseJourney(t *testing.T, db *pgxpool.Pool, router http.Handler, front,
 			return w.Body.String()
 		}
 		saved := pdf(first)
+		t.Run("entrega_do_resumo_e_designacao", func(t *testing.T) {
+			exerciseIndividualJourneyMail(t, db, router, issuer, front, org, cycle, first, saved, one)
+		})
 		request("POST", "/coordinator", `{"coordinator":"Atribuição antiga","revision":0}`, two, 409)
 		request("POST", "/coordinator", `{"coordinator":"Coordenação B","revision":1}`, two, 204)
 		if issue(first, two).Coordinator != "Coordenação A" || issue(second, two).Coordinator != "Coordenação B" || pdf(first) != saved || pdf(second) == saved {

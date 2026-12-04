@@ -99,6 +99,9 @@ func TestBrowserInstallation(t *testing.T) {
 		provider.mu.Unlock()
 		http.Redirect(w, r, callback+"?"+url.Values{"code": {code}, "state": {q.Get("state")}}.Encode(), http.StatusSeeOther)
 	})
+	router.Get("/test-jornada", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, front+"/#empresa/"+org+"/jornada/"+cycle+"/1.4", http.StatusSeeOther)
+	})
 	router.Get("/healthz", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusOK) })
 	if err := configureLogin(t.Context(), router, pool, loginConfig{Issuer: provider.URL, ClientID: "rumo-test", Secret: "test-local", API: api, Frontend: front, MFAClasses: []string{"test:two-factors"}}, provider.Client()); err != nil {
 		t.Fatal(err)

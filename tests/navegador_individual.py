@@ -52,7 +52,7 @@ def wait_for(probe, message, timeout=35):
     raise RuntimeError(message)
 
 
-def browse(front, driver):
+def browse(front, api, driver):
     def request(method, path, data=None):
         body = None if data is None else json.dumps(data).encode()
         req = Request(driver + path, data=body, method=method, headers={"Content-Type": "application/json"})
@@ -78,7 +78,8 @@ def browse(front, driver):
         request("POST", path + "/element/" + el[ELEMENT] + "/click", {})
 
     def fill(label, value):
-        el = js("return Array.from(document.querySelectorAll('label')).find(l=>l.textContent.trim()===arguments[0])?.querySelector('textarea')", label)
+        el = wait_for(lambda: js("return Array.from(document.querySelectorAll('label')).find(l=>l.textContent.trim()===arguments[0])?.querySelector('textarea')", label),
+                      "Campo de texto ausente: " + label)
         request("POST", path + "/element/" + el[ELEMENT] + "/value", {"text": value})
 
     try:
@@ -142,7 +143,12 @@ def browse(front, driver):
         button("Sair deste dispositivo")
         wait_for(lambda: js("return !document.querySelector('section[aria-label=\"Painel da empresa\"]') && document.body.innerText.includes('Entrar com minha conta')"),
                  "A empresa permaneceu visível após a saída.")
-        print(f"Firefox, viewport de {width}px: login, início, atividade 1.4, registro, retorno ao foco, rascunho, coleta oficial e reinício para outra pessoa conferidos.")
+        request("POST", path + "/url", {"url": api + "/test-jornada"})
+        button("Entrar com minha conta")
+        wait_for(lambda: js("return [...document.querySelectorAll('select')].some(el=>el.value==='1.4') && [...document.querySelectorAll('button')].some(el=>el.textContent==='Abrir levantamento preliminar')"),
+                 "O aviso não abriu a atividade indicada após o login.")
+        button("Sair deste dispositivo")
+        print(f"Firefox, viewport de {width}px: login, início, atividade 1.4, registro, retorno ao foco, rascunho, coleta oficial, reinício para outra pessoa e link de designação após novo login conferidos.")
     finally:
         request("DELETE", path)
 
@@ -171,7 +177,7 @@ def main():
                 with subprocess.Popen(["geckodriver", "--host", "127.0.0.1", "--port", str(driver_port)],
                                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as gecko:
                     try:
-                        browse(front, f"http://127.0.0.1:{driver_port}")
+                        browse(front, api, f"http://127.0.0.1:{driver_port}")
                     finally:
                         gecko.kill()
             finally:

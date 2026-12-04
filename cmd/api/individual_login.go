@@ -167,6 +167,9 @@ func configureLogin(ctx context.Context, r chi.Router, db *pgxpool.Pool, c login
 		portfolio.libraryRoutes(r)
 		portfolio.moduleRoutes(r)
 		portfolio.helpRoutes(r)
+		journeyMail := journeyMailDesk{accountDesk: portfolio, enabled: c.Mail != nil}
+		r.Get("/organizations/{id}/dashboard/{cycleID}/journey/mail", journeyMail.list)
+		r.Post("/organizations/{id}/dashboard/{cycleID}/journey/mail", journeyMail.queue)
 		portfolio.monitoringRoutes(r)
 		assessmentHTTP{authorize: login.assessmentAccessFor}.reevaluationRoutes(r)
 		login.accountDeskWithIsolation(pgx.RepeatableRead).portabilityRoutes(r)
@@ -223,6 +226,7 @@ func configureLogin(ctx context.Context, r chi.Router, db *pgxpool.Pool, c login
 	notices := noticeWorker{db: db, issuer: c.Issuer}
 	if c.Mail != nil {
 		notices.send = c.Mail.send
+		notices.journey = (journeyMailWorker{db: db, issuer: c.Issuer, frontend: c.Frontend, send: c.Mail.sendJourney}).deliver
 		go login.runEnrollmentMail(ctx)
 	}
 	go notices.runNotices(ctx)

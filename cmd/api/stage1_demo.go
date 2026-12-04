@@ -41,7 +41,9 @@ type actorKey struct{}
 func mountDemo(ctx context.Context, r chi.Router, db *pgxpool.Pool, frontendOrigin string) {
 	api := demoAPI{db: db}
 	go (cycleSchedule{db: db}).runCycleSchedule(ctx)
-	go (noticeWorker{db: api.db, issuer: "rumo-local-demo", journey: api.deliverJourneyMail, send: func(ctx context.Context, to, subject, body, id string) error {
+	journeyMail := journeyMailDesk{accountDesk: api.accountDesk(), enabled: true}
+	journeyWorker := journeyMailWorker{db: db, issuer: "rumo-local-demo", frontend: frontendOrigin, send: sendDemoJourneyMessage}
+	go (noticeWorker{db: api.db, issuer: "rumo-local-demo", journey: journeyWorker.deliver, send: func(ctx context.Context, to, subject, body, id string) error {
 		return deliverLocalMail(ctx, "avisos@rumo.test", to, subject, body, id+"@rumo.test")
 	}}).runNotices(ctx)
 	r.Route("/v1", func(r chi.Router) {
@@ -111,8 +113,8 @@ func mountDemo(ctx context.Context, r chi.Router, db *pgxpool.Pool, frontendOrig
 			r.Post("/organizations/{id}/cycles/{cycleID}/prevention/link", api.carryMeasure)
 			r.With(api.requireModule("v7journey")).Post("/organizations/{id}/cycles/{cycleID}/journey/structure", api.adaptJourney)
 			r.With(api.requireModule("v7journey")).Post("/organizations/{id}/cycles/{cycleID}/journey/preference", api.setJourneyPreference)
-			r.With(api.requireModule("v7journey")).Get("/organizations/{id}/cycles/{cycleID}/journey/mail", api.journeyMailDesk)
-			r.With(api.requireModule("v7journey")).Post("/organizations/{id}/cycles/{cycleID}/journey/mail", api.queueJourneyMail)
+			r.With(api.requireModule("v7journey")).Get("/organizations/{id}/cycles/{cycleID}/journey/mail", journeyMail.list)
+			r.With(api.requireModule("v7journey")).Post("/organizations/{id}/cycles/{cycleID}/journey/mail", journeyMail.queue)
 			r.With(api.requireModule("v7journey")).Post("/organizations/{id}/cycles/{cycleID}/journey/visit", api.visitJourney)
 			r.With(api.requireModule("v7journey")).Post("/organizations/{id}/cycles/{cycleID}/journey/coordinator", api.coordinate)
 			r.With(api.requireModule("v7journey")).Post("/organizations/{id}/cycles/{cycleID}/journey/summary", api.generateProgram)
