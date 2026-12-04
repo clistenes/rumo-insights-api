@@ -80,6 +80,15 @@ func exerciseIndividualAssessment(t *testing.T, db *pgxpool.Pool, router http.Ha
 		t.Fatal("produtos não foram liberados separadamente")
 	}
 	release(reviewer, "risk_matrix", true, 204)
+	matrixLink := func(want bool) {
+		t.Helper()
+		var overview struct{ MatrixReleased, MatrixLinkAvailable bool }
+		if err := json.Unmarshal([]byte(call("GET", root+"/dashboard/"+cycle, owner, nil, 200)), &overview); err != nil ||
+			(overview.MatrixReleased && overview.MatrixLinkAvailable) != want {
+			t.Fatal("atalho do painel divergente da liberação técnica", err)
+		}
+	}
+	matrixLink(true)
 	risk := technical.Scopes[0].Risks[0]
 	review := map[string]any{"sector": "", "hazard": risk.Name, "level": risk.Level, "source": "Observação direta", "justification": "Conferência de teste", "evidence": "Visita fictícia", "revision": 0}
 	call("POST", path+"/reviews", reviewer, review, 204)
@@ -87,6 +96,7 @@ func exerciseIndividualAssessment(t *testing.T, db *pgxpool.Pool, router http.Ha
 	if view(owner).Release["risk_matrix"] || !view(owner).Release["survey_results"] {
 		t.Fatal("revisão não retirou somente a matriz")
 	}
+	matrixLink(false)
 	fields := map[string]string{"source": "Visita", "circumstances": "Troca de turno", "activities": "Recepção", "groups": "Equipe fictícia", "harm": "Descrição fictícia", "controls": "Escala da equipe", "evidence": "Registro da visita"}
 	entry := map[string]any{"sector": "", "hazard": risk.Name, "revision": 0, "fields": fields}
 	call("POST", path+"/inventory", reviewer, entry, 204)

@@ -45,5 +45,9 @@ const dashboardCycleSQL = accessSQL + `, menu AS (SELECT code FROM rumo.company_
                      'assignedToMe',EXISTS(SELECT FROM rumo.journey_assignments a WHERE a.cycle_id=j.cycle_id AND a.activity=j.next->>'id' AND a.account_id=$1))
                  FROM rumo.journey_summaries j JOIN rumo.journeys r ON r.cycle_id=j.cycle_id WHERE j.cycle_id=c.id) END,
             'plan',(SELECT ` + planSummaryJSON + ` FROM rumo.plan_summaries ps WHERE ps.cycle_id=c.id AND EXISTS(SELECT FROM menu WHERE code='plano')),
+            'matrixLinkAvailable',(SELECT count(*)=2 FROM menu WHERE code IN ('resultados','inventario'))
+                AND c.status='closed' AND c.scope_snapshot->>'method'='` + nativeMethodVersion + `'
+                AND EXISTS(SELECT FROM rumo.native_method_editions e WHERE e.published_version=c.instrument_version_id
+                    AND e.issuer=current_setting('rumo.identity_issuer',true) AND e.package_digest=c.scope_snapshot->'instrument'->>'packageDigest'),
             'matrixReleased',EXISTS(SELECT FROM rumo.cycle_releases rel WHERE rel.cycle_id=c.id AND rel.kind='risk_matrix' AND rel.revoked_at IS NULL))
         FROM rumo.cycles c WHERE c.organization_id=$2 AND c.id=$3 AND c.mode='official' AND EXISTS(` + clientScope + `)`

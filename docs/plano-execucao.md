@@ -267,6 +267,8 @@ Na [configuração individual da coleta](../cmd/api/individual_collection_integr
 
 A preparação do ciclo avisa quando outro ciclo oficial da empresa abrange o mesmo período e pelo menos um dos setores selecionados. A abrangência de empresa inteira inclui todos os setores. Períodos que apenas se encontram no horário de encerramento podem ser usados em sequência.
 
+No [aceite de navegador](../tests/navegador_individual.py), a revisão liberou a matriz de uma coleta encerrada. O atalho do Painel abriu a matriz 4 × 4 na mesma empresa e no mesmo ciclo e levou o foco à seção de resultados. O [aceite da API](../cmd/api/individual_assessment_integration_test.go) também verificou a retirada do atalho após revisão técnica.
+
 ## 3. Empresa, pessoas e coleta
 
 **Cadastro e carteira.** Manter identificadores estáveis para empresa, unidade, setor, função, pessoa e ciclo. Versionar população elegível, abrangência, grupos de exposição opcionais e responsáveis. Avisar sobre sobreposição de grupos ou de ciclos. Contar a pessoa uma vez no agregado sem exigir lista nominal de trabalhadores para responder. Permitir reavaliação localizada e consulta ao histórico após renomeação, desativação ou transferência autorizada.

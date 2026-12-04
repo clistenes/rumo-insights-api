@@ -58,7 +58,8 @@ func TestBrowserInstallation(t *testing.T) {
 	err = pool.QueryRow(t.Context(), `WITH o AS (INSERT INTO rumo.organizations(kind,name) VALUES('client','Empresa do aceite no navegador') RETURNING id),
         p AS (INSERT INTO rumo.people(organization_id,name) SELECT id,'Administração de teste' FROM o RETURNING id,organization_id),
         a AS (INSERT INTO rumo.accounts(person_id,identity_issuer,identity_subject) SELECT id,$1,$2 FROM p RETURNING id),
-        g AS (INSERT INTO rumo.access_grants(account_id,organization_id,role_code) SELECT a.id,p.organization_id,'client_admin' FROM a,p)
+        g AS (INSERT INTO rumo.access_grants(account_id,organization_id,role_code)
+          SELECT a.id,p.organization_id,role FROM a,p,unnest(ARRAY['client_admin','cycle_reviewer']) role)
         SELECT o.id,a.id,gen_random_uuid() FROM o,a`, provider.URL, subject).Scan(&org, &actor, &cycle)
 	if err != nil {
 		t.Fatal(err)

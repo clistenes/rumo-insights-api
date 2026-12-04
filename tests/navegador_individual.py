@@ -10,7 +10,9 @@ import time
 from contextlib import ExitStack
 from pathlib import Path
 from urllib.error import HTTPError, URLError
+from urllib.parse import parse_qs, urlsplit
 from urllib.request import Request, urlopen
+from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parents[1]
 ELEMENT = "element-6066-11e4-a52e-4f735466cecf"
@@ -50,6 +52,20 @@ def wait_for(probe, message, timeout=35):
             pass
         time.sleep(.2)
     raise RuntimeError(message)
+
+
+def add_synthetic_responses(api, front, invitation):
+    token = parse_qs(urlsplit(invitation).fragment)["convite"][0]
+    headers = {"Authorization": "Survey " + token, "Origin": front, "Content-Type": "application/json"}
+    tls = ssl._create_unverified_context()
+    with urlopen(Request(api + "/survey", headers=headers), context=tls, timeout=10) as response:
+        items = json.load(response)["instrument"]["itens"]
+    answers = {item["id"]: int(item["id"] == "1A") for item in items}
+    for _ in range(6):
+        body = json.dumps({"key": str(uuid4()), "consent": True, "answers": answers}).encode()
+        with urlopen(Request(api + "/survey/submissions", data=body, headers=headers), context=tls, timeout=10) as response:
+            if response.status != 204:
+                raise RuntimeError("Falha ao preparar a amostra fictícia para a matriz.")
 
 
 def browse(front, api, driver):
@@ -139,6 +155,20 @@ def browse(front, api, driver):
             raise RuntimeError("O aparelho compartilhado conservou respostas anteriores.")
         request("DELETE",path+"/window")
         request("POST",path+"/window",{"handle":desk})
+        add_synthetic_responses(api, front, official)
+        button("Encerrar coleta")
+        request("POST",path+"/alert/accept",{})
+        wait_for(lambda: js("return document.body.innerText.includes('Coleta · Encerrada')"), "A coleta não encerrou.")
+        js("const s=[...document.querySelectorAll('summary')].find(e=>e.textContent==='Resultados e matriz de riscos');s.click()")
+        product="const s=[...document.querySelectorAll('select')].find(e=>e.querySelector('option[value=matrix]'));"
+        wait_for(lambda: js(product+"if(!s)return false;s.value='matrix';s.dispatchEvent(new Event('change',{bubbles:true}));return true;"), "Produto da apuração ausente.")
+        button("Liberar · Matriz e inventário")
+        wait_for(lambda: js("return document.body.innerText.includes('Retirar liberação · Matriz e inventário')"), "A liberação não foi registrada.")
+        request("POST",path+"/refresh",{})
+        button("Abrir matriz de risco liberada")
+        wait_for(lambda: js(product+"return s?.value==='matrix' && document.activeElement.textContent==='Resultados e matriz de riscos' && [...document.querySelectorAll('caption')].some(e=>e.textContent.startsWith('Matriz 4'))"), "O atalho não abriu a matriz 4 × 4 do ciclo com foco na seção.")
+        if not js("const cycles=[...document.querySelectorAll('label')].filter(x=>/^(Ciclo do painel|Ciclo avaliado)/.test(x.textContent)).map(x=>x.querySelector('select').value);return cycles.length===2 && cycles[0]===cycles[1]"):
+            raise RuntimeError("O atalho abriu a matriz de outro ciclo.")
         width = js("return window.innerWidth")
         button("Sair deste dispositivo")
         wait_for(lambda: js("return !document.querySelector('section[aria-label=\"Painel da empresa\"]') && document.body.innerText.includes('Entrar com minha conta')"),
@@ -148,7 +178,7 @@ def browse(front, api, driver):
         wait_for(lambda: js("return [...document.querySelectorAll('select')].some(el=>el.value==='1.4') && [...document.querySelectorAll('button')].some(el=>el.textContent==='Abrir levantamento preliminar')"),
                  "O aviso não abriu a atividade indicada após o login.")
         button("Sair deste dispositivo")
-        print(f"Firefox, viewport de {width}px: login, início, atividade 1.4, registro, retorno ao foco, rascunho, coleta oficial, reinício para outra pessoa e link de designação após novo login conferidos.")
+        print(f"Firefox, viewport de {width}px: Jornada, rascunho, coleta oficial, reinício para outra pessoa, matriz liberada e link de designação após novo login conferidos.")
     except RuntimeError:
         print("Estado da tela de teste:", js("return document.body.innerText.slice(-5000)"), file=sys.stderr)
         raise
