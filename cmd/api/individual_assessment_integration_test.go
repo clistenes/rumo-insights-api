@@ -137,7 +137,14 @@ func exerciseIndividualAssessment(t *testing.T, db *pgxpool.Pool, router http.Ha
 			t.Fatalf("anexo %s sem a caracterização", format)
 		}
 	}
+	var derived []string
+	t.Run("relatorios_e_devolutiva", func(t *testing.T) {
+		derived = exerciseIndividualReports(t, db, call, issuer, org, strings.TrimSuffix(path, "/assessment"), docs, reviewer, owner, signIn, act.ID)
+	})
 	release(reviewer, "risk_matrix", false, 204)
+	for _, id := range derived {
+		call("GET", docs+"/"+id+"/pdf", owner, nil, 404)
+	}
 	call("GET", docs+"/"+annex+"/docx", owner, nil, 404)
 	if strings.Contains(call("GET", docs, owner, nil, 200), annex) {
 		t.Fatal("pasta ofereceu inventário retirado")

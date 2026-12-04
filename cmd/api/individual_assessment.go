@@ -41,7 +41,7 @@ func (a individualLogin) assessments(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return err
 		}
-		return tx.QueryRow(ctx, accessSQL+assessmentRoles+` SELECT COALESCE((SELECT jsonb_agg(jsonb_build_object('id',c.id,'name',c.name,'listening',(SELECT label FROM rumo.company_menu($2,`+publishedMenu+`) WHERE code='escuta' AND available),'canWrite',rumo.contract_access($2) IN ('active','warning')) ORDER BY c.closed_at DESC,c.id)`+assessmentCycle+`),'[]')
+		return tx.QueryRow(ctx, accessSQL+assessmentRoles+` SELECT COALESCE((SELECT jsonb_agg(jsonb_build_object('id',c.id,'name',c.name,'reports',(SELECT label FROM rumo.company_menu($2,`+publishedMenu+`) WHERE code='relatorio' AND available),'listening',(SELECT label FROM rumo.company_menu($2,`+publishedMenu+`) WHERE code='escuta' AND available),'canWrite',rumo.contract_access($2) IN ('active','warning')) ORDER BY c.closed_at DESC,c.id)`+assessmentCycle+`),'[]')
             WHERE EXISTS(SELECT FROM roles) AND rumo.contract_access($2) IN ('active','warning','read_only','export') AND `+assessmentModules, p.Account, org, a.config.Issuer, nativeMethodVersion).Scan(&cycles)
 	})
 	if err != nil {

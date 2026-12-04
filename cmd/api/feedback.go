@@ -1,5 +1,3 @@
-//go:build rumo_demo
-
 package main
 
 import (
@@ -8,6 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/go-chi/chi/v5"
+	"mime"
 	"net/http"
 	"sort"
 	"strings"
@@ -38,9 +38,9 @@ func availableMeasures(ctx context.Context, tx pgx.Tx, ac assessmentAccess) ([]f
 	}
 	return pgx.CollectRows(rows, pgx.RowToStructByPos[feedbackMeasure])
 }
-func (api demoAPI) feedbackOptions(w http.ResponseWriter, r *http.Request) {
+func (api assessmentHTTP) feedbackOptions(w http.ResponseWriter, r *http.Request) {
 	var measures []feedbackMeasure
-	err := api.withAssessment(w, r, func(tx pgx.Tx, ac assessmentAccess) error {
+	err := api.authorize(w, r, false, func(tx pgx.Tx, ac assessmentAccess) error {
 		var err error
 		measures, err = availableMeasures(r.Context(), tx, ac)
 		return err
@@ -132,7 +132,7 @@ func feedbackContent(ctx context.Context, tx pgx.Tx, ac assessmentAccess, edit f
 	return doc, releases, nil
 }
 
-func (api demoAPI) editFeedback(w http.ResponseWriter, r *http.Request) {
+func (api assessmentHTTP) editFeedback(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		ID     pgtype.UUID
 		Digest string
@@ -149,7 +149,7 @@ func (api demoAPI) editFeedback(w http.ResponseWriter, r *http.Request) {
 	var doc reportContent
 	var digest string
 	sort.Strings(in.Edit.Measures)
-	err := api.withAssessment(w, r, func(tx pgx.Tx, ac assessmentAccess) error {
+	err := api.authorize(w, r, false, func(tx pgx.Tx, ac assessmentAccess) error {
 		if in.ID.Valid {
 			var prior string
 			err := tx.QueryRow(ctx, `SELECT d.projection->>'digest' FROM rumo.cycle_documents d WHERE d.cycle_id=$1 AND d.id=$2 AND d.author_id=$3 AND d.kind='feedback' AND `+documentVisible, ac.cycle, in.ID, ac.actor).Scan(&prior)
@@ -219,4 +219,35 @@ func (api demoAPI) editFeedback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeOne(w, 200, map[string]any{"preview": doc, "digest": digest}, nil)
+}
+
+func (api assessmentHTTP) feedbackOriginals(w http.ResponseWriter, r *http.Request) {
+	var id pgtype.UUID
+	if raw := chi.URLParam(r, "docID"); raw != "" && id.Scan(raw) != nil {
+		http.NotFound(w, r)
+		return
+	}
+	var list json.RawMessage
+	var f documentFormat
+	err := api.authorize(w, r, false, func(tx pgx.Tx, ac assessmentAccess) error {
+		const visible = ` FROM rumo.cycle_documents d WHERE d.cycle_id=$1 AND d.organization_id=$2 AND d.kind='feedback' AND ` + documentVisible
+		if !id.Valid {
+			return tx.QueryRow(r.Context(), `SELECT jsonb_build_object('documents',COALESCE(jsonb_agg(jsonb_build_object('id',d.id,'title',d.title,'version',d.version,
+                'details',jsonb_build_object('edit',d.projection->'edit'),'formats',(SELECT jsonb_agg(jsonb_build_object('name',f.name,'format',f.format) ORDER BY f.format)
+                    FROM rumo.document_originals f WHERE f.cycle_id=d.cycle_id AND f.document_id=d.id)) ORDER BY d.version DESC),'[]'))`+visible, ac.cycle, ac.org).Scan(&list)
+		}
+		return tx.QueryRow(r.Context(), `SELECT f.name,f.media_type,f.content FROM rumo.document_originals f WHERE f.cycle_id=$1 AND f.document_id=$3 AND f.format=$4
+            AND EXISTS(SELECT 1`+visible+` AND d.id=f.document_id)`, ac.cycle, ac.org, id, chi.URLParam(r, "format")).Scan(&f.Name, &f.Media, &f.Bytes)
+	})
+	if err != nil {
+		assessmentFailure(w, err)
+		return
+	}
+	if !id.Valid {
+		writeOne(w, 200, list, nil)
+		return
+	}
+	w.Header().Set("Content-Type", f.Media)
+	w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": f.Name}))
+	_, _ = w.Write(f.Bytes)
 }

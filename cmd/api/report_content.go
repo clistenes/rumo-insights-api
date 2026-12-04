@@ -1,5 +1,3 @@
-//go:build rumo_demo
-
 package main
 
 import (
@@ -177,8 +175,12 @@ func renderReport(doc reportContent, version int, signer, credential, at, editor
 	}
 	stem += fmt.Sprintf("-v%d", version)
 	header := "Relatórios"
+	signature := "Assinatura registrada"
+	if doc.Method == assessmentMethod.Version {
+		signature = "Assinatura em ambiente de demonstração"
+	}
 	labels := []string{
-		fmt.Sprintf("Versão %d · Assinatura em ambiente de demonstração · %s", version, at), "Responsabilidade técnica pelos dados e resultados", "Redação · " + editor, "Análise e aprovação · " + analyst, "Assinatura · " + signer + " · " + credential}
+		fmt.Sprintf("Versão %d · %s · %s", version, signature, at), "Responsabilidade técnica pelos dados e resultados", "Redação · " + editor, "Análise e aprovação · " + analyst, "Assinatura · " + signer + " · " + credential}
 	if doc.Brand != nil {
 		labels = append(labels, doc.Brand.Credit)
 		if doc.Brand.ShowFarol {

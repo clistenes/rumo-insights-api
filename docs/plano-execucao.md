@@ -231,6 +231,8 @@ O [aceite da escuta com conta individual](../cmd/api/individual_listening_integr
 
 O [aceite no Firefox](../tests/navegador_individual.py) abriu os convites da exportação estática pelo endereço entregue à empresa, conferiu a expiração do ensaio, preencheu os 40 itens e enviou o questionário oficial. Ao iniciar a participação de outra pessoa no mesmo aparelho, o formulário voltou sem respostas marcadas. O ensaio usou Firefox de desktop com janela de 500 pixels de largura.
 
+A pasta da empresa já emite o anexo do inventário em Word e Excel com o enquadramento com PGR, a AEP e a matriz liberada. No [aceite editorial individual](../cmd/api/individual_reports_integration_test.go), uma conta de teste habilitada assinou os modelos executivo e técnico. A cliente só baixou os originais após a publicação. A devolutiva conferida gerou PDF, Word, slides e texto, com os mesmos bytes na pasta e na tela da devolutiva. A retirada da liberação de origem bloqueou os downloads dependentes.
+
 ## 3. Empresa, pessoas e coleta
 
 **Cadastro e carteira.** Manter identificadores estáveis para empresa, unidade, setor, função, pessoa e ciclo. Versionar população elegível, abrangência, grupos de exposição opcionais e responsáveis. Avisar sobre sobreposição de grupos ou de ciclos. Contar a pessoa uma vez no agregado sem exigir lista nominal de trabalhadores para responder. Permitir reavaliação localizada e consulta ao histórico após renomeação, desativação ou transferência autorizada.

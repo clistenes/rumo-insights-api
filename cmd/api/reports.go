@@ -1,5 +1,3 @@
-//go:build rumo_demo
-
 package main
 
 import (
@@ -26,9 +24,9 @@ type reportRevision struct {
 const validReportCredential = ` FROM rumo.report_credentials c WHERE organization_id=$1 AND account_id=$2 AND valid_from<=statement_timestamp()
     AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at>statement_timestamp())`
 
-func (api demoAPI) reportDesk(w http.ResponseWriter, r *http.Request) {
+func (api assessmentHTTP) reportDesk(w http.ResponseWriter, r *http.Request) {
 	var view json.RawMessage
-	err := api.withAssessment(w, r, func(tx pgx.Tx, ac assessmentAccess) error {
+	err := api.authorize(w, r, false, func(tx pgx.Tx, ac assessmentAccess) error {
 		if !ac.reviewer {
 			return pgx.ErrNoRows
 		}
@@ -89,7 +87,7 @@ func signReport(ctx context.Context, tx pgx.Tx, ac assessmentAccess, kind string
 	return credential, id, err
 }
 
-func (api demoAPI) changeReport(w http.ResponseWriter, r *http.Request) {
+func (api assessmentHTTP) changeReport(w http.ResponseWriter, r *http.Request) {
 	kind := chi.URLParam(r, "kind")
 	var in struct {
 		Revision  int
@@ -110,7 +108,7 @@ func (api demoAPI) changeReport(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	ctx := r.Context()
-	err := api.withAssessment(w, r, func(tx pgx.Tx, ac assessmentAccess) error {
+	err := api.authorize(w, r, false, func(tx pgx.Tx, ac assessmentAccess) error {
 		if !ac.reviewer {
 			return pgx.ErrNoRows
 		}
@@ -167,7 +165,7 @@ func (api demoAPI) changeReport(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(204)
 }
 
-func (api demoAPI) publishReport(w http.ResponseWriter, r *http.Request) {
+func (api assessmentHTTP) publishReport(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Document pgtype.UUID
 		Revision int
@@ -177,7 +175,7 @@ func (api demoAPI) publishReport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	err := api.withAssessment(w, r, func(tx pgx.Tx, ac assessmentAccess) error {
+	err := api.authorize(w, r, false, func(tx pgx.Tx, ac assessmentAccess) error {
 		if !ac.reviewer {
 			return pgx.ErrNoRows
 		}
@@ -218,4 +216,13 @@ func (api demoAPI) publishReport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(204)
+}
+
+func (api assessmentHTTP) reportRoutes(r chi.Router) {
+	const path = "/organizations/{id}/cycles/{cycleID}"
+	r.Get(path+"/reports", api.reportDesk)
+	r.Post(path+"/reports/publication", api.publishReport)
+	r.Post(path+"/reports/{kind}", api.changeReport)
+	r.Get(path+"/feedback", api.feedbackOptions)
+	r.Post(path+"/feedback", api.editFeedback)
 }
