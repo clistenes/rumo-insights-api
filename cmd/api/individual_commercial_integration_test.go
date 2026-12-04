@@ -65,6 +65,10 @@ func exerciseIndividualCommercial(t *testing.T, db *pgxpool.Pool, call func(stri
 	if err := json.Unmarshal([]byte(call("GET", capPath, finance, nil, 200)), &caps); err != nil || len(caps) != 1 || len(caps[0].Terms) != 2 || caps[0].Terms[0].Limit != 18 {
 		t.Fatal("histórico da capacidade divergente")
 	}
+	t.Run("avisos_e_destinatarios", func(t *testing.T) {
+		exerciseIndividualNotices(t, db, call, issuer, company, contract, today, finance, signIn)
+	})
+
 	root := "/auth/organizations/" + org
 	var request, foreignRequest string
 	if err := db.QueryRow(ctx, `INSERT INTO rumo.cycle_requests(client_id,requested_by,id) SELECT $1,a.id,gen_random_uuid() FROM rumo.accounts a JOIN rumo.people p ON p.id=a.person_id WHERE p.organization_id=$1 RETURNING id,gen_random_uuid()`, foreign).Scan(&foreignRequest, &request); err != nil {

@@ -148,6 +148,7 @@ func configureLogin(ctx context.Context, r chi.Router, db *pgxpool.Pool, c login
 		portfolio.commercialRoutes(r)
 		portfolio.structureRoutes(r)
 		portfolio.contactRoutes(r)
+		portfolio.noticeRoutes(r)
 		portfolio.monitoringRoutes(r)
 		assessmentHTTP{authorize: login.assessmentAccessFor}.reevaluationRoutes(r)
 		login.accountDeskWithIsolation(pgx.RepeatableRead).portabilityRoutes(r)
@@ -201,9 +202,12 @@ func configureLogin(ctx context.Context, r chi.Router, db *pgxpool.Pool, c login
 		r.Post("/logout-all", login.logout)
 	})
 	go (cycleSchedule{db: db, issuer: c.Issuer}).runCycleSchedule(ctx)
+	notices := noticeWorker{db: db, issuer: c.Issuer}
 	if c.Mail != nil {
+		notices.send = c.Mail.send
 		go login.runEnrollmentMail(ctx)
 	}
+	go notices.runNotices(ctx)
 	return nil
 }
 

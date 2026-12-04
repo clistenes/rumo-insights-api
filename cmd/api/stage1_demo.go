@@ -41,7 +41,9 @@ type actorKey struct{}
 func mountDemo(ctx context.Context, r chi.Router, db *pgxpool.Pool, frontendOrigin string) {
 	api := demoAPI{db: db}
 	go (cycleSchedule{db: db}).runCycleSchedule(ctx)
-	go api.runNotices(ctx)
+	go (noticeWorker{db: api.db, issuer: "rumo-local-demo", journey: api.deliverJourneyMail, send: func(ctx context.Context, to, subject, body, id string) error {
+		return deliverLocalMail(ctx, "avisos@rumo.test", to, subject, body, id+"@rumo.test")
+	}}).runNotices(ctx)
 	r.Route("/v1", func(r chi.Router) {
 		r.Use(demoCORS(frontendOrigin))
 		r.Post("/shared/{inviteID}/code", api.requestGuestCode)
@@ -54,10 +56,6 @@ func mountDemo(ctx context.Context, r chi.Router, db *pgxpool.Pool, frontendOrig
 		r.Group(func(r chi.Router) {
 			r.Use(api.authenticate)
 			r.Use(api.contractAccessGuard)
-			r.With(api.requireModule("notif")).Get("/organizations/{id}/notifications", api.notificationSettings)
-			r.With(api.requireModule("notif")).Post("/organizations/{id}/notifications/{category}", api.saveNoticeSettings)
-			r.Get("/organizations/{id}/notifications/inbox", api.noticeInbox)
-			r.Get("/me/notifications/inbox", api.personalNoticeInbox)
 			r.Get("/organizations/{id}/monitors", api.monitors)
 			r.With(api.requireModule("v7config")).Post("/organizations/{id}/cycles/{cycleID}/configure", api.configureCycle)
 			r.Post("/organizations/{id}/cycles/{cycleID}/monitor", api.changeMonitor)
@@ -80,6 +78,7 @@ func mountDemo(ctx context.Context, r chi.Router, db *pgxpool.Pool, frontendOrig
 			api.accountDesk().commercialRoutes(r)
 			api.accountDesk().structureRoutes(r)
 			api.accountDesk().contactRoutes(r)
+			api.accountDesk().noticeRoutes(r)
 			api.accountDesk().monitoringRoutes(r)
 			assessmentHTTP{authorize: api.assessmentAccessFor, demo: true}.reevaluationRoutes(r)
 			api.accountDeskWithIsolation(pgx.RepeatableRead).portabilityRoutes(r)

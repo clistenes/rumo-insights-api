@@ -1,5 +1,3 @@
-//go:build rumo_demo
-
 package main
 
 import (
@@ -7,12 +5,19 @@ import (
 	"errors"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"log"
 	"net/mail"
 	"strings"
 	"time"
 )
 
+type noticeWorker struct {
+	db      *pgxpool.Pool
+	issuer  string
+	send    func(context.Context, string, string, string, string) error
+	journey func(context.Context) (bool, error)
+}
 type pendingNotice struct {
 	Org                       pgtype.UUID
 	Category, Source, Message string
@@ -40,12 +45,13 @@ const scheduledNotices = `WITH day AS (SELECT (statement_timestamp() AT TIME ZON
         FROM measures m WHERE days IN (0,15) OR days<0
     ), candidates AS (SELECT * FROM changes UNION ALL SELECT * FROM deadlines UNION ALL
         SELECT organization_id,category,source,message,people FROM rumo.cycle_notice_targets)
-    SELECT v.* FROM candidates v WHERE NOT EXISTS(SELECT FROM rumo.notice_events e WHERE
+    SELECT v.* FROM candidates v WHERE COALESCE(rumo.notice_source_issuer(v.organization_id,v.category,v.source),'rumo-local-demo')=$1 AND
+        (v.category NOT IN ('ciclo90','novociclo') OR rumo.organization_in_issuer(v.organization_id,$1)) AND NOT EXISTS(SELECT FROM rumo.notice_events e WHERE
         (e.organization_id,e.category,e.source)=(v.organization_id,v.category,v.source)) ORDER BY v.organization_id,v.source LIMIT 150`
 
-func (api demoAPI) scheduleNotices(ctx context.Context) error {
+func (api noticeWorker) scheduleNotices(ctx context.Context) error {
 	return pgx.BeginFunc(ctx, api.db, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, scheduledNotices)
+		rows, err := tx.Query(ctx, scheduledNotices, api.issuer)
 		if err != nil {
 			return err
 		}
@@ -62,16 +68,16 @@ func (api demoAPI) scheduleNotices(ctx context.Context) error {
 	})
 }
 
-func (api demoAPI) deliverNotices(ctx context.Context) (bool, error) {
+func (api noticeWorker) deliverNotices(ctx context.Context) (bool, error) {
 	work := false
 	err := pgx.BeginFunc(ctx, api.db, func(tx pgx.Tx) error {
 		var org, person pgtype.UUID
 		var due time.Time
 		// One transaction owns a recipient's due digest. A second worker skips
 		// locked rows, and the advisory lock also serializes distinct events.
-		err := tx.QueryRow(ctx, `SELECT organization_id,person_id,due_at FROM rumo.notice_deliveries WHERE channel='email'
+		err := tx.QueryRow(ctx, `SELECT d.organization_id,d.person_id,d.due_at FROM rumo.notice_deliveries d JOIN rumo.notice_events e ON e.id=d.event_id WHERE e.issuer=$1 AND channel='email'
             AND delivered_at IS NULL AND cancelled_at IS NULL AND due_at<=statement_timestamp() AND retry_at<=statement_timestamp()
-            ORDER BY due_at,event_id,person_id LIMIT 1 FOR UPDATE SKIP LOCKED`).Scan(&org, &person, &due)
+            ORDER BY due_at,event_id,person_id LIMIT 1 FOR UPDATE OF d SKIP LOCKED`, api.issuer).Scan(&org, &person, &due)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}
@@ -89,6 +95,7 @@ func (api demoAPI) deliverNotices(ctx context.Context) (bool, error) {
 			Allowed bool
 		}
 		rows, err := tx.Query(ctx, `SELECT d.event_id,COALESCE(p.email,''),e.message,p.archived_at IS NULL AND o.archived_at IS NULL AND COALESCE(pref.email,true)
+            AND NOT EXISTS(SELECT FROM rumo.accounts a WHERE a.person_id=p.id AND (a.identity_issuer<>e.issuer OR a.disabled_at IS NOT NULL))
             AND (e.category='contract' OR rumo.contract_access(d.organization_id) NOT IN ('signed_only','expired'))
             AND (e.category NOT IN ('ciclo90','novociclo') OR EXISTS(SELECT FROM rumo.cycle_notice_targets t WHERE t.category=e.category AND t.organization_id=d.organization_id AND t.source=e.source
                 AND (t.client_id=t.organization_id OR d.person_id=ANY(t.people))))
@@ -103,8 +110,8 @@ func (api demoAPI) deliverNotices(ctx context.Context) (bool, error) {
             FROM rumo.notice_deliveries d JOIN rumo.notice_events e ON e.id=d.event_id JOIN rumo.notice_categories cat ON cat.code=e.category
             JOIN rumo.people p ON p.id=d.person_id AND p.organization_id=d.organization_id JOIN rumo.organizations o ON o.id=p.organization_id
             LEFT JOIN rumo.current_notice_preferences pref ON pref.organization_id=d.organization_id AND pref.category=e.category
-            WHERE d.organization_id=$1 AND d.person_id=$2 AND d.due_at=$3 AND d.channel='email' AND d.delivered_at IS NULL
-            AND d.cancelled_at IS NULL AND d.retry_at<=statement_timestamp() ORDER BY d.event_id FOR UPDATE OF d SKIP LOCKED`, org, person, due)
+            WHERE e.issuer=$4 AND d.organization_id=$1 AND d.person_id=$2 AND d.due_at=$3 AND d.channel='email' AND d.delivered_at IS NULL
+            AND d.cancelled_at IS NULL AND d.retry_at<=statement_timestamp() ORDER BY d.event_id FOR UPDATE OF d SKIP LOCKED`, org, person, due, api.issuer)
 		if err != nil {
 			return err
 		}
@@ -132,7 +139,7 @@ func (api demoAPI) deliverNotices(ctx context.Context) (bool, error) {
 		}
 		if len(sent) > 0 {
 			body := strings.Join(messages, "\n") + "\n\nO recebimento deste aviso não concede acesso ao sistema."
-			err = deliverLocalMail(ctx, "avisos@rumo.test", address, "Avisos da empresa", body, sent[0].String()+"."+person.String()+"@rumo.test")
+			err = api.send(ctx, address, "Avisos da empresa", body, sent[0].String()+"."+person.String())
 			if err != nil {
 				_, err = tx.Exec(ctx, `UPDATE rumo.notice_deliveries SET attempts=attempts+1,retry_at=statement_timestamp()+interval '30 seconds'
                     WHERE channel='email' AND person_id=$1 AND event_id=ANY($2::uuid[])`, person, sent)
@@ -153,19 +160,23 @@ func (api demoAPI) deliverNotices(ctx context.Context) (bool, error) {
 	})
 	return work, err
 }
-func (api demoAPI) runNotices(ctx context.Context) {
+func (api noticeWorker) runNotices(ctx context.Context) {
 	tick := time.NewTicker(5 * time.Second)
 	defer tick.Stop()
 	for ctx.Err() == nil {
 		if err := api.scheduleNotices(ctx); err != nil && ctx.Err() == nil {
 			log.Printf("falha ao preparar avisos (%T)", err)
 		}
-		for i := 0; i < 100 && ctx.Err() == nil; i++ {
+		for i := 0; api.send != nil && i < 100 && ctx.Err() == nil; i++ {
 			more, err := api.deliverNotices(ctx)
 			if err != nil && ctx.Err() == nil {
 				log.Printf("falha ao processar avisos (%T)", err)
 			}
-			journey, mailErr := api.deliverJourneyMail(ctx)
+			var journey bool
+			var mailErr error
+			if api.journey != nil {
+				journey, mailErr = api.journey(ctx)
+			}
 			if mailErr != nil && ctx.Err() == nil {
 				log.Printf("falha ao processar envio da Jornada (%T)", mailErr)
 			}

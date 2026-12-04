@@ -247,6 +247,8 @@ No [aceite de estrutura e abrangência](../cmd/api/individual_cycle_integration_
 
 Na [gestão contínua individual](../cmd/api/individual_monitoring_integration_test.go), a empresa acompanhou uma medida em dois ciclos, preservou a versão da meta usada na observação e baixou a evidência. A conta de revisão de eficácia registrou o parecer. A comparação apresentou indicadores após a conferência de contexto e a liberação dos dois ciclos, e retirou os valores após a revogação. Duas datas de reavaliação ficaram no histórico.
 
+No [aceite de avisos individuais](../cmd/api/individual_notices_integration_test.go), um contato sem conta recebeu por SMTP com TLS o aviso contratual da empresa. A administração consultou o aviso nas duas caixas. A fila cancelou a próxima entrega após a retirada da preferência de e-mail. O [aceite de convite](../cmd/api/individual_invitation_integration_test.go) também conferiu que o convite reaproveita o contato cadastrado.
+
 ## 3. Empresa, pessoas e coleta
 
 **Cadastro e carteira.** Manter identificadores estáveis para empresa, unidade, setor, função, pessoa e ciclo. Versionar população elegível, abrangência, grupos de exposição opcionais e responsáveis. Avisar sobre sobreposição de grupos ou de ciclos. Contar a pessoa uma vez no agregado sem exigir lista nominal de trabalhadores para responder. Permitir reavaliação localizada e consulta ao histórico após renomeação, desativação ou transferência autorizada.
