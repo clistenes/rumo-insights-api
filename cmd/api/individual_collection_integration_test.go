@@ -216,6 +216,7 @@ func exerciseIndividualCollection(t *testing.T, db *pgxpool.Pool, router http.Ha
 		manage("POST", issue("resume"), 200)
 		survey(active, "", nil, 200)
 		// Six valid submissions and one excluded response with all four signals.
+		form["open"] = map[string]string{info.Instrument.Open[0].ID: "Texto reservado fictício sobre o ritmo"}
 		for i := 0; i < 6; i++ {
 			form["key"] = uuid()
 			survey(active, "/submissions", form, 204)
@@ -224,7 +225,7 @@ func exerciseIndividualCollection(t *testing.T, db *pgxpool.Pool, router http.Ha
 			answers[k] = 1
 		}
 		form["key"] = uuid()
-		form["open"] = map[string]string{info.Instrument.Open[0].ID: "Texto reservado fictício"}
+
 		survey(active, "/submissions", form, 204)
 		manage("POST", issue("close"), 200)
 		t.Run("revisao_e_liberacoes", func(t *testing.T) {

@@ -1,5 +1,3 @@
-//go:build rumo_demo
-
 package main
 
 import (
@@ -45,7 +43,7 @@ func (n *fieldNote) valid() bool {
 	return true
 }
 
-func (api demoAPI) addFieldwork(w http.ResponseWriter, r *http.Request) {
+func (api assessmentHTTP) addFieldwork(w http.ResponseWriter, r *http.Request) {
 	var note fieldNote
 	if !readJSON(w, r, &note) {
 		return
@@ -55,7 +53,7 @@ func (api demoAPI) addFieldwork(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	err := api.withAssessment(w, r, func(tx pgx.Tx, ac assessmentAccess) error {
+	err := api.authorize(w, r, false, func(tx pgx.Tx, ac assessmentAccess) error {
 		if !ac.reviewer {
 			return pgx.ErrNoRows
 		}
@@ -101,10 +99,10 @@ func (api demoAPI) addFieldwork(w http.ResponseWriter, r *http.Request) {
 
 // Only the technical role can read this notebook. Counts describe fieldwork
 // participants exclusively and never join or add to anonymous survey writers.
-func (api demoAPI) fieldwork(w http.ResponseWriter, r *http.Request) {
+func (api assessmentHTTP) fieldwork(w http.ResponseWriter, r *http.Request) {
 	var result json.RawMessage
 	ctx := r.Context()
-	err := api.withAssessment(w, r, func(tx pgx.Tx, ac assessmentAccess) error {
+	err := api.authorize(w, r, false, func(tx pgx.Tx, ac assessmentAccess) error {
 		if !ac.reviewer {
 			return pgx.ErrNoRows
 		}

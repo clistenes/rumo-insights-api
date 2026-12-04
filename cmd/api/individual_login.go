@@ -140,6 +140,7 @@ func configureLogin(ctx context.Context, r chi.Router, db *pgxpool.Pool, c login
 		r.Post("/organizations/{id}/dashboard/{cycleID}/documents/plan", login.documents("plan"))
 		r.Get("/organizations/{id}/cycles/preparation", login.cycleDraft)
 		assessmentHTTP{authorize: login.assessmentAccessFor}.routes(r)
+		login.assessmentModule("escuta").listeningRoutes(r)
 		r.Get("/organizations/{id}/assessments", login.assessments)
 		r.Get("/organizations/{id}/cycles/{cycleID}/preliminary", login.assessmentPreliminary)
 		r.Get("/organizations/{id}/cycles/{cycleID}/commands", login.cycleCommands)

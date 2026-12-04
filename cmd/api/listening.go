@@ -1,5 +1,3 @@
-//go:build rumo_demo
-
 package main
 
 import (
@@ -9,6 +7,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -78,9 +77,9 @@ func loadListening(ctx context.Context, tx pgx.Tx, ac assessmentAccess) ([]liste
 	return themes, revisions.Err()
 }
 
-func (api demoAPI) listening(w http.ResponseWriter, r *http.Request) {
+func (api assessmentHTTP) listening(w http.ResponseWriter, r *http.Request) {
 	view := []listeningTheme{}
-	err := api.withAssessment(w, r, func(tx pgx.Tx, ac assessmentAccess) error {
+	err := api.authorize(w, r, false, func(tx pgx.Tx, ac assessmentAccess) error {
 		themes, err := loadListening(r.Context(), tx, ac)
 		if err != nil {
 			return err
@@ -102,7 +101,7 @@ func (api demoAPI) listening(w http.ResponseWriter, r *http.Request) {
 	writeOne(w, http.StatusOK, view, nil)
 }
 
-func (api demoAPI) changeListening(w http.ResponseWriter, r *http.Request) {
+func (api assessmentHTTP) changeListening(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Basis, Sector, Theme, Action, Synthesis string
 		FieldVersion                            int
@@ -138,7 +137,7 @@ func (api demoAPI) changeListening(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	err := api.withAssessment(w, r, func(tx pgx.Tx, ac assessmentAccess) error {
+	err := api.authorize(w, r, false, func(tx pgx.Tx, ac assessmentAccess) error {
 		if !ac.reviewer {
 			return pgx.ErrNoRows
 		}
@@ -189,4 +188,12 @@ func (api demoAPI) changeListening(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (api assessmentHTTP) listeningRoutes(r chi.Router) {
+	const path = "/organizations/{id}/cycles/{cycleID}/assessment/listening"
+	r.Get(path, api.listening)
+	r.Post(path, api.changeListening)
+	r.Get(path+"/fieldwork", api.fieldwork)
+	r.Post(path+"/fieldwork", api.addFieldwork)
 }

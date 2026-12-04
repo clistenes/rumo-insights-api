@@ -227,6 +227,8 @@ A administradora autenticada pode ensaiar o questionário, abrir ou agendar a co
 
 Na edição publicada, o revisor da empresa entra com MFA para conferir o cálculo, registrar a revisão e liberar separadamente resultados e matriz. O [aceite de revisão técnica](../cmd/api/individual_assessment_integration_test.go) usou seis respostas válidas e uma resposta excluída da pontuação. Os quatro encaminhamentos apareceram, o texto aberto ficou reservado e a alteração do inventário exigiu nova liberação da matriz. A retirada da liberação também retirou a caracterização do extrato baixado pela cliente.
 
+O [aceite da escuta com conta individual](../cmd/api/individual_listening_integration_test.go) acompanhou sete respostas abertas fictícias e um grupo de cinco participantes de campo. Apenas a revisão técnica consultou o caderno e os códigos de campo. A empresa recebeu a síntese liberada. Acrescentar uma fonte retirou a síntese antiga até nova revisão.
+
 ## 3. Empresa, pessoas e coleta
 
 **Cadastro e carteira.** Manter identificadores estáveis para empresa, unidade, setor, função, pessoa e ciclo. Versionar população elegível, abrangência, grupos de exposição opcionais e responsáveis. Avisar sobre sobreposição de grupos ou de ciclos. Contar a pessoa uma vez no agregado sem exigir lista nominal de trabalhadores para responder. Permitir reavaliação localizada e consulta ao histórico após renomeação, desativação ou transferência autorizada.
