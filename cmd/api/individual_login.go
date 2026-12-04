@@ -144,6 +144,7 @@ func configureLogin(ctx context.Context, r chi.Router, db *pgxpool.Pool, c login
 		login.assessmentModule("escuta").listeningRoutes(r)
 		portfolio := login.accountDesk()
 		portfolio.partnerRoutes(r)
+		portfolio.transferRoutes(r)
 		r.Get("/partner/clients", portfolio.consultantClients)
 		reports := login.assessmentModule("relatorio")
 		reports.reportRoutes(r)

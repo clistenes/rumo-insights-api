@@ -47,7 +47,7 @@ func (api accountDesk) addPartnerClient(w http.ResponseWriter, r *http.Request) 
 	if !readJSON(w, r, &in) {
 		return
 	}
-	if !in.Partner.Valid || api.issuer != "" && !in.ID.Valid || !validReviewText(in.Name, 200) || in.Document != "" && !validReviewText(in.Document, 32) {
+	if !in.Partner.Valid || !api.demo && !in.ID.Valid || !validReviewText(in.Name, 200) || in.Document != "" && !validReviewText(in.Document, 32) {
 		http.Error(w, "Confira a empresa e a identificação da parceira.", 400)
 		return
 	}

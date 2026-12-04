@@ -1,5 +1,3 @@
-//go:build rumo_demo
-
 package main
 
 import (
@@ -19,36 +17,43 @@ const transferProjection = `jsonb_build_object('id',t.id,'company',c.name,'organ
     'basis',t.basis,'file',t.file_name,'sha256',t.sha256,'at',t.requested_at,'status',t.status,'reason',t.decision_reason)`
 const transferTables = ` FROM rumo.portfolio_transfers t JOIN rumo.organizations c ON c.id=t.organization_id LEFT JOIN rumo.organizations p ON p.id=t.destination`
 const transferReviewer = `(t.destination IN (` + partnerManagers + `) OR (t.destination IS NULL AND EXISTS(SELECT FROM administrator)))`
+const transferIssuer = `COALESCE((SELECT identity_issuer FROM rumo.accounts WHERE id=t.requested_by),'')`
 const transferOwner = `EXISTS(SELECT FROM grants g WHERE g.organization_id=t.organization_id AND g.role_code='client_admin')`
 
-func (api demoAPI) transferDesk(w http.ResponseWriter, r *http.Request) {
+func (api accountDesk) transferDesk(w http.ResponseWriter, r *http.Request) {
 	org, ok := routeID(w, r)
 	if !ok {
 		return
 	}
 	var data json.RawMessage
-	err := api.db.QueryRow(r.Context(), accessSQL+`, allowed AS (`+clientScope+`) SELECT jsonb_build_object(
+	err := api.run(r, func(tx pgx.Tx, actor pgtype.UUID) error {
+		return tx.QueryRow(r.Context(), accessSQL+`, allowed AS (`+clientScope+`) SELECT jsonb_build_object(
         'current',ARRAY(SELECT jsonb_build_object('id',a.id,'name',p.name) FROM rumo.portfolio_assignments a JOIN rumo.organizations p ON p.id=a.partner_id
             WHERE a.client_id=$2 AND a.revoked_at IS NULL ORDER BY a.id),
-        'requests',ARRAY(SELECT `+transferProjection+transferTables+` WHERE t.organization_id=$2 ORDER BY t.requested_at DESC))
-        WHERE EXISTS(SELECT FROM allowed)`, actorID(r), org).Scan(&data)
+        'requests',ARRAY(SELECT `+transferProjection+transferTables+` WHERE t.organization_id=$2 AND `+transferIssuer+`=$3 ORDER BY t.requested_at DESC))
+        WHERE EXISTS(SELECT FROM allowed) AND rumo.contract_access($2) NOT IN ('expired','signed_only')`, actor, org, api.issuer).Scan(&data)
+	})
 	writeOne(w, 200, data, err)
 }
-func (api demoAPI) incomingTransfers(w http.ResponseWriter, r *http.Request) {
+func (api accountDesk) incomingTransfers(w http.ResponseWriter, r *http.Request) {
 	var data json.RawMessage
-	err := api.db.QueryRow(r.Context(), accessSQL+` SELECT COALESCE(jsonb_agg(`+transferProjection+` ORDER BY t.requested_at DESC),'[]')`+transferTables+
-		` WHERE t.status='pending' AND `+transferReviewer+` HAVING EXISTS(SELECT FROM administrator) OR EXISTS(`+partnerManagers+`)`, actorID(r)).Scan(&data)
+	err := api.run(r, func(tx pgx.Tx, actor pgtype.UUID) error {
+		return tx.QueryRow(r.Context(), accessSQL+` SELECT COALESCE(jsonb_agg(`+transferProjection+` ORDER BY t.requested_at DESC),'[]')`+transferTables+
+			` WHERE t.status='pending' AND `+transferIssuer+`=$2 AND `+transferReviewer+` HAVING EXISTS(SELECT FROM administrator) OR EXISTS(`+partnerManagers+`)`, actor, api.issuer).Scan(&data)
+	})
 	writeOne(w, 200, data, err)
 }
-func (api demoAPI) transferAuthorization(w http.ResponseWriter, r *http.Request) {
+func (api accountDesk) transferAuthorization(w http.ResponseWriter, r *http.Request) {
 	var id pgtype.UUID
 	if id.Scan(chi.URLParam(r, "transferID")) != nil {
 		http.Error(w, "Pedido inválido.", 400)
 		return
 	}
 	var file privateAttachment
-	err := api.db.QueryRow(r.Context(), accessSQL+` SELECT file_name,authorization_file FROM rumo.portfolio_transfers t WHERE t.id=$2 AND
-        ((`+transferOwner+` AND rumo.contract_access(t.organization_id) NOT IN ('expired','signed_only')) OR (t.status='pending' AND `+transferReviewer+`))`, actorID(r), id).Scan(&file.Name, &file.Data)
+	err := api.run(r, func(tx pgx.Tx, actor pgtype.UUID) error {
+		return tx.QueryRow(r.Context(), accessSQL+` SELECT file_name,authorization_file FROM rumo.portfolio_transfers t WHERE t.id=$2 AND `+transferIssuer+`=$3 AND
+        ((`+transferOwner+` AND rumo.contract_access(t.organization_id) NOT IN ('expired','signed_only')) OR (t.status='pending' AND `+transferReviewer+`))`, actor, id, api.issuer).Scan(&file.Name, &file.Data)
+	})
 	if err != nil {
 		apiError(w, err)
 		return
@@ -58,7 +63,7 @@ func (api demoAPI) transferAuthorization(w http.ResponseWriter, r *http.Request)
 
 const activeAssignments = `ARRAY(SELECT id FROM rumo.portfolio_assignments WHERE client_id=$1 AND revoked_at IS NULL ORDER BY id)`
 
-func (api demoAPI) requestTransfer(w http.ResponseWriter, r *http.Request) {
+func (api accountDesk) requestTransfer(w http.ResponseWriter, r *http.Request) {
 	org, ok := routeID(w, r)
 	if !ok {
 		return
@@ -79,14 +84,14 @@ func (api demoAPI) requestTransfer(w http.ResponseWriter, r *http.Request) {
 	}
 	slices.SortFunc(in.Previous, func(a, b pgtype.UUID) int { return bytes.Compare(a.Bytes[:], b.Bytes[:]) })
 	ctx := r.Context()
-	err := pgx.BeginFunc(ctx, api.db, func(tx pgx.Tx) error {
+	err := api.run(r, func(tx pgx.Tx, actor pgtype.UUID) error {
 		var locked pgtype.UUID
-		if err := tx.QueryRow(ctx, accessSQL+` SELECT o.id FROM rumo.organizations o WHERE o.id IN (`+clientScope+`) FOR UPDATE OF o`, actorID(r), org).Scan(&locked); err != nil {
+		if err := tx.QueryRow(ctx, accessSQL+` SELECT o.id FROM rumo.organizations o WHERE o.id IN (`+clientScope+`) AND rumo.contract_access(o.id) IN ('active','warning') FOR UPDATE OF o`, actor, org).Scan(&locked); err != nil {
 			return err
 		}
 		var same bool
 		err := tx.QueryRow(ctx, `SELECT requested_by=$3 AND destination IS NOT DISTINCT FROM $4 AND basis=$5 AND white_label=$6 AND file_name=$7 AND sha256=$8
-            AND previous_assignments=COALESCE($9::uuid[],'{}') FROM rumo.portfolio_transfers WHERE id=$1 AND organization_id=$2`, in.ID, org, actorID(r), in.Destination, in.Basis, in.WhiteLabel, in.File.Name, digest(in.File.Data), in.Previous).Scan(&same)
+            AND previous_assignments=COALESCE($9::uuid[],'{}') FROM rumo.portfolio_transfers WHERE id=$1 AND organization_id=$2`, in.ID, org, actor, in.Destination, in.Basis, in.WhiteLabel, in.File.Name, digest(in.File.Data), in.Previous).Scan(&same)
 		if err == nil {
 			if same {
 				return nil
@@ -110,14 +115,14 @@ func (api demoAPI) requestTransfer(w http.ResponseWriter, r *http.Request) {
 			return cycleError("Confira a carteira atual e escolha um destino diferente.")
 		}
 		_, err = tx.Exec(ctx, `INSERT INTO rumo.portfolio_transfers(id,organization_id,previous_assignments,destination,white_label,basis,file_name,authorization_file,requested_by)
-            VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`, in.ID, org, previous, in.Destination, in.WhiteLabel, in.Basis, in.File.Name, in.File.Data, actorID(r))
+            VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`, in.ID, org, previous, in.Destination, in.WhiteLabel, in.Basis, in.File.Name, in.File.Data, actor)
 		if err != nil {
 			return err
 		}
-		return transferAudit(ctx, tx, org, actorID(r), in.ID, "requested")
+		return transferAudit(ctx, tx, org, actor, in.ID, "requested")
 	})
 	if err != nil {
-		cycleFailure(w, err)
+		assessmentFailure(w, err)
 		return
 	}
 	w.WriteHeader(204)
@@ -126,7 +131,7 @@ func transferAudit(ctx context.Context, tx pgx.Tx, org, actor, id pgtype.UUID, e
 	_, err := tx.Exec(ctx, `INSERT INTO rumo.audit_events(organization_id,actor_id,resource_type,resource_id,action) VALUES($1,$2,'portfolio_transfer',$3,$4)`, org, actor, id, "portfolio.transfer_"+event)
 	return err
 }
-func (api demoAPI) decideTransfer(w http.ResponseWriter, r *http.Request) {
+func (api accountDesk) decideTransfer(w http.ResponseWriter, r *http.Request) {
 	var id pgtype.UUID
 	if id.Scan(chi.URLParam(r, "transferID")) != nil {
 		http.Error(w, "Pedido inválido.", 400)
@@ -141,25 +146,25 @@ func (api demoAPI) decideTransfer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	err := pgx.BeginFunc(ctx, api.db, func(tx pgx.Tx) error {
+	err := api.run(r, func(tx pgx.Tx, actor pgtype.UUID) error {
 		var org, dest, requester, decider pgtype.UUID
 		var status string
 		var previous []pgtype.UUID
 		var brand bool
 		err := tx.QueryRow(ctx, accessSQL+` SELECT t.organization_id,t.destination,t.requested_by,t.decided_by,t.status,t.previous_assignments,t.white_label
             FROM rumo.portfolio_transfers t JOIN rumo.organizations o ON o.id=t.organization_id
-            WHERE t.id=$2 AND o.archived_at IS NULL AND (($3='cancelled' AND `+transferOwner+`) OR ($3<>'cancelled' AND `+transferReviewer+`))
-            FOR UPDATE OF o,t`, actorID(r), id, in.Decision).Scan(&org, &dest, &requester, &decider, &status, &previous, &brand)
+            WHERE t.id=$2 AND `+transferIssuer+`=$4 AND o.archived_at IS NULL AND (($3='cancelled' AND `+transferOwner+`) OR ($3<>'cancelled' AND `+transferReviewer+`))
+            FOR UPDATE OF o,t`, actor, id, in.Decision, api.issuer).Scan(&org, &dest, &requester, &decider, &status, &previous, &brand)
 		if err != nil {
 			return err
 		}
 		if status != "pending" {
-			if status == in.Decision && decider == actorID(r) {
+			if status == in.Decision && decider == actor {
 				return nil
 			}
 			return cycleError("O pedido já recebeu uma decisão.")
 		}
-		if requester == actorID(r) && in.Decision != "cancelled" {
+		if requester == actor && in.Decision != "cancelled" {
 			return cycleError("A validação do destino exige outra pessoa autorizada.")
 		}
 		var edge pgtype.UUID
@@ -184,14 +189,14 @@ func (api demoAPI) decideTransfer(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		_, err = tx.Exec(ctx, `UPDATE rumo.portfolio_transfers SET status=$2,decided_by=$3,decided_at=clock_timestamp(),decision_reason=$4,new_assignment=$5 WHERE id=$1`,
-			id, in.Decision, actorID(r), in.Reason, edge)
+			id, in.Decision, actor, in.Reason, edge)
 		if err != nil {
 			return err
 		}
-		return transferAudit(ctx, tx, org, actorID(r), id, in.Decision)
+		return transferAudit(ctx, tx, org, actor, id, in.Decision)
 	})
 	if err != nil {
-		cycleFailure(w, err)
+		assessmentFailure(w, err)
 		return
 	}
 	w.WriteHeader(204)
@@ -205,4 +210,12 @@ func revokeTransferredAccess(ctx context.Context, tx pgx.Tx, org pgtype.UUID, pr
         UPDATE rumo.document_invitations i SET revoked_at=clock_timestamp(),code_hash=NULL FROM rumo.cycles c
             WHERE i.cycle_id=c.id AND c.organization_id=$1 AND i.revoked_at IS NULL AND EXISTS(SELECT FROM staff WHERE lower(email)=lower(i.recipient))`, org, previous)
 	return err
+}
+
+func (api accountDesk) transferRoutes(r chi.Router) {
+	r.Get("/organizations/{id}/transfers", api.transferDesk)
+	r.Post("/organizations/{id}/transfers", api.requestTransfer)
+	r.Get("/portfolio/transfers", api.incomingTransfers)
+	r.Get("/portfolio/transfers/{transferID}/authorization", api.transferAuthorization)
+	r.Post("/portfolio/transfers/{transferID}/decision", api.decideTransfer)
 }

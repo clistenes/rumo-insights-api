@@ -129,11 +129,11 @@ func readAEPOriginal(w http.ResponseWriter, r *http.Request) (AEPOriginal, bool)
 func storeAEP(ctx context.Context, tx pgx.Tx, ac assessmentAccess, in AEPOriginal) error {
 
 	var same bool
-	hash := sha256.Sum256(in.File.Data)
+
 	err := tx.QueryRow(ctx, `SELECT d.kind='aep' AND d.title=$3 AND d.pathway_revision=$4 AND d.author_id=$5
             AND EXISTS(SELECT FROM rumo.document_originals f WHERE f.document_id=d.id AND f.cycle_id=d.cycle_id AND f.name=$6 AND f.sha256=$7)
             FROM rumo.cycle_documents d WHERE d.cycle_id=$1 AND d.id=$2`,
-		ac.cycle, in.ID, in.Title, in.PathwayRevision, ac.actor, in.File.Name, hex.EncodeToString(hash[:])).Scan(&same)
+		ac.cycle, in.ID, in.Title, in.PathwayRevision, ac.actor, in.File.Name, digest(in.File.Data)).Scan(&same)
 	if err == nil {
 		if same {
 			return nil
@@ -149,4 +149,9 @@ func storeAEP(ctx context.Context, tx pgx.Tx, ac assessmentAccess, in AEPOrigina
 	}
 	return saveDocument(ctx, tx, ac, in.ID, "aep", in.Title, in.PathwayRevision, nil, map[string]string{"pathway": pathway},
 		[]documentFormat{{Key: "original", Name: in.File.Name, Media: "application/octet-stream", Bytes: in.File.Data}})
+}
+
+func digest(data []byte) string {
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:])
 }

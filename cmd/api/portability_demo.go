@@ -6,8 +6,6 @@ import (
 	"archive/zip"
 	"context"
 	"crypto/ed25519"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -51,10 +49,6 @@ type portableManifest struct {
 	Cycles       []portableCycle `json:"cycles"`
 }
 
-func digest(data []byte) string {
-	sum := sha256.Sum256(data)
-	return hex.EncodeToString(sum[:])
-}
 func (api demoAPI) withPortability(w http.ResponseWriter, r *http.Request, fn func(pgx.Tx, pgtype.UUID, string) error) error {
 	org, ok := routeID(w, r)
 	if !ok {

@@ -84,4 +84,8 @@ func exerciseIndividualPartner(t *testing.T, db *pgxpool.Pool, call func(string,
 	}
 	call("GET", path, staff, nil, 404)
 	call("GET", path+"/export/tecnico", staff, nil, 404)
+	seat("read", 4)
+	t.Run("transferencia_com_autorizacao", func(t *testing.T) {
+		exerciseIndividualTransfer(t, db, call, issuer, org, assignment, path, owner, manager, staff, signIn)
+	})
 }

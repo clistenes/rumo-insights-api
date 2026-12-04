@@ -9,6 +9,7 @@ import (
 )
 
 type accountDesk struct {
+	demo   bool
 	issuer string
 	run    func(*http.Request, func(pgx.Tx, pgtype.UUID) error) error
 }
