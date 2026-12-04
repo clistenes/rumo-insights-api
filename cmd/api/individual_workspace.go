@@ -15,7 +15,7 @@ const journeyTeamScope = `SELECT o.id FROM rumo.organizations o JOIN grants g ON
     WHERE o.id=$2 AND o.kind='client' AND o.archived_at IS NULL AND g.role_code='journey_member'`
 
 const individualJourneySQL = accessSQL + `
-    SELECT jsonb_build_object('id',c.id,'name',c.name,'started',j.started_at,'version',j.version,'showFarol',rumo.show_farol(c.organization_id),
+    SELECT jsonb_build_object('id',c.id,'name',c.name,'started',j.started_at,'edition',frozen.revision,'canAdoptEdition',($4 AND c.status<>'closed' AND rumo.contract_access(c.organization_id) IN ('active','warning')),'activeEdition',` + activeEdition + `,'updates',` + journeyEditionUpdates + `,'version',j.version,'showFarol',rumo.show_farol(c.organization_id),
         'coordinator',j.coordinator,'coordinationRevision',j.coordination_revision,'structureRevision',j.structure_revision,'stages',COALESCE((SELECT jsonb_agg(stage-'activities' ORDER BY n)
             FROM jsonb_array_elements(COALESCE(j.custom_stages,j.stages)) WITH ORDINALITY stages(stage,n)),'[]'),
         'accessRevision',j.access_revision,'canWrite',rumo.contract_access(c.organization_id) IN ('active','warning'),'next',s.next,'done',s.done,'total',s.total,'activities',COALESCE((SELECT jsonb_agg(jsonb_build_object(
@@ -28,7 +28,7 @@ const individualJourneySQL = accessSQL + `
             LEFT JOIN LATERAL (SELECT revision,status,responsible,due_date,started_on,finished_on,note FROM rumo.journey_updates WHERE cycle_id=c.id AND activity=a->>'id' ORDER BY revision DESC LIMIT 1) u ON true),'[]'),
         'summary',(SELECT jsonb_build_object('id',p.id,'at',p.generated_at,'projection',p.projection) FROM rumo.program_summaries p
             WHERE $4 AND p.cycle_id=c.id ORDER BY p.generated_at DESC,p.id DESC LIMIT 1))
-    FROM rumo.cycles c LEFT JOIN rumo.journeys j ON j.cycle_id=c.id LEFT JOIN rumo.journey_summaries s ON s.cycle_id=c.id
+    FROM rumo.cycles c JOIN rumo.active_journey_editions frozen ON frozen.edition_id=c.journey_edition LEFT JOIN rumo.journeys j ON j.cycle_id=c.id LEFT JOIN rumo.journey_summaries s ON s.cycle_id=c.id
     WHERE c.organization_id=$2 AND c.id=$3 AND c.mode='official' AND (($4 AND EXISTS(` + clientScope + `)) OR (NOT $4 AND j.cycle_id IS NOT NULL AND EXISTS(` + journeyTeamScope + `)))`
 
 // Keep the session locked until the operation finishes. Serialize cycle changes before checking the current grants.

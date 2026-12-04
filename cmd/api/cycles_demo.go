@@ -96,7 +96,7 @@ func (api demoAPI) createCycle(w http.ResponseWriter, r *http.Request) {
     ), created AS (
         INSERT INTO rumo.cycles (organization_id,instrument_version_id,name,purpose,eligible_count,response_deadline_at,matrix_size,settings,journey_edition)
         SELECT DISTINCT a.id, v.id, $3::text, $4::text, $5::integer, $6::timestamptz, $7::smallint,
-            jsonb_build_object('closingMessage',$8::text,'additionalQuestions',$10::jsonb),`+activeEdition+`
+            jsonb_build_object('closingMessage',$8::text,'additionalQuestions',$10::jsonb),`+activeEditionID+`
         FROM allowed a CROSS JOIN rumo.instrument_versions v JOIN rumo.instruments i ON i.id=v.instrument_id
         WHERE i.code='copsoq-ii-br-demo' AND v.version='V8.1.12-demo' AND v.published_at IS NOT NULL
             AND (SELECT count(*) FROM selected)=jsonb_array_length($9::jsonb)

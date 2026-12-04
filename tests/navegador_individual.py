@@ -149,6 +149,9 @@ def browse(front, api, driver):
                  "O aviso não abriu a atividade indicada após o login.")
         button("Sair deste dispositivo")
         print(f"Firefox, viewport de {width}px: login, início, atividade 1.4, registro, retorno ao foco, rascunho, coleta oficial, reinício para outra pessoa e link de designação após novo login conferidos.")
+    except RuntimeError:
+        print("Estado da tela de teste:", js("return document.body.innerText.slice(-5000)"), file=sys.stderr)
+        raise
     finally:
         request("DELETE", path)
 

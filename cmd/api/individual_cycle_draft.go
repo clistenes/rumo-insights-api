@@ -120,7 +120,7 @@ func createIndividualCycle(ctx context.Context, tx pgx.Tx, ac assessmentAccess, 
 	}
 	tag, err := tx.Exec(ctx, `INSERT INTO rumo.cycles(id,organization_id,instrument_version_id,name,purpose,eligible_count,response_deadline_at,matrix_size,settings,journey_edition)
  VALUES($1,$2,$3,$4,$5,$6,$7,$8,jsonb_build_object('closingMessage',$9::text,'additionalQuestions',$10::jsonb),
- (SELECT revision FROM rumo.journey_editions WHERE effective_on<=(statement_timestamp() AT TIME ZONE 'America/Fortaleza')::date ORDER BY revision DESC LIMIT 1)) ON CONFLICT(id) DO NOTHING`,
+ `+activeEditionID+`) ON CONFLICT(id) DO NOTHING`,
 		ac.cycle, ac.org, in.Instrument, in.Name, in.Purpose, in.Eligible, in.Deadline, in.MatrixSize, in.ClosingMessage, questions)
 	if err != nil {
 		return err

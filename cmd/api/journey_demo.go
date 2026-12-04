@@ -57,9 +57,9 @@ func (api demoAPI) journey(w http.ResponseWriter, r *http.Request) {
             'assignedToMe',ARRAY(SELECT activity FROM rumo.journey_assignments WHERE cycle_id=$1 AND account_id=$4 ORDER BY activity),
             'assignments',COALESCE((SELECT jsonb_agg(jsonb_build_object('activity',d.activity,'account',d.account_id,'name',p.name) ORDER BY d.activity,p.name,d.account_id)
                 FROM rumo.journey_assignments d JOIN rumo.accounts a ON a.id=d.account_id JOIN rumo.people p ON p.id=a.person_id WHERE d.cycle_id=$1),'[]'::jsonb),
-             'edition',(SELECT journey_edition FROM rumo.cycles WHERE id=$1),'activeEdition',`+activeEdition+`,
+             'edition',(SELECT e.revision FROM rumo.cycles c JOIN rumo.active_journey_editions e ON e.edition_id=c.journey_edition WHERE c.id=$1),'activeEdition',`+activeEdition+`,
             'updates',COALESCE((SELECT jsonb_agg(jsonb_build_object('revision',e.revision,'kind',e.kind,'stage',e.stage,'reference',e.reference,'reason',e.reason,'effective',e.effective_on,
-                'text',e.overrides->e.stage::text) ORDER BY e.revision) FROM rumo.journey_editions e JOIN rumo.cycles c ON c.id=$1 WHERE e.revision>c.journey_edition),'[]'),
+                'text',e.overrides->e.stage::text) ORDER BY e.revision) FROM rumo.active_journey_editions e JOIN rumo.cycles c ON c.id=$1 JOIN rumo.active_journey_editions frozen ON frozen.edition_id=c.journey_edition WHERE e.revision>frozen.revision),'[]'),
             'history',COALESCE((SELECT jsonb_agg(jsonb_build_object('activity',activity,'revision',revision,'status',status,
                 'responsible',responsible,'due',due_date,'started',started_on,'finished',finished_on,'note',note,'author',author,'at',saved_at)
                 ORDER BY saved_at DESC,activity,revision DESC) FROM history),'[]'::jsonb)) FROM current_journey LEFT JOIN rumo.journey_summaries summary ON summary.cycle_id=$1`,

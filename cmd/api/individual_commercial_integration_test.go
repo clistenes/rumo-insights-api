@@ -65,6 +65,9 @@ func exerciseIndividualCommercial(t *testing.T, db *pgxpool.Pool, call func(stri
 			t.Fatal("retirada da marca ou guarda do original incorreta")
 		}
 	})
+	t.Run("edicoes_do_roteiro", func(t *testing.T) {
+		exerciseIndividualEditions(t, db, call, issuer, org, home, today, owner, admin, finance, signIn)
+	})
 	const directory = "/auth/commercial/organizations"
 	registration := map[string]any{"id": company, "kind": "client", "name": "Nova cliente de capacidade"}
 	call("POST", directory, finance, registration, 404)
