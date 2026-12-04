@@ -241,6 +241,8 @@ A empresa e a pessoa da consultoria com acesso de edição podem solicitar um no
 
 O catálogo e as propostas também estão disponíveis às contas individuais. O ensaio comercial criou uma oferta de R$ 50, apresentou duas unidades com R$ 10 de desconto e alterou o preço do catálogo para R$ 65. A empresa recuperou e aceitou a proposta original por R$ 90. Uma nova proposta baseada na revisão antiga foi recusada.
 
+Na [portabilidade individual](../cmd/api/individual_portability_integration_test.go), a empresa baixou um manifesto assinado e confirmou o PDF por SHA-256. O retorno reconheceu o ciclo existente e recuperou um ciclo histórico de outro emissor após o cadastro de sua chave pública. Duas confirmações preservaram um só registro. Depois da retirada da matriz, um novo download pelo mesmo pedido excluiu o relatório dependente.
+
 ## 3. Empresa, pessoas e coleta
 
 **Cadastro e carteira.** Manter identificadores estáveis para empresa, unidade, setor, função, pessoa e ciclo. Versionar população elegível, abrangência, grupos de exposição opcionais e responsáveis. Avisar sobre sobreposição de grupos ou de ciclos. Contar a pessoa uma vez no agregado sem exigir lista nominal de trabalhadores para responder. Permitir reavaliação localizada e consulta ao histórico após renomeação, desativação ou transferência autorizada.

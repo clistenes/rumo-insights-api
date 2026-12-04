@@ -1,5 +1,3 @@
-//go:build rumo_demo
-
 package main
 
 import (
@@ -49,24 +47,28 @@ type portableManifest struct {
 	Cycles       []portableCycle `json:"cycles"`
 }
 
-func (api demoAPI) withPortability(w http.ResponseWriter, r *http.Request, fn func(pgx.Tx, pgtype.UUID, string) error) error {
+func (api accountDesk) withPortability(w http.ResponseWriter, r *http.Request, restore bool, fn func(pgx.Tx, pgtype.UUID, pgtype.UUID, string) error) error {
 	org, ok := routeID(w, r)
 	if !ok {
 		return errRouteWritten
 	}
 	ctx := r.Context()
-	return pgx.BeginTxFunc(ctx, api.db, pgx.TxOptions{IsoLevel: pgx.RepeatableRead}, func(tx pgx.Tx) error {
+	return api.organization(r, org, func(tx pgx.Tx, actor pgtype.UUID) error {
 		var name string
-		if err := tx.QueryRow(ctx, accessSQL+`, allowed AS (`+clientScope+`) SELECT name FROM rumo.organizations WHERE id IN (SELECT id FROM allowed)`, actorID(r), org).Scan(&name); err != nil {
+		if err := tx.QueryRow(ctx, accessSQL+`, allowed AS (`+clientScope+`) SELECT name FROM rumo.organizations WHERE id IN (SELECT id FROM allowed) AND (rumo.contract_access($2) IN ('active','warning') OR (NOT $3 AND rumo.contract_access($2) IN ('export','read_only')))`, actor, org, restore).Scan(&name); err != nil {
 			return err
 		}
-		return fn(tx, org, name)
+		return fn(tx, org, actor, name)
 	})
 }
-func (api demoAPI) portabilityOptions(w http.ResponseWriter, r *http.Request) {
+func portableEdition(issuer string) string {
+	return `EXISTS(SELECT FROM rumo.native_method_editions e WHERE e.published_version=c.instrument_version_id AND e.issuer=` + issuer + `)`
+}
+
+func (api accountDesk) portabilityOptions(w http.ResponseWriter, r *http.Request) {
 	var view json.RawMessage
-	err := api.withPortability(w, r, func(tx pgx.Tx, org pgtype.UUID, name string) error {
-		return tx.QueryRow(r.Context(), `SELECT COALESCE(jsonb_agg(jsonb_build_object('id',id,'name',name,'status',status) ORDER BY created_at DESC,id),'[]') FROM rumo.cycles WHERE organization_id=$1 AND mode='official'`, org).Scan(&view)
+	err := api.withPortability(w, r, false, func(tx pgx.Tx, org, actor pgtype.UUID, name string) error {
+		return tx.QueryRow(r.Context(), `SELECT COALESCE(jsonb_agg(jsonb_build_object('id',id,'name',name,'status',status) ORDER BY created_at DESC,id),'[]') FROM rumo.cycles c WHERE organization_id=$1 AND mode='official' AND ($3 OR `+portableEdition("$2")+`)`, org, api.issuer, api.demo).Scan(&view)
 	})
 	if err != nil {
 		assessmentFailure(w, err)
@@ -85,7 +87,7 @@ func portabilityEvent(ctx context.Context, tx pgx.Tx, org, actor, id pgtype.UUID
 	_, err := tx.Exec(ctx, `INSERT INTO rumo.audit_events(organization_id,actor_id,action,resource_type,resource_id,details) VALUES($1,$2,$3,'portability',$4,jsonb_build_object('cycles',$5::integer))`, org, actor, action, id, count)
 	return err
 }
-func (api demoAPI) requestPortability(w http.ResponseWriter, r *http.Request) {
+func (api accountDesk) requestPortability(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		All    bool
 		Cycles []pgtype.UUID
@@ -99,13 +101,13 @@ func (api demoAPI) requestPortability(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	var ticket portabilityTicket
-	err := api.withPortability(w, r, func(tx pgx.Tx, org pgtype.UUID, name string) error {
-		err := tx.QueryRow(ctx, `INSERT INTO rumo.portability_requests(organization_id,author_id) VALUES($1,$2) RETURNING id,expires_at`, org, actorID(r)).Scan(&ticket.ID, &ticket.Expires)
+	err := api.withPortability(w, r, false, func(tx pgx.Tx, org, actor pgtype.UUID, name string) error {
+		err := tx.QueryRow(ctx, `INSERT INTO rumo.portability_requests(organization_id,author_id) VALUES($1,$2) RETURNING id,expires_at`, org, actor).Scan(&ticket.ID, &ticket.Expires)
 		if err != nil {
 			return err
 		}
 		tag, err := tx.Exec(ctx, `INSERT INTO rumo.portability_request_cycles(organization_id,request_id,cycle_id)
-            SELECT organization_id,$2,id FROM rumo.cycles WHERE organization_id=$1 AND mode='official' AND ($3 OR id=ANY($4::uuid[]))`, org, ticket.ID, in.All, in.Cycles)
+            SELECT organization_id,$2,id FROM rumo.cycles c WHERE organization_id=$1 AND mode='official' AND ($3 OR id=ANY($4::uuid[])) AND ($6 OR `+portableEdition("$5")+`)`, org, ticket.ID, in.All, in.Cycles, api.issuer, api.demo)
 		if err != nil {
 			return err
 		}
@@ -116,7 +118,7 @@ func (api demoAPI) requestPortability(w http.ResponseWriter, r *http.Request) {
 		if ticket.Count == 0 {
 			return cycleError("A empresa ainda não possui ciclos oficiais.")
 		}
-		return portabilityEvent(ctx, tx, org, actorID(r), ticket.ID, "portability.requested", ticket.Count)
+		return portabilityEvent(ctx, tx, org, actor, ticket.ID, "portability.requested", ticket.Count)
 	})
 	if err != nil {
 		assessmentFailure(w, err)
@@ -137,7 +139,7 @@ const portableMaxBytes = 240 << 20
 const portableMaxManifest = 12 << 20
 const portableMaxFiles = 24000
 
-func (api demoAPI) portabilityArchive(w http.ResponseWriter, r *http.Request) {
+func (api accountDesk) portabilityArchive(w http.ResponseWriter, r *http.Request) {
 	var id pgtype.UUID
 	if id.Scan(chi.URLParam(r, "requestID")) != nil {
 		http.Error(w, "Pedido inválido.", 400)
@@ -152,13 +154,15 @@ func (api demoAPI) portabilityArchive(w http.ResponseWriter, r *http.Request) {
 			os.Remove(file.Name())
 		}
 	}()
-	err := api.withPortability(w, r, func(tx pgx.Tx, org pgtype.UUID, name string) error {
+	err := api.withPortability(w, r, false, func(tx pgx.Tx, org, actor pgtype.UUID, name string) error {
 		var cycles []pgtype.UUID
-		err := tx.QueryRow(ctx, `SELECT ARRAY(SELECT cycle_id FROM rumo.portability_request_cycles WHERE request_id=q.id ORDER BY cycle_id) FROM rumo.portability_requests q WHERE id=$1 AND organization_id=$2 AND author_id=$3 AND expires_at>statement_timestamp()`, id, org, actorID(r)).Scan(&cycles)
+		err := tx.QueryRow(ctx, `SELECT ARRAY(SELECT cycle_id FROM rumo.portability_request_cycles WHERE request_id=q.id ORDER BY cycle_id) FROM rumo.portability_requests q WHERE id=$1 AND organization_id=$2 AND author_id=$3 AND expires_at>statement_timestamp()
+            AND ($5 OR NOT EXISTS(SELECT FROM rumo.portability_request_cycles rc JOIN rumo.cycles c ON c.id=rc.cycle_id
+            WHERE rc.request_id=q.id AND NOT `+portableEdition("$4")+`))`, id, org, actor, api.issuer, api.demo).Scan(&cycles)
 		if err != nil {
 			return err
 		}
-		key, err := portabilityKey()
+		key, err := api.portableKey()
 		if err != nil {
 			return err
 		}
@@ -168,10 +172,16 @@ func (api demoAPI) portabilityArchive(w http.ResponseWriter, r *http.Request) {
 		}
 		archive := zip.NewWriter(file)
 		manifest := portableManifest{Schema: 1, Organization: org.String(), Name: name, At: time.Now().UTC(), KeyID: digest(key.Public().(ed25519.PublicKey))}
+		var modules []string
+		if !api.demo {
+			if err = tx.QueryRow(ctx, `SELECT ARRAY(SELECT code FROM rumo.company_menu($1,`+publishedMenu+`) WHERE available)`, org).Scan(&modules); err != nil {
+				return err
+			}
+		}
 		var total, count int
 		for _, cycle := range cycles {
-			ac := assessmentAccess{cycle: cycle, org: org, actor: actorID(r), client: true}
-			c, err := exportPortableCycle(ctx, tx, ac, archive, &total, &count)
+			ac := assessmentAccess{cycle: cycle, org: org, actor: actor, client: true}
+			c, err := exportPortableCycle(ctx, tx, ac, archive, &total, &count, modules)
 			if err != nil {
 				return err
 			}
@@ -193,7 +203,7 @@ func (api demoAPI) portabilityArchive(w http.ResponseWriter, r *http.Request) {
 		if err = archive.Close(); err != nil {
 			return err
 		}
-		return portabilityEvent(ctx, tx, org, actorID(r), id, "portability.download_authorized", len(cycles))
+		return portabilityEvent(ctx, tx, org, actor, id, "portability.download_authorized", len(cycles))
 	})
 	if err != nil {
 		assessmentFailure(w, err)
@@ -207,4 +217,16 @@ func (api demoAPI) portabilityArchive(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "private, no-store")
 	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="historico-%s.zip"`, id.String()))
 	_, _ = io.Copy(w, file)
+}
+
+func (api accountDesk) portabilityRoutes(r chi.Router) {
+	r.Get("/organizations/{id}/portability", api.portabilityOptions)
+	r.Post("/organizations/{id}/portability", api.requestPortability)
+	r.Get("/organizations/{id}/portability/issuer", api.portabilityIssuer)
+	r.Post("/organizations/{id}/portability/preview", api.previewReturn)
+	r.Post("/organizations/{id}/portability/restore/{previewID}", api.commitReturn)
+	r.Get("/organizations/{id}/portability/history", api.restoredHistory)
+	r.Get("/organizations/{id}/portability/history/{restoredID}", api.restoredCycle)
+	r.Get("/organizations/{id}/portability/history/{restoredID}/{originalID}", api.restoredOriginal)
+	r.Get("/organizations/{id}/portability/{requestID}/archive", api.portabilityArchive)
 }

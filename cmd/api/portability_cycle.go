@@ -1,13 +1,13 @@
-//go:build rumo_demo
-
 package main
 
 import (
 	"archive/zip"
 	"context"
+	"encoding/json"
 	"fmt"
 	"github.com/jackc/pgx/v5"
 	"path"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -37,12 +37,13 @@ const portableCycleSnapshot = `SELECT c.id::text,c.name,extract(year FROM c.crea
 
 // For generated documents the release and publication predicates match direct download.
 // The remaining file kinds are operational evidence available to the client administrator.
-var portableOriginals = `SELECT d.kind,d.id::text,d.version,d.title,f.format,f.name,f.media_type,d.created_at,
+func portableOriginals(visible string) string {
+	return `SELECT d.kind,d.id::text,d.version,d.title,f.format,f.name,f.media_type,d.created_at,
     (SELECT p.name FROM rumo.accounts a JOIN rumo.people p ON p.id=a.person_id WHERE a.id=d.author_id),
     ARRAY(SELECT l.source_id::text FROM rumo.document_sources l JOIN rumo.cycle_documents sd ON (sd.id,sd.cycle_id)=(l.source_id,l.cycle_id)
-          WHERE l.cycle_id=d.cycle_id AND l.document_id=d.id AND ` + strings.ReplaceAll(documentVisible, "d.", "sd.") + ` ORDER BY l.source_id), f.content
+          WHERE l.cycle_id=d.cycle_id AND l.document_id=d.id AND ` + strings.ReplaceAll(visible, "d.", "sd.") + ` ORDER BY l.source_id), f.content
     FROM rumo.cycle_documents d JOIN rumo.document_originals f ON (f.cycle_id,f.document_id)=(d.cycle_id,d.id)
-    WHERE d.cycle_id=$1 AND ` + documentVisible + `
+    WHERE d.cycle_id=$1 AND ` + visible + `
     UNION ALL SELECT 'journey_evidence',e.id::text,1,e.name,'original',e.name,'application/octet-stream',e.uploaded_at,p.name,
         ARRAY(SELECT l.activity FROM rumo.journey_evidence_links l WHERE l.cycle_id=e.cycle_id AND l.evidence_id=e.id ORDER BY l.activity),e.content
         FROM rumo.journey_evidence e JOIN rumo.accounts a ON a.id=e.author_id JOIN rumo.people p ON p.id=a.person_id
@@ -55,21 +56,43 @@ var portableOriginals = `SELECT d.kind,d.id::text,d.version,d.title,f.format,f.n
         FROM rumo.measure_observations o JOIN rumo.accounts a ON a.id=o.author_id JOIN rumo.people p ON p.id=a.person_id WHERE o.cycle_id=$1 AND o.evidence IS NOT NULL
     UNION ALL SELECT 'action_evidence',ra.id::text,ra.revision,ra.evidence_name,'original',ra.evidence_name,'application/octet-stream',ra.completed_at,p.name,ARRAY[]::text[],ra.evidence
         FROM rumo.report_actions ra JOIN rumo.accounts a ON a.id=ra.completed_by JOIN rumo.people p ON p.id=a.person_id WHERE ra.cycle_id=$1 AND ra.evidence IS NOT NULL`
+}
 
-func exportPortableCycle(ctx context.Context, tx pgx.Tx, ac assessmentAccess, z *zip.Writer, total, count *int) (portableCycle, error) {
+func exportPortableCycle(ctx context.Context, tx pgx.Tx, ac assessmentAccess, z *zip.Writer, total, count *int, modules []string) (portableCycle, error) {
 	c := portableCycle{Files: []portableFile{}}
 	var released bool
 	err := tx.QueryRow(ctx, portableCycleSnapshot, ac.org, ac.cycle).Scan(&c.ID, &c.Name, &c.Year, &c.Snapshot, &released)
 	if err != nil {
 		return c, err
 	}
-	if released {
+	available := func(code string) bool { return modules == nil || slices.Contains(modules, code) }
+	assessmentAllowed := available("resultados") && available("inventario")
+	visible := documentVisible
+	if modules != nil {
+		visible = individualDocumentVisible
+		var snapshot map[string]json.RawMessage
+		if err = json.Unmarshal(c.Snapshot, &snapshot); err != nil {
+			return c, err
+		}
+		for module, fields := range map[string][]string{"plano": {"plan", "decisions", "executions"}, "v7monitor": {"targets", "observations", "reviews"}, "ciclo": {"participation"}, "empresa": {"structure"}} {
+			if !available(module) {
+				for _, field := range fields {
+					delete(snapshot, field)
+				}
+			}
+		}
+		c.Snapshot, err = json.Marshal(snapshot)
+		if err != nil {
+			return c, err
+		}
+	}
+	if released && assessmentAllowed {
 		c.Assessment = new(assessmentView)
 		if err = loadAssessmentView(ctx, tx, ac, c.Assessment); err != nil {
 			return c, err
 		}
 	}
-	rows, err := tx.Query(ctx, portableOriginals, ac.cycle)
+	rows, err := tx.Query(ctx, portableOriginals(visible), ac.cycle)
 	if err != nil {
 		return c, err
 	}
@@ -80,6 +103,10 @@ func exportPortableCycle(ctx context.Context, tx pgx.Tx, ac assessmentAccess, z 
 		var data []byte
 		if err = rows.Scan(&f.Kind, &f.ID, &f.Revision, &f.Title, &format, &f.Name, &f.Media, &f.At, &f.Author, &f.Links, &data); err != nil {
 			return c, err
+		}
+		module := map[string]string{"journey_evidence": "v7journey", "committee": "v8dashboard", "execution_evidence": "plano", "monitoring_evidence": "v7monitor"}[f.Kind]
+		if module != "" && !available(module) || f.Kind == "action_evidence" && !assessmentAllowed {
+			continue
 		}
 		*total += len(data)
 		*count++

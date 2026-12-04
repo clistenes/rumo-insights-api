@@ -1,0 +1,12 @@
+services:
+  api:
+    environment:
+      RUMO_PORTABILITY_SIGNING_KEY_FILE: /run/secrets/portability_seed
+    secrets:
+      - portability_seed
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,mode=1777,size=768m
+
+secrets:
+  portability_seed:
+    file: ${RUMO_PORTABILITY_SIGNING_KEY_FILE:?Informe o caminho protegido da identidade de portabilidade}

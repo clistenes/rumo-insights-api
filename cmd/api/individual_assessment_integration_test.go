@@ -141,7 +141,14 @@ func exerciseIndividualAssessment(t *testing.T, db *pgxpool.Pool, router http.Ha
 	t.Run("relatorios_e_devolutiva", func(t *testing.T) {
 		derived = exerciseIndividualReports(t, db, call, issuer, org, strings.TrimSuffix(path, "/assessment"), docs, reviewer, owner, signIn, act.ID)
 	})
+	var historical string
+	if err := db.QueryRow(ctx, `SELECT gen_random_uuid()`).Scan(&historical); err != nil {
+		t.Fatal(err)
+	}
+	verifyWithdrawn := exerciseIndividualPortability(t, router, call, front, root, cycle, derived[0], historical, owner, reviewer)
+
 	release(reviewer, "risk_matrix", false, 204)
+	verifyWithdrawn()
 	for _, id := range derived {
 		call("GET", docs+"/"+id+"/pdf", owner, nil, 404)
 	}

@@ -15,12 +15,16 @@ type accountDesk struct {
 }
 
 func (a individualLogin) accountDesk() accountDesk {
+	return a.accountDeskWithIsolation("")
+}
+
+func (a individualLogin) accountDeskWithIsolation(level pgx.TxIsoLevel) accountDesk {
 	return accountDesk{issuer: a.config.Issuer, run: func(r *http.Request, fn func(pgx.Tx, pgtype.UUID) error) error {
 		cookie, err := r.Cookie(sessionCookie)
 		if err != nil || !validLoginToken(cookie.Value) {
 			return errIndividualSession
 		}
-		return pgx.BeginFunc(r.Context(), a.db, func(tx pgx.Tx) error {
+		return pgx.BeginTxFunc(r.Context(), a.db, pgx.TxOptions{IsoLevel: level}, func(tx pgx.Tx) error {
 			p, err := individualSession(r.Context(), tx, cookie.Value, a.config.Issuer)
 			if errors.Is(err, pgx.ErrNoRows) {
 				return errIndividualSession

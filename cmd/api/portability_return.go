@@ -1,5 +1,3 @@
-//go:build rumo_demo
-
 package main
 
 import (
@@ -30,11 +28,11 @@ type returnCycle struct {
 	Exists    bool   `json:"exists"`
 }
 
-func (api demoAPI) portabilityIssuer(w http.ResponseWriter, r *http.Request) {
+func (api accountDesk) portabilityIssuer(w http.ResponseWriter, r *http.Request) {
 	var key ed25519.PrivateKey
-	err := api.withPortability(w, r, func(tx pgx.Tx, org pgtype.UUID, name string) error {
+	err := api.withPortability(w, r, false, func(tx pgx.Tx, org, actor pgtype.UUID, name string) error {
 		var err error
-		key, err = portabilityKey()
+		key, err = api.portableKey()
 		return err
 	})
 	if err != nil {
@@ -78,14 +76,14 @@ func (port *checkedPackage) processCycles(ctx context.Context, tx pgx.Tx, org pg
 	}
 	return nil
 }
-func (api demoAPI) previewReturn(w http.ResponseWriter, r *http.Request) {
+func (api accountDesk) previewReturn(w http.ResponseWriter, r *http.Request) {
 	api.portableReturn(w, r, false)
 }
-func (api demoAPI) commitReturn(w http.ResponseWriter, r *http.Request) {
+func (api accountDesk) commitReturn(w http.ResponseWriter, r *http.Request) {
 	api.portableReturn(w, r, true)
 }
 
-func (api demoAPI) portableReturn(w http.ResponseWriter, r *http.Request, commit bool) {
+func (api accountDesk) portableReturn(w http.ResponseWriter, r *http.Request, commit bool) {
 	ctx := r.Context()
 	var result portablePreview
 	if commit && result.ID.Scan(chi.URLParam(r, "previewID")) != nil {
@@ -96,7 +94,7 @@ func (api demoAPI) portableReturn(w http.ResponseWriter, r *http.Request, commit
 	controller := http.NewResponseController(w)
 	_ = controller.SetReadDeadline(time.Now().Add(5 * time.Minute))
 	_ = controller.SetWriteDeadline(time.Now().Add(6 * time.Minute))
-	err := api.withPortability(w, r, func(tx pgx.Tx, org pgtype.UUID, name string) error {
+	err := api.withPortability(w, r, true, func(tx pgx.Tx, org, actor pgtype.UUID, name string) error {
 		if r.Header.Get("Content-Type") != "application/zip" {
 			return cycleError("Envie o ZIP de portabilidade.")
 		}
@@ -104,7 +102,7 @@ func (api demoAPI) portableReturn(w http.ResponseWriter, r *http.Request, commit
 		var already bool
 		if commit {
 			err := tx.QueryRow(ctx, `SELECT manifest_sha256,committed_at IS NOT NULL,COALESCE(inserted,0),COALESCE(skipped,0) FROM rumo.portability_previews
-                WHERE id=$1 AND organization_id=$2 AND actor_id=$3 AND expires_at>statement_timestamp() FOR UPDATE`, result.ID, org, actorID(r)).Scan(&expected, &already, &result.Added, &result.Skipped)
+                WHERE id=$1 AND organization_id=$2 AND actor_id=$3 AND expires_at>statement_timestamp() FOR UPDATE`, result.ID, org, actor).Scan(&expected, &already, &result.Added, &result.Skipped)
 			if err != nil {
 				return err
 			}
@@ -123,7 +121,7 @@ func (api demoAPI) portableReturn(w http.ResponseWriter, r *http.Request, commit
 			}
 			return err
 		}
-		port, err := verifyPortableFile(file, size, org)
+		port, err := api.verifyPortableFile(file, size, org)
 		if err != nil {
 			return err
 		}
@@ -134,7 +132,7 @@ func (api demoAPI) portableReturn(w http.ResponseWriter, r *http.Request, commit
 			return nil
 		}
 		if !commit {
-			err = tx.QueryRow(ctx, `INSERT INTO rumo.portability_previews(organization_id,actor_id,manifest_sha256) VALUES($1,$2,$3) RETURNING id`, org, actorID(r), port.hash).Scan(&result.ID)
+			err = tx.QueryRow(ctx, `INSERT INTO rumo.portability_previews(organization_id,actor_id,manifest_sha256) VALUES($1,$2,$3) RETURNING id`, org, actor, port.hash).Scan(&result.ID)
 			if err != nil {
 				return err
 			}
@@ -150,7 +148,7 @@ func (api demoAPI) portableReturn(w http.ResponseWriter, r *http.Request, commit
 			}
 			event = "portability.return_completed"
 		}
-		return portabilityEvent(ctx, tx, org, actorID(r), result.ID, event, result.Added+result.Skipped)
+		return portabilityEvent(ctx, tx, org, actor, result.ID, event, result.Added+result.Skipped)
 	})
 	if err != nil {
 		var pg *pgconn.PgError
@@ -165,13 +163,16 @@ func (api demoAPI) portableReturn(w http.ResponseWriter, r *http.Request, commit
 
 // A live cycle always uses the current release rules. Archived projections
 // appear only while there is no corresponding live cycle for this tenant.
-const restoredScope = ` FROM rumo.restored_cycles h WHERE h.organization_id=$1 AND NOT EXISTS(
-    SELECT FROM rumo.cycles live WHERE live.id=h.source_cycle_id AND live.organization_id=h.organization_id)`
+func restoredScope(issuer, demo string) string {
+	return ` FROM rumo.restored_cycles h WHERE h.organization_id=$1 AND NOT EXISTS(
+    SELECT FROM rumo.cycles live WHERE live.id=h.source_cycle_id AND live.organization_id=h.organization_id) AND (` + demo + ` OR EXISTS(SELECT FROM rumo.portability_previews preview JOIN rumo.accounts a ON a.id=preview.actor_id
+        WHERE preview.id=h.preview_id AND a.identity_issuer=` + issuer + `))`
+}
 
-func (api demoAPI) restoredHistory(w http.ResponseWriter, r *http.Request) {
+func (api accountDesk) restoredHistory(w http.ResponseWriter, r *http.Request) {
 	var result json.RawMessage
-	err := api.withPortability(w, r, func(tx pgx.Tx, org pgtype.UUID, name string) error {
-		return tx.QueryRow(r.Context(), `SELECT COALESCE(jsonb_agg(jsonb_build_object('id',id,'source',source_cycle_id,'name',snapshot->>'name','year',snapshot->'year') ORDER BY snapshot->>'year' DESC,id),'[]')`+restoredScope, org).Scan(&result)
+	err := api.withPortability(w, r, false, func(tx pgx.Tx, org, actor pgtype.UUID, name string) error {
+		return tx.QueryRow(r.Context(), `SELECT COALESCE(jsonb_agg(jsonb_build_object('id',id,'source',source_cycle_id,'name',snapshot->>'name','year',snapshot->'year') ORDER BY snapshot->>'year' DESC,id),'[]')`+restoredScope("$2", "$3"), org, api.issuer, api.demo).Scan(&result)
 	})
 	if err != nil {
 		assessmentFailure(w, err)
@@ -179,16 +180,16 @@ func (api demoAPI) restoredHistory(w http.ResponseWriter, r *http.Request) {
 	}
 	writeOne(w, 200, result, nil)
 }
-func (api demoAPI) restoredCycle(w http.ResponseWriter, r *http.Request) {
+func (api accountDesk) restoredCycle(w http.ResponseWriter, r *http.Request) {
 	var id pgtype.UUID
 	if id.Scan(chi.URLParam(r, "restoredID")) != nil {
 		http.Error(w, "Ciclo inválido.", 400)
 		return
 	}
 	var result json.RawMessage
-	err := api.withPortability(w, r, func(tx pgx.Tx, org pgtype.UUID, name string) error {
+	err := api.withPortability(w, r, false, func(tx pgx.Tx, org, actor pgtype.UUID, name string) error {
 		return tx.QueryRow(r.Context(), `SELECT jsonb_build_object('cycle',snapshot,'originals',
-            (SELECT COALESCE(jsonb_object_agg(entry,id),'{}') FROM rumo.restored_originals f WHERE f.restored_cycle_id=h.id AND f.organization_id=h.organization_id))`+restoredScope+` AND h.id=$2`, org, id).Scan(&result)
+            (SELECT COALESCE(jsonb_object_agg(entry,id),'{}') FROM rumo.restored_originals f WHERE f.restored_cycle_id=h.id AND f.organization_id=h.organization_id))`+restoredScope("$3", "$4")+` AND h.id=$2`, org, id, api.issuer, api.demo).Scan(&result)
 	})
 	if err != nil {
 		assessmentFailure(w, err)
@@ -196,7 +197,7 @@ func (api demoAPI) restoredCycle(w http.ResponseWriter, r *http.Request) {
 	}
 	writeOne(w, 200, result, nil)
 }
-func (api demoAPI) restoredOriginal(w http.ResponseWriter, r *http.Request) {
+func (api accountDesk) restoredOriginal(w http.ResponseWriter, r *http.Request) {
 	var id, fileID pgtype.UUID
 	if id.Scan(chi.URLParam(r, "restoredID")) != nil || fileID.Scan(chi.URLParam(r, "originalID")) != nil {
 		http.Error(w, "Original inválido.", 400)
@@ -204,8 +205,8 @@ func (api demoAPI) restoredOriginal(w http.ResponseWriter, r *http.Request) {
 	}
 	var filename string
 	var data []byte
-	err := api.withPortability(w, r, func(tx pgx.Tx, org pgtype.UUID, name string) error {
-		return tx.QueryRow(r.Context(), `SELECT name,content FROM rumo.restored_originals WHERE id=$3 AND organization_id=$1 AND restored_cycle_id IN (SELECT h.id`+restoredScope+` AND h.id=$2)`, org, id, fileID).Scan(&filename, &data)
+	err := api.withPortability(w, r, false, func(tx pgx.Tx, org, actor pgtype.UUID, name string) error {
+		return tx.QueryRow(r.Context(), `SELECT name,content FROM rumo.restored_originals WHERE id=$3 AND organization_id=$1 AND restored_cycle_id IN (SELECT h.id`+restoredScope("$4", "$5")+` AND h.id=$2)`, org, id, fileID, api.issuer, api.demo).Scan(&filename, &data)
 	})
 	if err != nil {
 		assessmentFailure(w, err)

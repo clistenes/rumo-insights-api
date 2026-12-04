@@ -1,4 +1,4 @@
-# Portabilidade da empresa no ambiente de desenvolvimento
+# Portabilidade da empresa
 
 Na área da administradora da empresa, **Exportar documentação e histórico** prepara o download para os ciclos oficiais selecionados. A mesma conta tem 15 minutos para abrir o pedido. Cada download consulta as permissões e as liberações vigentes. Um novo download pode refletir uma alteração feita após o anterior. A trilha registra quem pediu e quem obteve autorização para baixar.
 
@@ -18,6 +18,8 @@ O ZIP contém `manifesto.json` em UTF-8 e `assinatura.ed25519`, assinatura biná
 A demonstração aceita até 24 mil originais, 240 MiB de conteúdo total e 12 MiB de manifesto por pacote. Os arquivos originais são armazenados e baixados como anexos. Conecte a varredura antimalware do ambiente de destino antes do uso com documentos reais. O ZIP contém dados empresariais legíveis. Na produção, usar transporte autenticado por TLS e armazenamento e entrega criptografados segundo as condições contratadas.
 
 ## Retorno em outra instalação
+
+No acesso individual, a administração usa as rotas de portabilidade sob `/auth/organizations/{id}/portability`. Para habilitar a emissão na instalação privada, combine `compose.portability.yml` com os arquivos de produção e de login. Aponte `RUMO_PORTABILITY_SIGNING_KEY_FILE` para a semente Ed25519 binária de 32 bytes da instalação, legível pelo usuário do contêiner. O Compose monta esse segredo para leitura e reserva espaço temporário para processar os pacotes. Preserve uma cópia protegida da identidade fora da máquina. Para aceitar arquivos de uma instalação anterior, monte também o diretório de chaves públicas confiáveis no contêiner e indique o caminho interno em `RUMO_PORTABILITY_TRUST_DIR`.
 
 A empresa de destino usa o mesmo identificador organizacional. O emissor expõe sua **chave pública** em `GET /v1/organizations/{id}/portability/issuer` para a administração da empresa. Para confiar em uma instalação anterior, confira a impressão digital por um canal administrativo independente. Disponibilize os 32 bytes da chave pública como `<impressão-digital>.pub` em um diretório somente leitura e configure `RUMO_PORTABILITY_TRUST_DIR` na API de destino. A demonstração mantém a identidade privada da instalação em um volume Docker dedicado. A recuperação desse volume e a custódia das chaves de produção exigem cópia protegida própria.
 

@@ -1,5 +1,3 @@
-//go:build rumo_demo
-
 package main
 
 import (
@@ -12,7 +10,15 @@ import (
 
 // Competing processes publish only a fully written key. The development volume
 // persists independently of container replacement and of customer archives.
-func portabilityKey() (ed25519.PrivateKey, error) {
+func (api accountDesk) portableKey() (ed25519.PrivateKey, error) {
+	if !api.demo {
+		path := os.Getenv("RUMO_PORTABILITY_SIGNING_KEY_FILE")
+		if path == "" {
+			return nil, errors.New("identidade de portabilidade individual não configurada")
+		}
+		return readPortabilityKey(path)
+	}
+
 	dir := os.Getenv("RUMO_PORTABILITY_KEY_DIR")
 	if dir == "" {
 		return nil, errors.New("diretório da identidade de portabilidade ausente")

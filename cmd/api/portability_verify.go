@@ -1,5 +1,3 @@
-//go:build rumo_demo
-
 package main
 
 import (
@@ -31,14 +29,14 @@ const maxZipSize = portableMaxBytes + portableMaxManifest + (16 << 20)
 
 // Only local managed identities are trusted. A successor installation can pin a
 // previous issuer's public key independently, without receiving its signing seed.
-func trustedPortableKey(id string) (ed25519.PublicKey, error) {
+func (api accountDesk) trustedPortableKey(id string) (ed25519.PublicKey, error) {
 	if len(id) != 64 {
 		return nil, invalidBundle
 	}
 	if _, err := hex.DecodeString(id); err != nil {
 		return nil, invalidBundle
 	}
-	key, err := portabilityKey()
+	key, err := api.portableKey()
 	if err != nil {
 		return nil, err
 	}
@@ -79,7 +77,7 @@ func readPortableEntry(f *zip.File, limit int) ([]byte, error) {
 	return data, nil
 }
 
-func verifyPortableFile(file *os.File, size int64, org pgtype.UUID) (*checkedPackage, error) {
+func (api accountDesk) verifyPortableFile(file *os.File, size int64, org pgtype.UUID) (*checkedPackage, error) {
 	// Our bounded schema-1 export uses a single disk, classic end record and no comment.
 	var end [22]byte
 	if size < 22 || size > maxZipSize {
@@ -124,7 +122,7 @@ func verifyPortableFile(file *os.File, size int64, org pgtype.UUID) (*checkedPac
 	if json.Unmarshal(data, &header) != nil {
 		return nil, invalidBundle
 	}
-	pub, err := trustedPortableKey(header.KeyID)
+	pub, err := api.trustedPortableKey(header.KeyID)
 	if err != nil {
 		return nil, err
 	}

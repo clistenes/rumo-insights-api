@@ -146,6 +146,7 @@ func configureLogin(ctx context.Context, r chi.Router, db *pgxpool.Pool, c login
 		portfolio.partnerRoutes(r)
 		portfolio.transferRoutes(r)
 		portfolio.commercialRoutes(r)
+		login.accountDeskWithIsolation(pgx.RepeatableRead).portabilityRoutes(r)
 		portfolio.offerRoutes(r)
 		portfolio.cycleRequestRoutes(r)
 		r.Get("/commercial/organizations", portfolio.directCompanies)
