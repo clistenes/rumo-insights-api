@@ -80,7 +80,11 @@ func (a individualLogin) cycleDraft(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodGet {
 			return tx.QueryRow(ctx, `SELECT jsonb_build_object('instruments',COALESCE((SELECT jsonb_agg(jsonb_build_object('id',v.id,'version',v.version,'at',e.published_at)
     ORDER BY e.published_at DESC,e.id)`+releasedNativeVersion+`),'[]'),'sectors',COALESCE((SELECT jsonb_agg(jsonb_build_object('id',s.id,'name',s.name)
-    ORDER BY s.name,s.id) FROM rumo.sectors s WHERE s.organization_id=$3 AND s.archived_at IS NULL),'[]'))`, a.config.Issuer, pkg.Digest, org).Scan(&data)
+    ORDER BY s.name,s.id) FROM rumo.sectors s WHERE s.organization_id=$3 AND s.archived_at IS NULL),'[]'),
+    'activeCycles',COALESCE((SELECT jsonb_agg(jsonb_build_object('id',c.id,'name',c.name,'start',COALESCE(c.opened_at,c.scheduled_start_at,c.created_at),'deadline',c.response_deadline_at,
+        'sectors',ARRAY(SELECT cs.sector_id FROM rumo.cycle_sectors cs WHERE cs.cycle_id=c.id ORDER BY cs.sector_id)) ORDER BY c.response_deadline_at,c.id)
+        FROM rumo.cycles c WHERE c.organization_id=$3 AND c.mode='official' AND c.status<>'closed' AND c.response_deadline_at>statement_timestamp()
+            AND `+nativeCycleInIssuer("$1")+`),'[]'))`, a.config.Issuer, pkg.Digest, org).Scan(&data)
 		}
 		ac := assessmentAccess{org: org, cycle: in.ID, actor: profile.Account, client: true}
 		return createIndividualCycle(ctx, tx, ac, in, questions, a.config.Issuer, pkg.Digest)

@@ -42,6 +42,24 @@ func exerciseIndividualEditions(t *testing.T, db *pgxpool.Pool, call func(string
 	call("POST", desk, admin, publication, 204)
 	call("POST", desk, admin, publication, 409)
 	create(next)
+	var preparation struct {
+		ActiveCycles []struct {
+			ID      string
+			Sectors []string
+		}
+	}
+	if err := json.Unmarshal([]byte(call("GET", root+"/cycles/preparation", owner, nil, 200)), &preparation); err != nil {
+		t.Fatal(err)
+	}
+	seen := map[string]bool{}
+	for _, c := range preparation.ActiveCycles {
+		if c.ID == first || c.ID == next {
+			seen[c.ID] = len(c.Sectors) == 1 && c.Sectors[0] == sector
+		}
+	}
+	if !seen[first] || !seen[next] {
+		t.Fatal("ciclos de períodos e setores compartilhados ausentes na preparação")
+	}
 	snapshot := func(id string) (int, []stageText) {
 		var view struct {
 			Edition int

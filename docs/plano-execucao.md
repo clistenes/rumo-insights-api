@@ -265,6 +265,8 @@ No [aceite de edições da Jornada por instalação](../cmd/api/individual_editi
 
 Na [configuração individual da coleta](../cmd/api/individual_collection_integration_test.go), a administração definiu a meta e revisou a pergunta complementar e a mensagem final. O ensaio recusou a gravação em revisão antiga e a edição após a abertura, recuperou a pergunta no questionário oficial e conferiu a abertura no histórico.
 
+A preparação do ciclo avisa quando outro ciclo oficial da empresa abrange o mesmo período e pelo menos um dos setores selecionados. A abrangência de empresa inteira inclui todos os setores. Períodos que apenas se encontram no horário de encerramento podem ser usados em sequência.
+
 ## 3. Empresa, pessoas e coleta
 
 **Cadastro e carteira.** Manter identificadores estáveis para empresa, unidade, setor, função, pessoa e ciclo. Versionar população elegível, abrangência, grupos de exposição opcionais e responsáveis. Avisar sobre sobreposição de grupos ou de ciclos. Contar a pessoa uma vez no agregado sem exigir lista nominal de trabalhadores para responder. Permitir reavaliação localizada e consulta ao histórico após renomeação, desativação ou transferência autorizada.
