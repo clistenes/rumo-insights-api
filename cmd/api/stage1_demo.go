@@ -78,6 +78,7 @@ func mountDemo(ctx context.Context, r chi.Router, db *pgxpool.Pool, frontendOrig
 			api.accountDesk().commercialRoutes(r)
 			api.accountDesk().structureRoutes(r)
 			api.accountDesk().contactRoutes(r)
+			api.accountDeskWithIsolation(pgx.RepeatableRead).directoryRoutes(r)
 			api.accountDesk().noticeRoutes(r)
 			api.accountDesk().monitoringRoutes(r)
 			assessmentHTTP{authorize: api.assessmentAccessFor, demo: true}.reevaluationRoutes(r)
@@ -142,10 +143,6 @@ func mountDemo(ctx context.Context, r chi.Router, db *pgxpool.Pool, frontendOrig
 			r.Get("/organizations/{id}/cycles", api.cycles)
 			r.Post("/organizations/{id}/cycles", api.createCycle)
 			r.Post("/organizations/{id}/cycles/{cycleID}/{action}", api.changeCycle)
-			r.Get("/audit/scopes", api.auditScopes)
-			r.Get("/organizations/{id}/audit", api.auditTimeline)
-			r.Get("/organizations/{id}/audit/export/{format}", api.auditTimeline)
-			r.Get("/directory", api.directory)
 			r.Get("/organizations", api.organizations)
 			r.Post("/organizations", api.createOrganization)
 			r.Get("/organizations/{id}", api.organization)
@@ -213,19 +210,6 @@ func (api demoAPI) authenticate(next http.Handler) http.Handler {
 func actorID(r *http.Request) pgtype.UUID {
 	return r.Context().Value(actorKey{}).(pgtype.UUID)
 }
-
-const visibleOrganization = `
-	o.archived_at IS NULL AND (
-		(EXISTS (SELECT 1 FROM administrator) AND NOT EXISTS (
-			SELECT 1 FROM rumo.portfolio_assignments pa
-			WHERE pa.client_id = o.id AND pa.white_label AND pa.revoked_at IS NULL
-		))
-		OR (o.kind = 'client' AND EXISTS (
-			SELECT 1 FROM grants g WHERE g.organization_id = o.id AND g.role_code IN ('client_admin', 'client_monitor','cycle_reviewer','journey_member','plan_member')
-		))
-		OR (o.kind='client' AND EXISTS (SELECT FROM partner_scope s WHERE s.client_id=o.id))
-	)
-`
 
 type organization struct {
 	ID   string `json:"id"`

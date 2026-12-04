@@ -1,20 +1,34 @@
-//go:build rumo_demo
-
 package main
 
 import (
 	"encoding/json"
+	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"net/http"
 	"strconv"
 	"strings"
 )
+
+const visibleOrganization = `
+	o.archived_at IS NULL AND (
+		(EXISTS (SELECT 1 FROM administrator) AND NOT EXISTS (
+			SELECT 1 FROM rumo.portfolio_assignments pa
+			WHERE pa.client_id = o.id AND pa.white_label AND pa.revoked_at IS NULL
+		))
+		OR (o.kind = 'client' AND EXISTS (
+			SELECT 1 FROM grants g WHERE g.organization_id = o.id AND g.role_code IN ('client_admin', 'client_monitor','cycle_reviewer','journey_member','plan_member')
+		))
+		OR (o.kind='client' AND EXISTS (SELECT FROM partner_scope s WHERE s.client_id=o.id))
+	)
+`
 
 const privatePortfolioClient = `EXISTS(SELECT FROM rumo.portfolio_assignments a WHERE a.client_id=o.id AND a.revoked_at IS NULL AND a.white_label)`
 const directoryVisible = `(` + visibleOrganization + ` OR (o.archived_at IS NULL AND NOT ` + privatePortfolioClient + `
     AND ((` + commercialActor + ` AND o.kind IN ('client','partner')) OR (o.kind='client' AND EXISTS(SELECT FROM grants g
         WHERE g.organization_id=o.id AND g.role_code IN ('support_directory','method_directory'))))))`
 
-func (api demoAPI) directory(w http.ResponseWriter, r *http.Request) {
+func (api accountDesk) directory(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	query := strings.TrimSpace(q.Get("q"))
 	kind := q.Get("kind")
@@ -35,11 +49,12 @@ func (api demoAPI) directory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var result json.RawMessage
-	err = api.db.QueryRow(r.Context(), accessSQL+`, managers AS (
+	err = api.run(r, func(tx pgx.Tx, actor pgtype.UUID) error {
+		return tx.QueryRow(r.Context(), accessSQL+`, managers AS (
         SELECT (EXISTS(SELECT FROM administrator) OR `+commercialActor+`) AS commercial
     ), visible AS MATERIALIZED (
         SELECT o.id,o.name,o.document_number,EXISTS(SELECT FROM rumo.portfolio_assignments a WHERE a.client_id=o.id AND a.revoked_at IS NULL) AS partner
-        FROM rumo.organizations o WHERE o.kind='client' AND ((SELECT commercial FROM managers) OR rumo.contract_access(o.id) NOT IN ('signed_only','expired')) AND `+directoryVisible+`
+        FROM rumo.organizations o WHERE o.kind='client' AND ($9 OR rumo.organization_in_issuer(o.id,$8)) AND ((SELECT commercial FROM managers) OR rumo.contract_access(o.id) NOT IN ('signed_only','expired')) AND `+directoryVisible+`
     ), scoped AS (
         SELECT v.*,EXISTS(SELECT FROM grants WHERE organization_id=v.id AND role_code='client_admin') AS owner,
           EXISTS(SELECT FROM grants WHERE organization_id=v.id AND role_code='cycle_reviewer') AS reviewer,
@@ -54,12 +69,12 @@ func (api demoAPI) directory(w http.ResponseWriter, r *http.Request) {
             CASE WHEN s.owner OR s.direct_commercial THEN COALESCE(term.subscription,false) END AS subscription,
             CASE WHEN s.owner OR s.direct_admin OR s.reviewer OR s.consultant OR s.monitor THEN (
                 SELECT count(*) FROM rumo_survey.submissions t JOIN rumo.cycles cycle ON cycle.id=t.cycle_id
-                WHERE cycle.organization_id=s.id AND cycle.mode='official' AND (s.owner OR s.direct_admin OR s.consultant OR
+                WHERE cycle.organization_id=s.id AND cycle.mode='official' AND ($9 OR EXISTS(SELECT FROM rumo.native_method_editions e WHERE e.published_version=cycle.instrument_version_id AND e.issuer=$8)) AND (s.owner OR s.direct_admin OR s.consultant OR
                     s.reviewer AND cycle.status='closed' OR s.monitor AND EXISTS(SELECT FROM rumo.cycle_monitors m
                         WHERE m.cycle_id=cycle.id AND m.account_id=$1 AND m.revoked_at IS NULL))) END AS completed
         FROM scoped s
         LEFT JOIN LATERAL (SELECT CASE WHEN cy.status='open' AND cy.response_deadline_at<=statement_timestamp() THEN 'expired' ELSE cy.status END AS status,cy.created_at
-            FROM rumo.cycles cy WHERE cy.organization_id=s.id AND cy.mode='official' AND (
+            FROM rumo.cycles cy WHERE cy.organization_id=s.id AND cy.mode='official' AND ($9 OR EXISTS(SELECT FROM rumo.native_method_editions e WHERE e.published_version=cy.instrument_version_id AND e.issuer=$8)) AND (
                 s.owner OR s.consultant OR (SELECT commercial FROM managers) OR
                 EXISTS(SELECT FROM grants g WHERE g.organization_id=s.id AND g.role_code IN ('support_directory','method_directory')) OR
                 EXISTS(SELECT FROM partner_scope WHERE client_id=s.id) OR (s.reviewer AND cy.status='closed') OR
@@ -80,7 +95,7 @@ func (api demoAPI) directory(w http.ResponseWriter, r *http.Request) {
         FROM filtered f
     ), anonymous AS (
         SELECT CASE WHEN (SELECT commercial FROM managers) AND $2='' AND $3 IN ('','partner') AND $4='' THEN
-            (SELECT count(*) FROM rumo.organizations o WHERE o.kind='client' AND o.archived_at IS NULL AND `+privatePortfolioClient+`
+            (SELECT count(*) FROM rumo.organizations o WHERE o.kind='client' AND o.archived_at IS NULL AND ($9 OR rumo.organization_in_issuer(o.id,$8)) AND `+privatePortfolioClient+`
                 AND NOT EXISTS(SELECT FROM visible v WHERE v.id=o.id)) ELSE 0 END AS total
     )
     SELECT jsonb_build_object('total',count(*),'companies',count(*)+(SELECT total FROM anonymous),'protected',(SELECT total FROM anonymous),
@@ -88,6 +103,14 @@ func (api demoAPI) directory(w http.ResponseWriter, r *http.Request) {
         'activeSubscriptions',CASE WHEN (SELECT commercial FROM managers) OR bool_or(owner) THEN count(*) FILTER(WHERE subscription) END,
         'completed',sum(completed),'items',COALESCE(jsonb_agg(jsonb_strip_nulls(jsonb_build_object('id',id,'name',name,'document',document_number,
         'kind',CASE WHEN partner THEN 'partner' ELSE 'direct' END,'state',cycle_status,'plan',plan,'completed',completed,'latest',last_cycle))
-            ORDER BY n) FILTER(WHERE n>$6 AND n<=$7),'[]')) FROM numbered`, actorID(r), query, kind, state, sort, (page-1)*size, page*size).Scan(&result)
+            ORDER BY n) FILTER(WHERE n>$6 AND n<=$7),'[]')) FROM numbered`, actor, query, kind, state, sort, (page-1)*size, page*size, api.issuer, api.demo).Scan(&result)
+	})
 	writeOne(w, 200, result, err)
+}
+
+func (api accountDesk) directoryRoutes(r chi.Router) {
+	r.Get("/audit/scopes", api.auditScopes)
+	r.Get("/organizations/{id}/audit", api.auditTimeline)
+	r.Get("/organizations/{id}/audit/export/{format}", api.auditTimeline)
+	r.Get("/directory", api.directory)
 }

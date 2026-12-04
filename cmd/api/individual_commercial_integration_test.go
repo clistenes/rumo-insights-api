@@ -3,6 +3,7 @@
 package main
 
 import (
+	"encoding/csv"
 	"encoding/json"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"net/http"
@@ -67,6 +68,54 @@ func exerciseIndividualCommercial(t *testing.T, db *pgxpool.Pool, call func(stri
 	}
 	t.Run("avisos_e_destinatarios", func(t *testing.T) {
 		exerciseIndividualNotices(t, db, call, issuer, company, contract, today, finance, signIn)
+	})
+
+	t.Run("diretorio_e_auditoria", func(t *testing.T) {
+		type directoryResult struct {
+			Total, Companies, Protected int
+			Completed                   *int
+			Items                       []struct {
+				ID, Name  string
+				Completed *int
+			}
+		}
+		var dir directoryResult
+		if err := json.Unmarshal([]byte(call("GET", "/auth/directory?size=1&q="+company, finance, nil, 200)), &dir); err != nil || dir.Total != 1 || len(dir.Items) != 1 || dir.Items[0].ID != company || dir.Items[0].Completed != nil || dir.Completed != nil {
+			t.Fatal("cadastro financeiro ou contagem de questionários divergentes")
+		}
+		if foreignList := call("GET", "/auth/directory?q="+foreign, admin, nil, 200); strings.Contains(foreignList, foreign) {
+			t.Fatal("cadastro de outra instalação na busca")
+		}
+		dir = directoryResult{}
+		if err := json.Unmarshal([]byte(call("GET", "/auth/directory?q="+org, owner, nil, 200)), &dir); err != nil || dir.Completed == nil || *dir.Completed != 14 {
+			t.Fatalf("total oficial da empresa divergente: %v %+v", err, dir)
+		}
+		scopes := call("GET", "/auth/audit/scopes", finance, nil, 200)
+		if !strings.Contains(scopes, company) || strings.Contains(scopes, foreign) {
+			t.Fatal("escopos de auditoria divergentes")
+		}
+		path := "/auth/organizations/" + company + "/audit"
+		var timeline struct {
+			Total int
+			Items []auditRecord
+		}
+		filter := "?action=capacity.terms_recorded"
+		if err := json.Unmarshal([]byte(call("GET", path+filter, finance, nil, 200)), &timeline); err != nil || timeline.Total != 2 || !strings.Contains(string(timeline.Items[0].Previous), "10") || !strings.Contains(string(timeline.Items[0].Current), "18") {
+			t.Fatal("revisões do contrato não recuperadas na trilha", err)
+		}
+		csvFile := call("GET", path+"/export/csv"+filter, finance, nil, 200)
+		rows, err := csv.NewReader(strings.NewReader(csvFile)).ReadAll()
+		if err != nil || len(rows) != 3 || rows[1][9] != timeline.Items[0].Key || rows[2][9] != timeline.Items[1].Key {
+			t.Fatal("CSV e consulta divergem")
+		}
+		if !strings.HasPrefix(call("GET", path+"/export/pdf"+filter, finance, nil, 200), "%PDF-") {
+			t.Fatal("PDF inválido")
+		}
+		if strings.Contains(call("GET", "/auth/organizations/"+org+"/audit?action=assessment", finance, nil, 200), "cycle-") {
+			t.Fatal("auditoria financeira mostrou eventos técnicos")
+		}
+		call("GET", path, owner, nil, 404)
+		call("GET", "/auth/organizations/"+foreign+"/audit/export/csv", admin, nil, 404)
 	})
 
 	root := "/auth/organizations/" + org

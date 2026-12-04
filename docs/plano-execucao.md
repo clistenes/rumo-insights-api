@@ -249,6 +249,8 @@ Na [gestão contínua individual](../cmd/api/individual_monitoring_integration_t
 
 No [aceite de avisos individuais](../cmd/api/individual_notices_integration_test.go), um contato sem conta recebeu por SMTP com TLS o aviso contratual da empresa. A administração consultou o aviso nas duas caixas. A fila cancelou a próxima entrega após a retirada da preferência de e-mail. O [aceite de convite](../cmd/api/individual_invitation_integration_test.go) também conferiu que o convite reaproveita o contato cadastrado.
 
+O diretório por conta individual respeita a carteira e sua revogação. O [aceite de diretório e auditoria](../cmd/api/individual_commercial_integration_test.go) conferiu as 14 participações oficiais na visão da empresa, a restrição dos totais para o financeiro e a exportação dos eventos comerciais filtrados em CSV e PDF.
+
 ## 3. Empresa, pessoas e coleta
 
 **Cadastro e carteira.** Manter identificadores estáveis para empresa, unidade, setor, função, pessoa e ciclo. Versionar população elegível, abrangência, grupos de exposição opcionais e responsáveis. Avisar sobre sobreposição de grupos ou de ciclos. Contar a pessoa uma vez no agregado sem exigir lista nominal de trabalhadores para responder. Permitir reavaliação localizada e consulta ao histórico após renomeação, desativação ou transferência autorizada.

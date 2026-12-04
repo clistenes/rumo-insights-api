@@ -52,7 +52,14 @@ func exerciseIndividualPartner(t *testing.T, db *pgxpool.Pool, call func(string,
 	seat := func(mode string, rev int) {
 		call("POST", portfolio+"/"+assignment, manager, map[string]any{"account": id, "mode": mode, "revision": rev, "reason": "Ajuste de teste"}, 204)
 	}
+	if strings.Contains(call("GET", "/auth/directory?q="+org, staff, nil, 200), org) {
+		t.Fatal("empresa de marca própria visível sem atribuição")
+	}
 	seat("directory", 0)
+	card := call("GET", "/auth/directory?q="+org, staff, nil, 200)
+	if !strings.Contains(card, org) || strings.Contains(card, `"completed":14`) {
+		t.Fatal("projeção cadastral incorreta")
+	}
 	if !strings.Contains(call("GET", assigned, staff, nil, 200), org) {
 		t.Fatal("cadastro atribuído ausente")
 	}
@@ -89,6 +96,9 @@ func exerciseIndividualPartner(t *testing.T, db *pgxpool.Pool, call func(string,
 	call("GET", path+"/listening/fieldwork", staff, nil, 404)
 	call("GET", strings.TrimSuffix(path, "/assessment")+"/reports", staff, nil, 404)
 	seat("revoked", 3)
+	if strings.Contains(call("GET", "/auth/directory?q="+org, staff, nil, 200), org) {
+		t.Fatal("a revogação manteve a empresa no diretório")
+	}
 	call("GET", requests, staff, nil, 404)
 	if strings.Contains(call("GET", assigned, staff, nil, 200), org) {
 		t.Fatal("cadastro revogado continua atribuído")
