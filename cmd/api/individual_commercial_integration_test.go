@@ -91,6 +91,47 @@ func exerciseIndividualCommercial(t *testing.T, db *pgxpool.Pool, call func(stri
 		t.Fatal("cliente não recuperou o recebimento")
 	}
 
+	t.Run("proposta_e_catalogo", func(t *testing.T) {
+		var offer, quote, stale string
+		if err := db.QueryRow(ctx, `SELECT gen_random_uuid(),gen_random_uuid(),gen_random_uuid()`).Scan(&offer, &quote, &stale); err != nil {
+			t.Fatal(err)
+		}
+		sellers := "/auth/commercial/sellers"
+		catalog := sellers + "/" + home + "/offers"
+		if !strings.Contains(call("GET", sellers, finance, nil, 200), home) {
+			t.Fatal("vendedor ausente")
+		}
+		call("GET", catalog, owner, nil, 404)
+		item := map[string]any{"id": offer, "revision": 0, "label": "Avaliação de teste", "description": "Entrega de avaliação fictícia", "kind": "evaluation", "unit": "evaluation", "plan": plan.ID, "cents": 5000, "starts": today, "ends": through, "available": true}
+		call("POST", catalog, finance, item, 204)
+		quotes := root + "/quotes"
+		if !strings.Contains(call("GET", quotes, finance, nil, 200), offer) || strings.Contains(call("GET", quotes, owner, nil, 200), offer) {
+			t.Fatal("catálogo fora do perfil comercial")
+		}
+		line := map[string]any{"offer": offer, "revision": 1, "quantity": 2, "cents": 5000, "discount": 1000}
+		proposal := map[string]any{"id": quote, "seller": home, "reference": "Proposta sintética", "valid": through, "lines": []any{line}}
+		call("POST", quotes, owner, proposal, 404)
+		first := call("POST", quotes, finance, proposal, 201)
+		if call("POST", quotes, finance, proposal, 201) != first || !strings.Contains(first, quote) {
+			t.Fatal("proposta duplicada")
+		}
+		item["revision"] = 1
+		item["cents"] = 6500
+		call("POST", catalog, finance, item, 204)
+		proposal["id"] = stale
+		call("POST", quotes, finance, proposal, 409)
+		history := call("GET", quotes, owner, nil, 200)
+		if !strings.Contains(history, quote) || !strings.Contains(history, `"total": 9000`) && !strings.Contains(history, `"total":9000`) || strings.Contains(history, stale) {
+			t.Fatal("preço original da proposta não preservado")
+		}
+		decision := map[string]string{"state": "accepted"}
+		call("POST", quotes+"/"+quote, finance, decision, 404)
+		call("POST", quotes+"/"+quote, owner, decision, 204)
+		call("POST", quotes+"/"+quote, owner, decision, 204)
+		call("POST", quotes+"/"+quote, finance, map[string]string{"state": "withdrawn"}, 409)
+		call("GET", "/auth/organizations/"+foreign+"/quotes", finance, nil, 404)
+	})
+
 	channel := root + "/channel"
 	term := map[string]any{"revision": 0, "enabled": true, "starts": today, "ends": through, "reference": "Contratação fictícia do canal"}
 	call("POST", channel+"/terms", owner, term, 404)

@@ -239,6 +239,8 @@ No [aceite dos contratos individuais](../cmd/api/individual_commercial_integrati
 
 A empresa e a pessoa da consultoria com acesso de edição podem solicitar um novo ciclo e acompanhar o protocolo. O aceite verificou o recebimento pela equipe financeira, a retirada pela parceira e a repetição de ambos os pedidos. Cada instalação consultou apenas os próprios protocolos.
 
+O catálogo e as propostas também estão disponíveis às contas individuais. O ensaio comercial criou uma oferta de R$ 50, apresentou duas unidades com R$ 10 de desconto e alterou o preço do catálogo para R$ 65. A empresa recuperou e aceitou a proposta original por R$ 90. Uma nova proposta baseada na revisão antiga foi recusada.
+
 ## 3. Empresa, pessoas e coleta
 
 **Cadastro e carteira.** Manter identificadores estáveis para empresa, unidade, setor, função, pessoa e ciclo. Versionar população elegível, abrangência, grupos de exposição opcionais e responsáveis. Avisar sobre sobreposição de grupos ou de ciclos. Contar a pessoa uma vez no agregado sem exigir lista nominal de trabalhadores para responder. Permitir reavaliação localizada e consulta ao histórico após renomeação, desativação ou transferência autorizada.
