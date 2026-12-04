@@ -177,6 +177,18 @@ def browse(front, api, driver):
         button("Entrar com minha conta")
         wait_for(lambda: js("return [...document.querySelectorAll('select')].some(el=>el.value==='1.4') && [...document.querySelectorAll('button')].some(el=>el.textContent==='Abrir levantamento preliminar')"),
                  "O aviso não abriu a atividade indicada após o login.")
+        company = js("return fetch(arguments[0]+'/auth/session',{credentials:'include'}).then(r=>r.json()).then(p=>p.grants.find(g=>g.role==='client_admin').organization)", api)
+        cycle = js("return [...document.querySelectorAll('label')].find(e=>e.textContent.startsWith('Ciclo do painel')).querySelector('select').value")
+        for organization, selected, task, warning, action in [
+            (company, cycle, "retirada", "A atividade indicada está indisponível", "Escolher outra atividade"),
+            (company, str(uuid4()), "1.4", "O ciclo indicado está indisponível", "Escolher outro ciclo"),
+            (str(uuid4()), cycle, "1.4", "A empresa indicada está indisponível", "Escolher outra empresa"),
+        ]:
+            js("window.location.hash=arguments[0]", f"empresa/{organization}/jornada/{selected}/{task}")
+            wait_for(lambda: js("return document.body.innerText.includes(arguments[0])", warning), "Aviso de destino indisponível ausente.")
+            if js("return [...document.querySelectorAll('button')].some(e=>e.offsetParent && e.textContent==='Editar andamento ou retomar rascunho')"):
+                raise RuntimeError("Um destino indisponível abriu a edição de outra atividade.")
+            button(action)
         button("Sair deste dispositivo")
         print(f"Firefox, viewport de {width}px: Jornada, rascunho, coleta oficial, reinício para outra pessoa, matriz liberada e link de designação após novo login conferidos.")
     except RuntimeError:
