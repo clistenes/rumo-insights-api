@@ -2,6 +2,12 @@
 
 Base de 30/11/2026. Este plano orienta a construção em um ambiente novo, desde o primeiro ciclo de demonstração até os testes necessários para usar dados reais. Os requisitos vêm do pacote V8.1.12 e das três decisões posteriores sobre relatos, registradas na seção 4. O primeiro resultado a demonstrar é uma empresa fictícia que abre uma coleta, acompanha a adesão, encerra o ciclo, recebe resultados liberados, registra uma medida, comprova uma execução e compartilha a versão autorizada de um documento.
 
+### Ponto de retomada de 4 de dezembro de 2026
+
+A coleta oficial, o retorno à atividade de uma designação e a abertura da matriz liberada estão cobertos no Firefox. O aceite usa dois perfis independentes na mesma máquina. Para continuar o item U1, o próximo percurso local é aplicar e limpar filtros no inventário, abrir uma medida do plano e voltar à evidência do mesmo ciclo usando o teclado. A conferência em aparelhos físicos e a validação com o provedor de identidade da implantação seguem pendentes. [Aceite de navegador](../tests/navegador_individual.py)
+
+O ensaio de recuperação restaurou 1.838 originais, 233 resumos com os PDFs e 49 edições metodológicas com seus manuais e evidências em um PostgreSQL descartável. O teste compara os registros com uma fotografia consistente do banco fictício. [Restauração documental](https://github.com/clistenes/rumo-insights-bd/blob/d980b024846f0d8accf06d67d38fb9120c5e5e65/tests/restauracao_documental.py)
+
 ## 1. Preparar o outro PC e identificar a referência
 
 1. No outro PC, clonar os repositórios em três diretórios irmãos (`api/`, `app/` e `bd/`) e abrir a pasta pai. O plano e a pasta completa `Rumo_Insights_V8_1_12_Desenvolvedor-6/` ficam em `api/docs/`. Incluir ambos no Git da API e usar no outro PC a revisão que contém o pacote e os arquivos Docker.
