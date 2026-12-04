@@ -47,3 +47,23 @@ func (api accountDesk) organization(r *http.Request, org pgtype.UUID, fn func(pg
 		return fn(tx, actor)
 	})
 }
+
+// Serialize client changes with transfers and contract updates before checking current access.
+func (api accountDesk) clientOperation(r *http.Request, org pgtype.UUID, fn func(pgx.Tx, pgtype.UUID) error) error {
+	return api.organization(r, org, func(tx pgx.Tx, actor pgtype.UUID) error {
+		if r.Method != http.MethodGet {
+			var locked pgtype.UUID
+			if err := tx.QueryRow(r.Context(), `SELECT id FROM rumo.organizations WHERE id=$1 AND archived_at IS NULL FOR UPDATE`, org).Scan(&locked); err != nil {
+				return err
+			}
+		}
+		var allowed bool
+		if err := tx.QueryRow(r.Context(), `SELECT rumo.contract_access($1) IN ('active','warning') OR ($2 AND rumo.contract_access($1) IN ('export','read_only'))`, org, r.Method == http.MethodGet).Scan(&allowed); err != nil {
+			return err
+		}
+		if !allowed {
+			return pgx.ErrNoRows
+		}
+		return fn(tx, actor)
+	})
+}

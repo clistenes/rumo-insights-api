@@ -66,6 +66,31 @@ func exerciseIndividualCommercial(t *testing.T, db *pgxpool.Pool, call func(stri
 		t.Fatal("histórico da capacidade divergente")
 	}
 	root := "/auth/organizations/" + org
+	var request, foreignRequest string
+	if err := db.QueryRow(ctx, `INSERT INTO rumo.cycle_requests(client_id,requested_by,id) SELECT $1,a.id,gen_random_uuid() FROM rumo.accounts a JOIN rumo.people p ON p.id=a.person_id WHERE p.organization_id=$1 RETURNING id,gen_random_uuid()`, foreign).Scan(&foreignRequest, &request); err != nil {
+		t.Fatal(err)
+	}
+	requestPath := root + "/cycle-requests"
+	central := "/auth/commercial/cycle-requests"
+	body := map[string]any{"id": request}
+	call("POST", requestPath, finance, body, 404)
+	firstRequest := call("POST", requestPath, owner, body, 202)
+	if !strings.Contains(firstRequest, request) || call("POST", requestPath, owner, body, 202) != firstRequest {
+		t.Fatal("pedido repetido sem protocolo estável")
+	}
+	queue := call("GET", central, finance, nil, 200)
+	if !strings.Contains(queue, request) || strings.Contains(queue, foreignRequest) {
+		t.Fatal("fila comercial incorreta")
+	}
+	call("POST", central+"/"+foreignRequest+"/receive", finance, nil, 404)
+	call("POST", central+"/"+request+"/receive", owner, nil, 404)
+	call("POST", central+"/"+request+"/receive", finance, nil, 204)
+	call("POST", central+"/"+request+"/receive", finance, nil, 204)
+	call("POST", requestPath+"/"+request+"/withdraw", owner, nil, 409)
+	if !strings.Contains(call("GET", requestPath, owner, nil, 200), "received") {
+		t.Fatal("cliente não recuperou o recebimento")
+	}
+
 	channel := root + "/channel"
 	term := map[string]any{"revision": 0, "enabled": true, "starts": today, "ends": through, "reference": "Contratação fictícia do canal"}
 	call("POST", channel+"/terms", owner, term, 404)
@@ -90,6 +115,7 @@ func exerciseIndividualCommercial(t *testing.T, db *pgxpool.Pool, call func(stri
 	}
 	call("GET", cyclePath+"/assessment", owner, nil, 404)
 	call("GET", docs, owner, nil, 404)
+	call("GET", requestPath, owner, nil, 404)
 	residual := call("GET", root+"/signed-documents", owner, nil, 200)
 	if !strings.Contains(residual, signed) || strings.Contains(residual, feedback) {
 		t.Fatal("lista residual de assinados incorreta")

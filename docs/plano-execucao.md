@@ -237,6 +237,8 @@ O [aceite da carteira](../cmd/api/individual_partner_integration_test.go) verifi
 
 No [aceite dos contratos individuais](../cmd/api/individual_commercial_integration_test.go), a equipe financeira consultou clientes diretas, registrou duas revisões de capacidade e repetiu a primeira gravação sem duplicá-la. A empresa configurou o endereço do canal contratado e a própria marca. Um atraso fictício de 16 dias restringiu a conta aos relatórios assinados e publicados. A regularização devolveu o acesso ao ciclo na mesma sessão.
 
+A empresa e a pessoa da consultoria com acesso de edição podem solicitar um novo ciclo e acompanhar o protocolo. O aceite verificou o recebimento pela equipe financeira, a retirada pela parceira e a repetição de ambos os pedidos. Cada instalação consultou apenas os próprios protocolos.
+
 ## 3. Empresa, pessoas e coleta
 
 **Cadastro e carteira.** Manter identificadores estáveis para empresa, unidade, setor, função, pessoa e ciclo. Versionar população elegível, abrangência, grupos de exposição opcionais e responsáveis. Avisar sobre sobreposição de grupos ou de ciclos. Contar a pessoa uma vez no agregado sem exigir lista nominal de trabalhadores para responder. Permitir reavaliação localizada e consulta ao histórico após renomeação, desativação ou transferência autorizada.

@@ -69,7 +69,17 @@ func exerciseIndividualPartner(t *testing.T, db *pgxpool.Pool, call func(string,
 	entry := map[string]any{"sector": "", "hazard": hazard, "revision": 1, "fields": fields}
 	call("POST", path+"/inventory", staff, entry, 404)
 	call("GET", strings.Replace(path, org, other, 1), staff, nil, 404)
+	requests := "/auth/organizations/" + org + "/cycle-requests"
+	call("GET", requests, staff, nil, 404)
 	seat("edit", 2)
+	form := map[string]any{"id": other, "assignment": assignment}
+	call("POST", requests, staff, form, 202)
+	call("POST", requests, staff, form, 202)
+	call("POST", requests+"/"+other+"/withdraw", manager, nil, 204)
+	if !strings.Contains(call("GET", requests, owner, nil, 200), "withdrawn") {
+		t.Fatal("retirada do pedido da carteira ausente")
+	}
+
 	err := json.Unmarshal([]byte(call("GET", path, staff, nil, 200)), &v)
 	if err != nil || !v.PartnerEditor || len(v.Scopes) == 0 || len(v.Scopes[0].Risks) == 0 || len(v.Scopes[0].Indicators) > 0 {
 		t.Fatal("escopo técnico da edição incorreto")
@@ -79,6 +89,7 @@ func exerciseIndividualPartner(t *testing.T, db *pgxpool.Pool, call func(string,
 	call("GET", path+"/listening/fieldwork", staff, nil, 404)
 	call("GET", strings.TrimSuffix(path, "/assessment")+"/reports", staff, nil, 404)
 	seat("revoked", 3)
+	call("GET", requests, staff, nil, 404)
 	if strings.Contains(call("GET", assigned, staff, nil, 200), org) {
 		t.Fatal("cadastro revogado continua atribuído")
 	}
