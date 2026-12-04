@@ -1,5 +1,3 @@
-//go:build rumo_demo
-
 package main
 
 import (
@@ -46,11 +44,11 @@ type pairedComparison struct {
 	CanReview bool               `json:"canReview"`
 }
 
-func (api demoAPI) comparisonCycles(w http.ResponseWriter, r *http.Request) {
+func (api accountDesk) comparisonCycles(w http.ResponseWriter, r *http.Request) {
 	var view json.RawMessage
-	err := api.withMonitoring(w, r, func(tx pgx.Tx, ac assessmentAccess) error {
+	err := api.withMonitoring(w, r, "v8comparar", func(tx pgx.Tx, ac assessmentAccess) error {
 		return tx.QueryRow(r.Context(), `SELECT COALESCE(jsonb_agg(jsonb_build_object('id',id,'name',name,'closed',closed_at)
-            ORDER BY opened_at,id),'[]') FROM rumo.cycles WHERE organization_id=$1 AND mode='official' AND status='closed'`, ac.org).Scan(&view)
+            ORDER BY opened_at,id),'[]') FROM rumo.cycles c WHERE organization_id=$1 AND mode='official' AND status='closed' AND ($3 OR `+nativeCycleInIssuer("$2")+`)`, ac.org, api.issuer, api.demo).Scan(&view)
 	})
 	if err != nil {
 		assessmentFailure(w, err)
@@ -59,10 +57,10 @@ func (api demoAPI) comparisonCycles(w http.ResponseWriter, r *http.Request) {
 	writeOne(w, 200, view, nil)
 }
 
-func comparisonPair(ctx context.Context, tx pgx.Tx, org, left, right pgtype.UUID) ([]pairCycle, error) {
+func (api accountDesk) comparisonPair(ctx context.Context, tx pgx.Tx, org, left, right pgtype.UUID) ([]pairCycle, error) {
 	// Lock in chronological order for both release changes and concurrent context reviews.
-	rows, err := tx.Query(ctx, `SELECT id FROM rumo.cycles WHERE organization_id=$1 AND mode='official' AND status='closed'
-        AND id=ANY($2::uuid[]) ORDER BY opened_at,id FOR UPDATE`, org, []pgtype.UUID{left, right})
+	rows, err := tx.Query(ctx, `SELECT id FROM rumo.cycles c WHERE organization_id=$1 AND mode='official' AND status='closed' AND ($4 OR `+nativeCycleInIssuer("$3")+`)
+        AND id=ANY($2::uuid[]) ORDER BY opened_at,id FOR UPDATE`, org, []pgtype.UUID{left, right}, api.issuer, api.demo)
 	if err != nil {
 		return nil, err
 	}
@@ -90,10 +88,10 @@ func comparisonPair(ctx context.Context, tx pgx.Tx, org, left, right pgtype.UUID
         (SELECT COALESCE(jsonb_agg(s-'eligible' ORDER BY s->>'id'),'[]')::text FROM jsonb_array_elements(c.scope_snapshot->'sectors') s),
         (SELECT COALESCE(jsonb_agg(s->'eligible' ORDER BY s->>'id'),'[]')::text FROM jsonb_array_elements(c.scope_snapshot->'sectors') s),
         c.purpose,(c.scope_snapshot->>'eligible')::int,(c.scope_snapshot->>'matrixSize')::int,
-        EXISTS(SELECT FROM rumo.cycle_releases WHERE cycle_id=c.id AND kind='survey_results' AND revoked_at IS NULL),
-        EXISTS(SELECT FROM rumo.cycle_releases WHERE cycle_id=c.id AND kind='risk_matrix' AND revoked_at IS NULL),
+        EXISTS(SELECT FROM rumo.cycle_releases WHERE cycle_id=c.id AND kind='survey_results' AND revoked_at IS NULL) AND ($3 OR EXISTS(SELECT FROM rumo.company_menu(c.organization_id,`+publishedMenu+`) WHERE code='resultados' AND available)),
+        EXISTS(SELECT FROM rumo.cycle_releases WHERE cycle_id=c.id AND kind='risk_matrix' AND revoked_at IS NULL) AND ($3 OR EXISTS(SELECT FROM rumo.company_menu(c.organization_id,`+publishedMenu+`) WHERE code='inventario' AND available)),
         COALESCE(a.result,'{}') FROM rumo.cycles c LEFT JOIN rumo.cycle_assessments a ON a.cycle_id=c.id
-        WHERE c.organization_id=$1 AND c.id=ANY($2::uuid[]) ORDER BY c.opened_at,c.id`, org, ids)
+        WHERE c.organization_id=$1 AND c.id=ANY($2::uuid[]) ORDER BY c.opened_at,c.id`, org, ids, api.demo)
 	if err != nil {
 		return nil, err
 	}
@@ -132,7 +130,7 @@ func metricsBetween(a, b pairCycle) []comparisonMetric {
 	}
 	return result
 }
-func (api demoAPI) compareCycles(w http.ResponseWriter, r *http.Request) {
+func (api accountDesk) compareCycles(w http.ResponseWriter, r *http.Request) {
 	var left, right pgtype.UUID
 	if left.Scan(chi.URLParam(r, "baseline")) != nil || right.Scan(chi.URLParam(r, "followup")) != nil || left == right {
 		http.Error(w, "Selecione dois ciclos distintos.", 400)
@@ -155,16 +153,21 @@ func (api demoAPI) compareCycles(w http.ResponseWriter, r *http.Request) {
 	}
 	view := pairedComparison{Reasons: []string{}, Changes: []string{}, Metrics: []comparisonMetric{}}
 	ctx := r.Context()
-	err := api.withMonitoring(w, r, func(tx pgx.Tx, ac assessmentAccess) error {
+	err := api.withMonitoring(w, r, "v8comparar", func(tx pgx.Tx, ac assessmentAccess) error {
 		if write && !ac.reviewer {
 			return pgx.ErrNoRows
 		}
-		pair, err := comparisonPair(ctx, tx, ac.org, left, right)
+		pair, err := api.comparisonPair(ctx, tx, ac.org, left, right)
 		if err != nil {
 			return err
 		}
 		a, b := pair[0], pair[1]
-		view.Baseline, view.Followup, view.CanReview = a.Name, b.Name, ac.reviewer
+		view.Baseline, view.Followup = a.Name, b.Name
+		if ac.reviewer {
+			if err = tx.QueryRow(ctx, `SELECT rumo.contract_access($1) IN ('active','warning')`, ac.org).Scan(&view.CanReview); err != nil {
+				return err
+			}
+		}
 		if a.Method != b.Method || a.Instrument != b.Instrument {
 			view.Reasons = append(view.Reasons, "O instrumento ou as regras de cálculo são diferentes.")
 		}

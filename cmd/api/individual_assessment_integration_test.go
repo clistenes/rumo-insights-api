@@ -13,7 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-func exerciseIndividualAssessment(t *testing.T, db *pgxpool.Pool, router http.Handler, issuer, front, org, cycle, protected string, owner *http.Cookie, signIn func(string, bool, int) *http.Cookie) {
+func exerciseIndividualAssessment(t *testing.T, db *pgxpool.Pool, router http.Handler, issuer, front, org, cycle, protected, follow string, owner *http.Cookie, signIn func(string, bool, int) *http.Cookie) {
 	t.Helper()
 	ctx := t.Context()
 	subject := loginRandom()
@@ -137,6 +137,10 @@ func exerciseIndividualAssessment(t *testing.T, db *pgxpool.Pool, router http.Ha
 			t.Fatalf("anexo %s sem a caracterização", format)
 		}
 	}
+	t.Run("gestao_continua", func(t *testing.T) {
+		exerciseIndividualMonitoring(t, db, call, issuer, root, org, cycle, follow, protected, owner, reviewer, signIn)
+	})
+
 	var derived []string
 	t.Run("relatorios_e_devolutiva", func(t *testing.T) {
 		derived = exerciseIndividualReports(t, db, call, issuer, org, strings.TrimSuffix(path, "/assessment"), docs, reviewer, owner, signIn, act.ID)

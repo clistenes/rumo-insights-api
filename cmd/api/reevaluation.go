@@ -1,5 +1,3 @@
-//go:build rumo_demo
-
 package main
 
 import (
@@ -8,13 +6,14 @@ import (
 	"strings"
 	"time"
 
+	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
 )
 
-func (api demoAPI) reevaluation(w http.ResponseWriter, r *http.Request) {
+func (api assessmentHTTP) reevaluation(w http.ResponseWriter, r *http.Request) {
 	var view json.RawMessage
-	err := api.assessmentAccessFor(w, r, true, func(tx pgx.Tx, ac assessmentAccess) error {
-		return tx.QueryRow(r.Context(), `SELECT jsonb_build_object('edit',$2::bool,'suggested',((c.closed_at AT TIME ZONE 'America/Fortaleza')::date+interval '2 years')::date,
+	err := api.authorize(w, r, true, func(tx pgx.Tx, ac assessmentAccess) error {
+		return tx.QueryRow(r.Context(), `SELECT jsonb_build_object('edit',$2::bool AND rumo.contract_access(c.organization_id) IN ('active','warning'),'suggested',((c.closed_at AT TIME ZONE 'America/Fortaleza')::date+interval '2 years')::date,
             'history',COALESCE((SELECT jsonb_agg(jsonb_build_object('due',r.due_date,'revision',r.revision,'at',r.recorded_at,'author',p.name,'reason',r.reason)
             ORDER BY r.revision DESC) FROM rumo.cycle_reevaluations r JOIN rumo.accounts a ON a.id=r.actor_id JOIN rumo.people p ON p.id=a.person_id
             WHERE r.cycle_id=c.id),'[]')) FROM rumo.cycles c WHERE c.id=$1`, ac.cycle, ac.client || ac.reviewer || ac.partnerEdit).Scan(&view)
@@ -26,7 +25,7 @@ func (api demoAPI) reevaluation(w http.ResponseWriter, r *http.Request) {
 	writeOne(w, 200, view, nil)
 }
 
-func (api demoAPI) setReevaluation(w http.ResponseWriter, r *http.Request) {
+func (api assessmentHTTP) setReevaluation(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Revision    int
 		Due, Reason string
@@ -41,7 +40,7 @@ func (api demoAPI) setReevaluation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	err := api.assessmentAccessFor(w, r, true, func(tx pgx.Tx, ac assessmentAccess) error {
+	err := api.authorize(w, r, true, func(tx pgx.Tx, ac assessmentAccess) error {
 		if !(ac.client || ac.reviewer || ac.partnerEdit) {
 			return pgx.ErrNoRows
 		}
@@ -73,4 +72,9 @@ func (api demoAPI) setReevaluation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(204)
+}
+
+func (api assessmentHTTP) reevaluationRoutes(r chi.Router) {
+	r.Get("/organizations/{id}/cycles/{cycleID}/reevaluation", api.reevaluation)
+	r.Post("/organizations/{id}/cycles/{cycleID}/reevaluation", api.setReevaluation)
 }

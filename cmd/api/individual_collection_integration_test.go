@@ -196,7 +196,7 @@ func exerciseIndividualCollection(t *testing.T, db *pgxpool.Pool, router http.Ha
 		checkDue("draft", 0)
 		survey(declined, "", nil, 404)
 		if _, err := db.Exec(ctx, `INSERT INTO rumo.capacity_terms(contract_id,revision,plan_id,starts_on,ends_on,eligible_limit,registered,overage,reason,author_id)
-            SELECT t.contract_id,t.revision+1,t.plan_id,t.starts_on,t.ends_on,18,18,t.overage,'Ampliação fictícia',$2 FROM rumo.current_capacity_terms t JOIN rumo.capacity_contracts c ON c.id=t.contract_id WHERE c.organization_id=$1`, org, account); err != nil {
+            SELECT t.contract_id,t.revision+1,t.plan_id,t.starts_on,t.ends_on,27,27,t.overage,'Ampliação fictícia',$2 FROM rumo.current_capacity_terms t JOIN rumo.capacity_contracts c ON c.id=t.contract_id WHERE c.organization_id=$1`, org, account); err != nil {
 			t.Fatal(err)
 		}
 		active := schedule()
@@ -228,8 +228,26 @@ func exerciseIndividualCollection(t *testing.T, db *pgxpool.Pool, router http.Ha
 
 		survey(active, "/submissions", form, 204)
 		manage("POST", issue("close"), 200)
+		var follow string
+		if err := db.QueryRow(ctx, `INSERT INTO rumo.cycles(organization_id,instrument_version_id,name,purpose,eligible_count,response_deadline_at,matrix_size,settings,journey_edition)
+            SELECT organization_id,instrument_version_id,'Reavaliação fictícia',purpose,eligible_count,now()+interval '2 days',matrix_size,settings,journey_edition FROM rumo.cycles WHERE id=$1 RETURNING id`, scheduled).Scan(&follow); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.Exec(ctx, `INSERT INTO rumo.cycle_sectors(organization_id,cycle_id,sector_id,eligible_count) SELECT organization_id,$2,sector_id,eligible_count FROM rumo.cycle_sectors WHERE cycle_id=$1`, scheduled, follow); err != nil {
+			t.Fatal(err)
+		}
+		desk = "/auth/organizations/" + org + "/cycles/" + follow + "/commands"
+		next := manage("POST", issue("open"), 200)
+		answers["1A"] = 0
+		delete(form, "open")
+		for range 6 {
+			form["key"] = uuid()
+			survey(next.Token, "/submissions", form, 204)
+		}
+		manage("POST", issue("close"), 200)
+
 		t.Run("revisao_e_liberacoes", func(t *testing.T) {
-			exerciseIndividualAssessment(t, db, router, issuer, front, org, scheduled, cycle, owner, signIn)
+			exerciseIndividualAssessment(t, db, router, issuer, front, org, scheduled, cycle, follow, owner, signIn)
 		})
 	})
 
