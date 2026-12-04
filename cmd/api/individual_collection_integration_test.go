@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -154,4 +155,67 @@ func exerciseIndividualCollection(t *testing.T, db *pgxpool.Pool, router http.Ha
 	if err := db.QueryRow(ctx, `SELECT method_version,(SELECT count(*) FROM rumo_survey.submissions WHERE cycle_id=$1) FROM rumo.cycle_assessments WHERE cycle_id=$1`, cycle).Scan(&method, &completed); err != nil || method != nativeMethodVersion || completed != 1 {
 		t.Fatal("encerramento perdeu a versão ou contou a retentativa")
 	}
+	t.Run("agendamento_persistido", func(t *testing.T) {
+		var scheduled, issuer string
+		if err := db.QueryRow(ctx, `INSERT INTO rumo.cycles(organization_id,instrument_version_id,name,purpose,eligible_count,response_deadline_at,matrix_size,settings,journey_edition)
+            SELECT organization_id,instrument_version_id,'Agendamento de teste',purpose,eligible_count,response_deadline_at,matrix_size,settings,journey_edition FROM rumo.cycles WHERE id=$1 RETURNING id`, cycle).Scan(&scheduled); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.Exec(ctx, `INSERT INTO rumo.cycle_sectors(organization_id,cycle_id,sector_id,eligible_count) SELECT organization_id,$2,sector_id,eligible_count FROM rumo.cycle_sectors WHERE cycle_id=$1`, cycle, scheduled); err != nil {
+			t.Fatal(err)
+		}
+		if err := db.QueryRow(ctx, `SELECT identity_issuer FROM rumo.accounts WHERE id=$1`, account).Scan(&issuer); err != nil {
+			t.Fatal(err)
+		}
+		desk = "/auth/organizations/" + org + "/cycles/" + scheduled + "/commands"
+		schedule := func() string {
+			cmd := issue("schedule")
+			cmd["time"] = time.Now().Add(time.Minute).UTC()
+			link := manage("POST", cmd, 200)
+			survey(link.Token, "", nil, 404)
+			return link.Token
+		}
+		checkDue := func(wantState string, wantCharges int) {
+			t.Helper()
+			if _, err := db.Exec(ctx, `UPDATE rumo.cycles SET scheduled_start_at=clock_timestamp()-interval '1 minute' WHERE id=$1`, scheduled); err != nil {
+				t.Fatal(err)
+			}
+			scheduler := cycleSchedule{db: db, issuer: issuer}
+			if _, err := scheduler.openNextScheduled(ctx); err != nil {
+				t.Fatal(err)
+			}
+			var state string
+			var debited int
+			if err := db.QueryRow(ctx, `SELECT status,(SELECT COALESCE(sum(debited),0) FROM rumo.capacity_entries WHERE cycle_id=$1) FROM rumo.cycles WHERE id=$1`, scheduled).Scan(&state, &debited); err != nil || state != wantState || debited != wantCharges {
+				t.Fatalf("agendador: estado=%s débito=%d erro=%v", state, debited, err)
+			}
+		}
+		cancelled := schedule()
+		manage("POST", issue("cancel-schedule"), 200)
+		declined := schedule()
+		checkDue("draft", 0)
+		survey(declined, "", nil, 404)
+		if _, err := db.Exec(ctx, `INSERT INTO rumo.capacity_terms(contract_id,revision,plan_id,starts_on,ends_on,eligible_limit,registered,overage,reason,author_id)
+            SELECT t.contract_id,t.revision+1,t.plan_id,t.starts_on,t.ends_on,18,18,t.overage,'Ampliação fictícia',$2 FROM rumo.current_capacity_terms t JOIN rumo.capacity_contracts c ON c.id=t.contract_id WHERE c.organization_id=$1`, org, account); err != nil {
+			t.Fatal(err)
+		}
+		active := schedule()
+		checkDue("open", 9)
+		survey(cancelled, "", nil, 404)
+		survey(declined, "", nil, 404)
+		survey(active, "", nil, 200)
+		manage("POST", issue("suspend"), 200)
+		// Move the entire opening window into the past while respecting database constraints.
+		if _, err := db.Exec(ctx, `UPDATE rumo.cycles SET scheduled_start_at=now()-interval '3 hours',opened_at=now()-interval '2 hours',response_deadline_at=now()-interval '1 hour' WHERE id=$1`, scheduled); err != nil {
+			t.Fatal(err)
+		}
+		manage("POST", issue("resume"), 409)
+		extend := issue("extend")
+		extend["time"] = time.Now().Add(time.Hour).UTC()
+		manage("POST", extend, 200)
+		manage("POST", issue("resume"), 200)
+		survey(active, "", nil, 200)
+		manage("POST", issue("close"), 200)
+	})
+
 }
