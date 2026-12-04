@@ -3,6 +3,7 @@
 package main
 
 import (
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"io"
@@ -12,6 +13,7 @@ import (
 	"net/mail"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -59,6 +61,26 @@ func exerciseIndividualJourneyMail(t *testing.T, db *pgxpool.Pool, router http.H
 	if found, err := other.deliver(ctx); err != nil || found {
 		t.Fatal("fila de outra instalação", err)
 	}
+	t.Run("empresa_em_atualizacao", func(t *testing.T) {
+		writer, err := db.Begin(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer writer.Rollback(t.Context())
+		if _, err := writer.Exec(t.Context(), `SELECT id FROM rumo.organizations WHERE id=$1 FOR UPDATE`, org); err != nil {
+			t.Fatal(err)
+		}
+		limit, cancelWait := context.WithTimeout(t.Context(), 3*time.Second)
+		defer cancelWait()
+		if found, err := worker.deliver(limit); found || err != nil {
+			t.Fatal("entrega durante atualização da empresa", found, err)
+		}
+		select {
+		case <-received:
+			t.Fatal("SMTP recebeu o resumo antes da reserva da empresa")
+		default:
+		}
+	})
 	deliver(true)
 	var raw string
 	select {

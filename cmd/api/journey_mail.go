@@ -197,10 +197,15 @@ func (api journeyMailWorker) deliver(ctx context.Context) (bool, error) {
 		var org, cycle, id, person, actor, summary pgtype.UUID
 		var activity, address, cycleName string
 		var revision int
+		// Claim the company as well as the cycle before sending. An administrative
+		// write may hold the company while waiting for the cycle; the audit insert
+		// needs a key-share lock on that same company after SMTP has accepted.
 		err := tx.QueryRow(ctx, `SELECT q.organization_id,q.cycle_id,q.id,q.actor_id,q.summary_id,COALESCE(q.activity,''),q.activity_revision,d.person_id,d.address,c.name
             FROM rumo.journey_mail_deliveries d JOIN rumo.journey_mail_requests q ON q.id=d.request_id AND q.cycle_id=d.cycle_id JOIN rumo.cycles c ON c.id=q.cycle_id
+            JOIN rumo.organizations o ON o.id=q.organization_id
             JOIN rumo.accounts source ON source.id=q.actor_id AND source.identity_issuer=$1
-            WHERE d.state='queued' AND d.retry_at<=statement_timestamp() ORDER BY d.retry_at,d.request_id,d.person_id LIMIT 1 FOR UPDATE OF d,c SKIP LOCKED`, api.issuer).
+            WHERE d.state='queued' AND d.retry_at<=statement_timestamp() ORDER BY d.retry_at,d.request_id,d.person_id
+            LIMIT 1 FOR SHARE OF o SKIP LOCKED FOR UPDATE OF d,c SKIP LOCKED`, api.issuer).
 			Scan(&org, &cycle, &id, &actor, &summary, &activity, &revision, &person, &address, &cycleName)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
