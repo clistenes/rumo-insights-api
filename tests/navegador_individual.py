@@ -25,13 +25,18 @@ def available_ports(count):
 
 
 def build(directory, api):
+    compose = ["docker", "compose", "-f", str(ROOT.parent / "app/compose.yml")]
+    subprocess.run([*compose, "build", "frontend"], stdout=sys.stderr, check=True)
     with tempfile.TemporaryFile() as bundle:
-        subprocess.run(["docker", "compose", "-f", str(ROOT.parent / "app/compose.yml"), "run", "--rm", "--no-deps",
+        subprocess.run([*compose, "run", "--rm", "--no-deps",
                         "-e", "NEXT_PUBLIC_RUMO_LOGIN=true", "-e", "NEXT_PUBLIC_API_BASE_URL=" + api,
                         "frontend", "sh", "-c", "npm run build >&2 && tar -C out -cf - ."], stdout=bundle, check=True)
         bundle.seek(0)
         with tarfile.open(fileobj=bundle) as archive:
             archive.extractall(directory / "out", filter="data")
+    for route in ("coleta", "documentos"):
+        if not (directory / "out" / route / "index.html").is_file():
+            raise RuntimeError(f"O build estático não atende /{route}/.")
 
 
 def wait_for(probe, message, timeout=35):
@@ -105,11 +110,39 @@ def browse(front, driver):
         button("Salvar andamento")
         wait_for(lambda: js("return Array.from(document.querySelectorAll('summary')).some(e=>e.textContent==='Histórico da atividade (1)')"),
                  "O histórico não recebeu a revisão.")
+        # Use the public invitation in another tab as a worker on a shared device.
+        js("const d=[...document.querySelectorAll('summary')].find(e=>e.textContent==='Gerenciar coleta');d.parentElement.open=true")
+        button("Iniciar teste do questionário")
+        selector="return document.querySelector('input[readonly][value*=convite]')?.value"
+        test_link=wait_for(lambda:js(selector),"Link de teste ausente.")
+        button("Abrir coleta oficial")
+        official=wait_for(lambda:(value if (value:=js(selector)) and value!=test_link else None),"Link oficial ausente.")
+        desk=request("GET",path+"/window")
+        visitor=request("POST",path+"/window/new",{"type":"tab"})["handle"]
+        request("POST",path+"/window",{"handle":visitor})
+        request("POST",path+"/url",{"url":test_link})
+        wait_for(lambda:js("return document.body.innerText.includes('Convite indisponível')"),"O link de teste continuou ativo.")
+        request("POST",path+"/url",{"url":official})
+        begin=wait_for(lambda:js("return document.querySelector('main form button')?.textContent"),"Termo e início ausentes.")
+        button(begin)
+        for page in range(8):
+            wait_for(lambda:js("return document.querySelectorAll('fieldset legend + label input[type=radio]').length===5"),"Página de itens ausente.")
+            js("for(const f of document.querySelectorAll('fieldset fieldset')){const radios=f.querySelectorAll('input[type=radio]');if(radios.length)radios[1].click();}")
+            js("document.querySelector('form button[type=submit],form button:not([type])').click()")
+        wait_for(lambda:js("return document.querySelector('main h2')?.textContent.includes('abertas')"),"Perguntas abertas ausentes.")
+        js("document.querySelector('form button[type=submit],form button:not([type])').click()")
+        wait_for(lambda:js("return document.querySelector('h1')?.textContent==='Questionário enviado'"),"O envio anônimo falhou.")
+        button("Iniciar para outra pessoa")
+        button(begin)
+        if js("return !!document.querySelector('input:checked') || [...document.querySelectorAll('textarea')].some(e=>e.value)"):
+            raise RuntimeError("O aparelho compartilhado conservou respostas anteriores.")
+        request("DELETE",path+"/window")
+        request("POST",path+"/window",{"handle":desk})
         width = js("return window.innerWidth")
         button("Sair deste dispositivo")
         wait_for(lambda: js("return !document.querySelector('section[aria-label=\"Painel da empresa\"]') && document.body.innerText.includes('Entrar com minha conta')"),
                  "A empresa permaneceu visível após a saída.")
-        print(f"Firefox, viewport de {width}px: login, início, atividade 1.4, registro, retorno ao foco, revisão e saída conferidos.")
+        print(f"Firefox, viewport de {width}px: login, início, atividade 1.4, registro, retorno ao foco, rascunho, coleta oficial e reinício para outra pessoa conferidos.")
     finally:
         request("DELETE", path)
 

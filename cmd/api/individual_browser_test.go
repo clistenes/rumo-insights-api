@@ -50,13 +50,35 @@ func TestBrowserInstallation(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
-	var org string
+	pkg, err := currentNativePackage()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var org, actor, cycle string
 	err = pool.QueryRow(t.Context(), `WITH o AS (INSERT INTO rumo.organizations(kind,name) VALUES('client','Empresa do aceite no navegador') RETURNING id),
         p AS (INSERT INTO rumo.people(organization_id,name) SELECT id,'Administração de teste' FROM o RETURNING id,organization_id),
         a AS (INSERT INTO rumo.accounts(person_id,identity_issuer,identity_subject) SELECT id,$1,$2 FROM p RETURNING id),
         g AS (INSERT INTO rumo.access_grants(account_id,organization_id,role_code) SELECT a.id,p.organization_id,'client_admin' FROM a,p)
-        INSERT INTO rumo.cycles(organization_id,instrument_version_id,name,matrix_size) SELECT o.id,v.id,'Ciclo do navegador',4 FROM o
-            CROSS JOIN LATERAL(SELECT id FROM rumo.instrument_versions ORDER BY id LIMIT 1)v RETURNING organization_id`, provider.URL, subject).Scan(&org)
+        SELECT o.id,a.id,gen_random_uuid() FROM o,a`, provider.URL, subject).Scan(&org, &actor, &cycle)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A separately identified, synthetic edition is confined to this ephemeral test issuer.
+	_, err = pool.Exec(t.Context(), `WITH i AS (INSERT INTO rumo.instruments(code,name) VALUES($1,'Instrumento de teste do navegador') RETURNING id),
+        v AS (INSERT INTO rumo.instrument_versions(instrument_id,version,definition,published_at) SELECT id,$2,$3::jsonb || jsonb_build_object('packageDigest',$4::text),now() FROM i RETURNING id),
+        p AS (INSERT INTO rumo.people(organization_id,name) VALUES($5,'Revisão fictícia do navegador') RETURNING id),
+        a AS (INSERT INTO rumo.accounts(person_id,identity_issuer,identity_subject) SELECT id,$6,$1 FROM p RETURNING id),
+        archive AS (INSERT INTO rumo.native_method_packages(digest,archive) VALUES($4,$7) ON CONFLICT DO NOTHING),
+        edition AS (INSERT INTO rumo.native_method_editions(id,issuer,package_digest,author_id,rights,manual_name,manual,reviewer_id,reviewed_at,review_note,evidence_name,evidence,published_by,published_at,published_version)
+          SELECT gen_random_uuid(),$6,$4,$8,'Instalação de teste','manual.txt',$9,a.id,now(),'Aceite fictício','ensaio.txt',$9,$8,now(),v.id FROM a,v),
+        plan AS (INSERT INTO rumo.commercial_plans(label) VALUES($1) RETURNING id),contract AS (INSERT INTO rumo.capacity_contracts(id,organization_id,reference,basis,created_by)
+          VALUES(gen_random_uuid(),$5,'Aceite navegador','per_opening',$8) RETURNING id),
+        terms AS (INSERT INTO rumo.capacity_terms(contract_id,revision,plan_id,starts_on,ends_on,eligible_limit,registered,overage,reason,author_id)
+          SELECT contract.id,1,plan.id,current_date-1,current_date+7,10,10,'prepurchase','Aceite local',$8 FROM plan,contract)
+        INSERT INTO rumo.cycles(id,organization_id,instrument_version_id,name,matrix_size,response_deadline_at,eligible_count)
+        SELECT $10,$5,v.id,'Ciclo do navegador',4,clock_timestamp()+interval '1 day',10 FROM v`,
+		"browser-"+cycle, nativeMethodVersion, pkg.Questionnaire, pkg.Digest, org, provider.URL, pkg.Archive, actor, []byte("Fictício"), cycle)
+
 	if err != nil {
 		t.Fatal(err)
 	}
