@@ -48,7 +48,12 @@ func exerciseIndividualNotices(t *testing.T, db *pgxpool.Pool, call func(string,
 	}
 	tlsProvider := newLocalProvider(t)
 	mail, received := testEnrollmentMail(t, tlsProvider)
-	worker := noticeWorker{db: db, issuer: issuer, send: mail.send}
+	pool, err := individualPool(ctx, db, issuer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	worker := noticeWorker{db: pool, issuer: issuer, send: mail.send}
 	drain := func() []string {
 		var body []string
 		for range 40 {

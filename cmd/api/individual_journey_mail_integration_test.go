@@ -36,7 +36,12 @@ func exerciseIndividualJourneyMail(t *testing.T, db *pgxpool.Pool, router http.H
 		return w.Body.String()
 	}
 	mailer, received := testEnrollmentMail(t, newLocalProvider(t))
-	worker := journeyMailWorker{db: db, issuer: issuer, frontend: front, send: mailer.sendJourney}
+	pool, err := individualPool(ctx, db, issuer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	worker := journeyMailWorker{db: pool, issuer: issuer, frontend: front, send: mailer.sendJourney}
 	deliver := func(want bool) {
 		t.Helper()
 		if worked, err := worker.deliver(ctx); err != nil || worked != want {

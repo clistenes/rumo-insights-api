@@ -64,6 +64,12 @@ func trustedLoginURL(raw string, origin bool) bool {
 	return err == nil && u.Scheme == "https" && u.Hostname() != "" && u.User == nil && u.Fragment == "" && !u.ForceQuery &&
 		u.RawQuery == "" && (!origin || u.EscapedPath() == "")
 }
+func individualPool(ctx context.Context, db *pgxpool.Pool, issuer string) (*pgxpool.Pool, error) {
+	config := db.Config()
+	config.ConnConfig.RuntimeParams["rumo.identity_issuer"] = issuer
+	return pgxpool.NewWithConfig(ctx, config)
+}
+
 func configureLogin(ctx context.Context, r chi.Router, db *pgxpool.Pool, c loginConfig, client *http.Client) error {
 	if c.Issuer == "" {
 		return nil
@@ -84,9 +90,7 @@ func configureLogin(ctx context.Context, r chi.Router, db *pgxpool.Pool, c login
 	}
 	// Every connection used by this installation, including survey and delivery workers,
 	// resolves the same published menu. Demo requests keep their original pool.
-	config := db.Config()
-	config.ConnConfig.RuntimeParams["rumo.identity_issuer"] = c.Issuer
-	db, err = pgxpool.NewWithConfig(ctx, config)
+	db, err = individualPool(ctx, db, c.Issuer)
 	if err != nil {
 		return err
 	}
