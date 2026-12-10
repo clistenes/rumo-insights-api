@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -75,9 +76,14 @@ func TestBrowserInstallation(t *testing.T) {
         plan AS (INSERT INTO rumo.commercial_plans(label) VALUES($1) RETURNING id),contract AS (INSERT INTO rumo.capacity_contracts(id,organization_id,reference,basis,created_by)
           VALUES(gen_random_uuid(),$5,'Aceite navegador','per_opening',$8) RETURNING id),
         terms AS (INSERT INTO rumo.capacity_terms(contract_id,revision,plan_id,starts_on,ends_on,eligible_limit,registered,overage,reason,author_id)
-          SELECT contract.id,1,plan.id,current_date-1,current_date+7,10,10,'prepurchase','Aceite local',$8 FROM plan,contract)
-        INSERT INTO rumo.cycles(id,organization_id,instrument_version_id,name,matrix_size,response_deadline_at,eligible_count)
-        SELECT $10,$5,v.id,'Ciclo do navegador',4,clock_timestamp()+interval '1 day',10 FROM v`,
+          SELECT contract.id,1,plan.id,current_date-1,current_date+7,17,17,'prepurchase','Aceite local',$8 FROM plan,contract),
+        cycle AS (INSERT INTO rumo.cycles(id,organization_id,instrument_version_id,name,matrix_size,response_deadline_at,eligible_count)
+          SELECT $10,$5,v.id,'Ciclo do navegador',4,clock_timestamp()+interval '1 day',17 FROM v RETURNING id),
+        sectors AS (INSERT INTO rumo.sectors(organization_id,name)
+          SELECT $5,name FROM unnest(ARRAY['Atendimento fictício','Operações fictícias','Arquivo','Compras','Expedição','Projetos','Recepção']) name
+          RETURNING id,name)
+        INSERT INTO rumo.cycle_sectors(organization_id,cycle_id,sector_id,eligible_count)
+          SELECT $5,cycle.id,sectors.id,CASE WHEN sectors.name IN ('Atendimento fictício','Operações fictícias') THEN 6 ELSE 1 END FROM cycle,sectors`,
 		"browser-"+cycle, nativeMethodVersion, pkg.Questionnaire, pkg.Digest, org, provider.URL, pkg.Archive, actor, []byte("Fictício"), cycle)
 
 	if err != nil {
@@ -104,17 +110,37 @@ func TestBrowserInstallation(t *testing.T) {
 		http.Redirect(w, r, front+"/#empresa/"+org+"/jornada/"+cycle+"/1.4", http.StatusSeeOther)
 	})
 	router.Get("/healthz", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusOK) })
-	if err := configureLogin(t.Context(), router, pool, loginConfig{Issuer: provider.URL, ClientID: "rumo-test", Secret: "test-local", API: api, Frontend: front, MFAClasses: []string{"test:two-factors"}}, provider.Client()); err != nil {
+	cfg := loginConfig{Issuer: provider.URL, ClientID: "rumo-test", Secret: "test-local", API: api, Frontend: front, MFAClasses: []string{"test:two-factors"}}
+	var messages <-chan string
+	var inbox *json.Encoder
+	if mailFile := os.Getenv("RUMO_BROWSER_MAILBOX"); mailFile != "" {
+		file, err := os.OpenFile(mailFile, os.O_APPEND|os.O_WRONLY, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer file.Close()
+		inbox = json.NewEncoder(file)
+		cfg.Mail, messages = testEnrollmentMail(t, provider)
+	}
+	if err := configureLogin(t.Context(), router, pool, cfg, provider.Client()); err != nil {
 		t.Fatal(err)
 	}
 	backend.StartTLS()
 	frontend.StartTLS()
 	ticker := time.NewTicker(200 * time.Millisecond)
 	defer ticker.Stop()
-	deadline := time.NewTimer(3 * time.Minute)
+	limit := 5 * time.Minute
+	if os.Getenv("RUMO_BROWSER_IDLE_TEST") == "1" {
+		limit = 35 * time.Minute
+	}
+	deadline := time.NewTimer(limit)
 	defer deadline.Stop()
 	for {
 		select {
+		case message := <-messages:
+			if err := inbox.Encode(message); err != nil {
+				t.Fatal(err)
+			}
 		case <-ticker.C:
 			if _, err := os.Stat(filepath.Join(directory, "finished")); err == nil {
 				return

@@ -2,6 +2,40 @@
 
 Base de 30/11/2026. Este plano orienta a construção em um ambiente novo, desde o primeiro ciclo de demonstração até os testes necessários para usar dados reais. Os requisitos vêm do pacote V8.1.12 e das três decisões posteriores sobre relatos, registradas na seção 4. O primeiro resultado a demonstrar é uma empresa fictícia que abre uma coleta, acompanha a adesão, encerra o ciclo, recebe resultados liberados, registra uma medida, comprova uma execução e compartilha a versão autorizada de um documento.
 
+### Aceite local de 10 de dezembro de 2026
+
+Entre 13h16 e 16h26, no horário de Fortaleza, o ensaio de coleta executou 190 verificações do convite e dos contadores da administração e do RH. Uma resposta do ciclo de teste ficou fora da coleta oficial. A suspensão às 13h50 e o vencimento original às 14h35 impediram novos envios. Após a retomada às 14h10 e a prorrogação às 14h50, repetir submissões preservou a contagem. O novo convite funcionou e o anterior ficou indisponível. Às 16h26, o segundo prazo venceu. O encerramento apurou dez concluídas, dez válidas e zero excluídas para dez elegíveis. O histórico registrou uma abertura, uma suspensão, uma retomada, uma prorrogação, uma substituição do convite e um encerramento.
+
+O painel do RH no Firefox acompanhou essas mudanças sem recarregar a página. Tanto a tela quanto o CSV protegeram as contagens setoriais com duas e com oito participações. Com cinco respostas em cada setor, o painel e o CSV final mostraram os dois grupos e a adesão de 100% da empresa. [Aceite da coleta](../tests/coleta_demo.py) · [Aceite da adesão](../tests/adesao_demo.py)
+
+No Firefox, a administração anexou uma ata à atividade 1.4 da Jornada e vinculou o mesmo original à atividade 1.3. Ao seguir o atalho da ata durante uma edição, cancelar manteve a anotação e o foco no atalho. Confirmar abriu a atividade 1.4 e levou o foco ao seletor. O download pelo teclado reproduziu os bytes do anexo. Na demonstração, o teste voltou à atividade 1.3 com eventos de toque simulados no Firefox. [Percurso de evidências](../tests/navegador_interface.py)
+
+No Firefox, abrir um segundo convite documental na mesma aba passou a mostrar a entrada da segunda pasta. O teste usou dois destinatários fictícios no Mailpit e conferiu o título do documento após cada código. Os comandos Voltar e Avançar do navegador também abriram a entrada do convite correspondente. [Página do visitante](../../app/src/app/documentos/page.js)
+
+Em outro convite de demonstração, a pasta mostrou dois documentos e permitiu baixar um original, cujos bytes foram conferidos. Mantida a página aberta, ambos os documentos saíram da tela na primeira atualização após 30 minutos. Um novo código permitiu entrar de novo. Ao revogar o convite, a administração retirou os documentos da tela do visitante na atualização automática seguinte.
+
+No acesso individual, a página passou a reconhecer o endereço completo enviado por e-mail. A API passou a responder à consulta que o navegador faz à rota de verificação antes de enviar o código entre as origens da interface e da API. Firefox e WebKitGTK para Linux seguiram o link entregue por SMTP local, enviaram o código recebido e exibiram somente o extrato do Plano, com permissão de leitura. [Aceite individual no navegador](acesso-individual.md#aceite-em-navegador)
+
+No ensaio de inatividade em dois perfis do Firefox, o painel da primeira sessão saiu da tela no minuto 31, na atualização seguinte ao vencimento. O segundo perfil seguiu com acesso. Com os dois perfis autenticados novamente, a saída local preservou a outra sessão. A saída global retirou os dois painéis, inclusive após recarregar a página no segundo perfil. [Ensaio de sessões](../tests/navegador_individual.py)
+
+Com a coleta aberta, uma cópia do banco fictício foi restaurada em outro PostgreSQL. Os hashes e a autoria de sete arquivos da Jornada e os 14 vínculos com atividades coincidiram entre a cópia e a origem. A mesma conferência abrangeu 57 originais documentais e 66 migrações. Passaram os 25 testes HTTP de coleta, adesão, Jornada, Plano, apuração, inventário, documentos e convites, além da suíte de acesso individual com o provedor local. [Restauração documental](../../bd/tests/restauracao_documental.py)
+
+### Aceite local de 7 de dezembro de 2026
+
+No Firefox com largura interna de 500 px, a administração abriu a matriz liberada pelo Painel, filtrou o Inventário por setor e usou **Limpar filtros** para recuperar os três recortes divulgáveis. Pelo teclado, abriu uma medida com dez execuções em sete setores e baixou a evidência. Os bytes do arquivo identificaram o ciclo de origem. Duas respostas enviadas por perfis distintos do Firefox e dez envios de preparação produziram 12 participações fictícias, das quais dez entraram no cálculo. [Aceite do navegador](../tests/navegador_individual.py)
+
+A prévia de compartilhamento exibiu somente a versão selecionada para leitura. Tanto Escape quanto **Fechar apresentação** devolveram o foco ao botão de apresentação. Retirar a seleção durante a exibição fechou a prévia e levou o foco à seção de documentos. Pelo teclado, a administração cadastrou um contato sem conta, criou um convite para a equipe do Plano e o revogou. O link desapareceu da tela.
+
+No Firefox e no WebKitGTK 2.52.6 para Linux, a matriz, a medida e a prévia do extrato couberam em quadros de 390 e 1.200 px de largura. Nos dois navegadores, foi possível abrir a medida e a prévia pelo teclado. Cada uma das dez execuções mostrou o setor, a pessoa responsável, o prazo, a situação e o estado da evidência. A conferência de toque em iPhone físico e a integração com o provedor de identidade da implantação seguem pendentes.
+
+Em um ensaio de 30 minutos reais, a Jornada ficou aberta em dois perfis independentes do Firefox. O segundo perfil entrou vinte minutos depois do primeiro. Ambos ainda exibiam a empresa no minuto 29. Ao vencer a primeira sessão, a atualização automática retirou o painel e mostrou a opção de entrar. A segunda sessão continuou com acesso. [Roteiro de inatividade](acesso-individual.md#aceite-em-navegador)
+
+Na coleta prolongada, o convite agendado estava indisponível antes da abertura. Entre 11h08 e 16h47, no horário de Fortaleza, 338 verificações confirmaram a disponibilidade da API e do convite, além da contagem de participações no painel. Seis respostas fictícias foram enviadas ao longo do período, cada uma com uma retentativa com a mesma chave. Às 16h47, o convite venceu e a API recusou um novo envio. Após o encerramento, a apuração registrou seis elegíveis, seis concluídas, seis válidas e zero excluídas.
+
+Em uma instalação Docker temporária, os 61 testes HTTP da demonstração passaram com as seis cargas fictícias. O aceite de acesso individual passou com o provedor OIDC local. A restauração em outro PostgreSQL conferiu 121 arquivos originais, 83 documentos e as 66 migrações da cópia. O retorno por portabilidade também recuperou o PDF e a apuração do ciclo. [Restauração documental](../../bd/tests/restauracao_documental.py) · [Retorno por portabilidade](../tests/retorno_isolado.py)
+
+O Writer repetiu os quatro cabeçalhos do inventário nas 15 páginas A4 horizontais, e o Calc renderizou a planilha em seis páginas. O Impress abriu os 13 slides da devolutiva fictícia. A apresentação renderizada incluiu a medida escolhida e a mensagem de confidencialidade. [Aceite documental](../tests/documentos_demo.py) · [Aceite da devolutiva](../tests/devolutiva_demo.py)
+
 ### Ponto de retomada de 4 de dezembro de 2026
 
 A coleta oficial, o retorno à atividade de uma designação e a abertura da matriz liberada estão cobertos no Firefox. O aceite usa dois perfis independentes na mesma máquina. Para continuar o item U1, o próximo percurso local é aplicar e limpar filtros no inventário, abrir uma medida do plano e voltar à evidência do mesmo ciclo usando o teclado. A conferência em aparelhos físicos e a validação com o provedor de identidade da implantação seguem pendentes. [Aceite de navegador](../tests/navegador_individual.py)

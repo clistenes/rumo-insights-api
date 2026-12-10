@@ -39,4 +39,8 @@ O link recebido abre a página de documentos. O visitante solicita um código, r
 
 ## Aceite em navegador
 
-A partir de `api/`, com o PostgreSQL de desenvolvimento migrado, as imagens Compose de desenvolvimento, Firefox e geckodriver instalados, execute `python3 -B tests/navegador_individual.py`. O teste compila a aplicação estática, usa portas locais temporárias e uma conta fictícia para conferir login, Jornada, levantamento preliminar e saída. O emissor TLS e a chave de teste duram apenas durante o aceite.
+A partir de `api/`, com o PostgreSQL de desenvolvimento migrado, as imagens Compose de desenvolvimento, Firefox e geckodriver instalados, execute `python3 -B tests/navegador_individual.py`. O teste compila a aplicação estática e abre portas locais temporárias. Ele percorre login, Jornada, coleta e retorno por designação. Na Jornada, anexa uma ata, vincula o original a outra atividade e segue o atalho pelo teclado. Confere também a edição ao cancelar a navegação, o foco ao confirmar a troca e os bytes do download. O percurso inclui filtros do inventário, execuções do Plano, prévia de documentos e contatos. O emissor TLS e a chave de teste duram apenas durante o aceite.
+
+Para conferir a pasta externa, o mesmo teste envia um convite e um código a uma caixa SMTP temporária dentro da instalação fictícia. O navegador segue o endereço recebido, digita o código e abre o Plano selecionado para leitura. O teste também percorre os comandos Voltar e Avançar na mesma aba.
+
+Para conferir o prazo real da sessão, execute `python3 -B tests/navegador_individual.py --inatividade`. O primeiro perfil fica com a Jornada aberta. Um segundo perfil entra vinte minutos depois. O teste confere os dois painéis antes do vencimento e aguarda a interface retirar o painel da primeira sessão. Em seguida, verifica os comandos **Sair deste dispositivo** e **Sair de todos os dispositivos** em dois perfis autenticados. Reserve cerca de 35 minutos para o ensaio.

@@ -72,6 +72,10 @@ func exerciseDocumentGuest(t *testing.T, db *pgxpool.Pool, cfg loginConfig, prov
 		t.Fatalf("fila repetida: %v", err)
 	}
 	visit := "/auth/guests/" + id
+	preflight := request(guest, http.MethodOptions, visit+"/verify", nil, nil, http.StatusNoContent)
+	if preflight.Header().Get("Access-Control-Allow-Origin") != cfg.Frontend || preflight.Header().Get("Access-Control-Allow-Credentials") != "true" {
+		t.Fatal("a origem da interface não recebeu a confirmação para enviar o código")
+	}
 	authorize := func() *http.Cookie {
 		t.Helper()
 		request(guest, "POST", visit+"/code", nil, nil, 204)

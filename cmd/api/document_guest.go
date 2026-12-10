@@ -15,6 +15,9 @@ import (
 const guestCookie = "__Host-rumo-document"
 
 func (a individualLogin) documentGuestRoutes(r chi.Router) {
+	r.Options("/{inviteID}/verify", func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	})
 	r.Post("/{inviteID}/code", a.documentGuest("code"))
 	r.Post("/{inviteID}/verify", a.documentGuest("verify"))
 	r.Post("/{inviteID}/logout", a.documentGuest("logout"))

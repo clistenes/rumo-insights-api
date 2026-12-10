@@ -1,4 +1,5 @@
 """Exercita o build estático, a autenticação e a Jornada no Firefox local com dados fictícios."""
+import argparse
 import json
 import socket
 import ssl
@@ -9,13 +10,17 @@ import tempfile
 import time
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
-from urllib.error import HTTPError, URLError
+from urllib.error import HTTPError
 from urllib.parse import parse_qs, urlsplit
 from urllib.request import Request, urlopen
 from uuid import uuid4
 
+from navegador_interface import (
+    ELEMENT, Keyboard, check_company_contacts, check_document_preview, check_inventory_and_plan, check_journey_evidence,
+    check_responsive_layout, check_visitor_navigation, invite_visitor, wait_for,
+)
+
 ROOT = Path(__file__).resolve().parents[1]
-ELEMENT = "element-6066-11e4-a52e-4f735466cecf"
 
 
 def available_ports(count):
@@ -41,31 +46,22 @@ def build(directory, api):
             raise RuntimeError(f"O build estático não atende /{route}/.")
 
 
-def wait_for(probe, message, timeout=35):
-    end = time.monotonic() + timeout
-    while time.monotonic() < end:
-        try:
-            result = probe()
-            if result:
-                return result
-        except URLError:
-            pass
-        time.sleep(.2)
-    raise RuntimeError(message)
-
-
 def add_synthetic_responses(api, front, invitation):
     token = parse_qs(urlsplit(invitation).fragment)["convite"][0]
     headers = {"Authorization": "Survey " + token, "Origin": front, "Content-Type": "application/json"}
     tls = ssl._create_unverified_context()
     with urlopen(Request(api + "/survey", headers=headers), context=tls, timeout=10) as response:
-        items = json.load(response)["instrument"]["itens"]
+        survey = json.load(response)
+    items = survey["instrument"]["itens"]
     answers = {item["id"]: int(item["id"] == "1A") for item in items}
-    for _ in range(6):
-        body = json.dumps({"key": str(uuid4()), "consent": True, "answers": answers}).encode()
-        with urlopen(Request(api + "/survey/submissions", data=body, headers=headers), context=tls, timeout=10) as response:
-            if response.status != 204:
-                raise RuntimeError("Falha ao preparar a amostra fictícia para a matriz.")
+    for sector in survey["sectors"]:
+        if sector["name"] not in ("Atendimento fictício", "Operações fictícias"):
+            continue
+        for _ in range(5):
+            body = json.dumps({"key": str(uuid4()), "consent": True, "answers": answers, "sectorId": sector["id"]}).encode()
+            with urlopen(Request(api + "/survey/submissions", data=body, headers=headers), context=tls, timeout=10) as response:
+                if response.status != 204:
+                    raise RuntimeError("Falha ao preparar a amostra fictícia para a matriz.")
 
 
 @contextmanager
@@ -79,7 +75,7 @@ def gecko_server(port):
 
 
 @contextmanager
-def firefox_session(driver):
+def firefox_session(driver, downloads=None):
     def request(method, path, data=None):
         body = None if data is None else json.dumps(data).encode()
         req = Request(driver + path, data=body, method=method, headers={"Content-Type": "application/json"})
@@ -91,8 +87,12 @@ def firefox_session(driver):
 
     wait_for(lambda: request("GET", "/status"), "O Firefox não iniciou.")
     print("Firefox iniciando sessão local.",flush=True)
+    options = {"args": ["-headless"]}
+    if downloads:
+        options["prefs"] = {"browser.download.folderList": 2, "browser.download.dir": str(downloads),
+                            "browser.helperApps.neverAsk.saveToDisk": "application/octet-stream,text/plain"}
     session = request("POST", "/session", {"capabilities": {"alwaysMatch": {
-        "browserName": "firefox", "pageLoadStrategy":"eager", "acceptInsecureCerts": True, "moz:firefoxOptions": {"args": ["-headless"]}}}})
+        "browserName": "firefox", "pageLoadStrategy":"eager", "acceptInsecureCerts": True, "moz:firefoxOptions": options}}})
     path = "/session/" + session["sessionId"]
 
     def js(script, *args):
@@ -110,9 +110,25 @@ def firefox_session(driver):
         request("DELETE", path)
 
 
-def complete_questionnaire(js, button):
+def start_questionnaire(js, button, sector):
     begin=wait_for(lambda:js("return document.querySelector('main form button')?.textContent"),"Termo e início ausentes.")
+    if not js("""
+        const select = document.querySelector('main form select');
+        if (!select || select.value) return false;
+        const option = [...select.options].find(o => o.text === arguments[0]);
+        if (!option) return false;
+        select.value = option.value;
+        select.dispatchEvent(new Event('change', {bubbles: true}));
+        return true;
+    """, sector):
+        raise RuntimeError("O seletor de setor não iniciou vazio com os setores da coleta.")
     button(begin)
+    wait_for(lambda:js("return document.querySelectorAll('fieldset legend + label input[type=radio]').length===5"),
+             "Os itens da primeira página não apareceram.")
+
+
+def complete_questionnaire(js, button, sector):
+    start_questionnaire(js, button, sector)
     for page in range(8):
         wait_for(lambda:js("return document.querySelectorAll('fieldset legend + label input[type=radio]').length===5"),"Página de itens ausente.")
         js("for(const f of document.querySelectorAll('fieldset fieldset')){const radios=f.querySelectorAll('input[type=radio]');if(radios.length)radios[1].click();}")
@@ -120,7 +136,6 @@ def complete_questionnaire(js, button):
     wait_for(lambda:js("return document.querySelector('main h2')?.textContent.includes('abertas')"),"Perguntas abertas ausentes.")
     js("document.querySelector('form button[type=submit],form button:not([type])').click()")
     wait_for(lambda:js("return document.querySelector('h1')?.textContent==='Questionário enviado'"),"O envio anônimo falhou.")
-    return begin
 
 
 def answer_in_another_browser(front, api, invitation):
@@ -132,10 +147,10 @@ def answer_in_another_browser(front, api, invitation):
         if status != 401:
             raise RuntimeError("O segundo navegador recebeu uma sessão autenticada.")
         request("POST",path+"/url",{"url":invitation})
-        complete_questionnaire(js, button)
+        complete_questionnaire(js, button, "Operações fictícias")
 
 
-def browse(front, api, browser):
+def browse(front, api, browser, downloads, mailbox):
     request, path, js, button = browser
     def fill(label, value):
         el = wait_for(lambda: js("return Array.from(document.querySelectorAll('label')).find(l=>l.textContent.trim()===arguments[0])?.querySelector('textarea')", label),
@@ -171,6 +186,7 @@ def browse(front, api, browser):
         button("Salvar andamento")
         wait_for(lambda: js("return Array.from(document.querySelectorAll('summary')).some(e=>e.textContent==='Histórico da atividade (1)')"),
                  "O histórico não recebeu a revisão.")
+        check_journey_evidence(browser, downloads)
         # Use the public invitation in another tab as a worker on a shared device.
         js("const d=[...document.querySelectorAll('summary')].find(e=>e.textContent==='Gerenciar coleta');d.parentElement.open=true")
         button("Iniciar teste do questionário")
@@ -184,9 +200,9 @@ def browse(front, api, browser):
         request("POST",path+"/url",{"url":test_link})
         wait_for(lambda:js("return document.body.innerText.includes('Convite indisponível')"),"O link de teste continuou ativo.")
         request("POST",path+"/url",{"url":official})
-        begin = complete_questionnaire(js, button)
+        complete_questionnaire(js, button, "Atendimento fictício")
         button("Iniciar para outra pessoa")
-        button(begin)
+        start_questionnaire(js, button, "Operações fictícias")
         if js("return !!document.querySelector('input:checked') || [...document.querySelectorAll('textarea')].some(e=>e.value)"):
             raise RuntimeError("O aparelho compartilhado conservou respostas anteriores.")
         request("DELETE",path+"/window")
@@ -199,7 +215,7 @@ def browse(front, api, browser):
         js("const s=[...document.querySelectorAll('summary')].find(e=>e.textContent==='Resultados e matriz de riscos');s.click()")
         product="const s=[...document.querySelectorAll('select')].find(e=>e.querySelector('option[value=matrix]'));"
         wait_for(lambda: js(product+"if(!s)return false;s.value='matrix';s.dispatchEvent(new Event('change',{bubbles:true}));return true;"), "Produto da apuração ausente.")
-        wait_for(lambda: js("return document.body.innerText.includes('Empresa toda · 8 concluídos')"), "A participação dos dois navegadores não foi conciliada.")
+        wait_for(lambda: js("return document.body.innerText.includes('Empresa toda · 12 concluídos')"), "A participação dos dois navegadores não foi conciliada.")
         button("Liberar · Matriz e inventário")
         wait_for(lambda: js("return document.body.innerText.includes('Retirar liberação · Matriz e inventário')"), "A liberação não foi registrada.")
         request("POST",path+"/refresh",{})
@@ -207,7 +223,17 @@ def browse(front, api, browser):
         wait_for(lambda: js(product+"return s?.value==='matrix' && document.activeElement.textContent==='Resultados e matriz de riscos' && [...document.querySelectorAll('caption')].some(e=>e.textContent.startsWith('Matriz 4'))"), "O atalho não abriu a matriz 4 × 4 do ciclo com foco na seção.")
         if not js("const cycles=[...document.querySelectorAll('label')].filter(x=>/^(Ciclo do painel|Ciclo avaliado)/.test(x.textContent)).map(x=>x.querySelector('select').value);return cycles.length===2 && cycles[0]===cycles[1]"):
             raise RuntimeError("O atalho abriu a matriz de outro ciclo.")
+        keyboard = Keyboard(browser)
+        cycle = js("return [...document.querySelectorAll('label')].find(l => l.textContent.startsWith('Ciclo do painel')).querySelector('select').value")
+        company = js("return fetch(arguments[0]+'/auth/session',{credentials:'include'}).then(r=>r.json()).then(p=>p.grants.find(g=>g.role==='client_admin').organization)", api)
+        organization = f"{api}/auth/organizations/{company}"
+        check_inventory_and_plan(keyboard, organization + "/plans/" + cycle, cycle, downloads)
+        documents = organization + "/dashboard/" + cycle + "/documents"
+        check_document_preview(keyboard, documents)
+        invitation, address = invite_visitor(js, documents, mailbox, front)
+        check_company_contacts(keyboard)
         width = js("return window.innerWidth")
+        check_responsive_layout(front, browser)
         button("Sair deste dispositivo")
         wait_for(lambda: js("return !document.querySelector('section[aria-label=\"Painel da empresa\"]') && document.body.innerText.includes('Entrar com minha conta')"),
                  "A empresa permaneceu visível após a saída.")
@@ -215,8 +241,8 @@ def browse(front, api, browser):
         button("Entrar com minha conta")
         wait_for(lambda: js("return [...document.querySelectorAll('select')].some(el=>el.value==='1.4') && [...document.querySelectorAll('button')].some(el=>el.textContent==='Abrir levantamento preliminar')"),
                  "O aviso não abriu a atividade indicada após o login.")
-        company = js("return fetch(arguments[0]+'/auth/session',{credentials:'include'}).then(r=>r.json()).then(p=>p.grants.find(g=>g.role==='client_admin').organization)", api)
-        cycle = js("return [...document.querySelectorAll('label')].find(e=>e.textContent.startsWith('Ciclo do painel')).querySelector('select').value")
+        if not js("return [...document.querySelectorAll('label')].find(e=>e.textContent.startsWith('Ciclo do painel')).querySelector('select').value === arguments[0]", cycle):
+            raise RuntimeError("O aviso de designação abriu outro ciclo após o novo login.")
         for organization, selected, task, warning, action in [
             (company, cycle, "retirada", "A atividade indicada está indisponível", "Escolher outra atividade"),
             (company, str(uuid4()), "1.4", "O ciclo indicado está indisponível", "Escolher outro ciclo"),
@@ -228,22 +254,83 @@ def browse(front, api, browser):
                 raise RuntimeError("Um destino indisponível abriu a edição de outra atividade.")
             button(action)
         button("Sair deste dispositivo")
+        check_visitor_navigation(front, browser, invitation, address, mailbox)
         print(f"Firefox, viewport de {width}px: Jornada, rascunho, coleta oficial em dois perfis do Firefox, reinício para outra pessoa, matriz liberada e link de designação após novo login conferidos.")
     except RuntimeError:
         print("Estado da tela de teste:", js("return document.body.innerText.slice(-5000)"), file=sys.stderr)
         raise
 
 
+def check_idle_session(front, browser):
+    workspace = """return !!document.querySelector('section[aria-label="Painel da empresa"]')"""
+    signed_out = """return !document.querySelector('section[aria-label="Painel da empresa"]') &&
+        [...document.querySelectorAll('button')].some(b=>b.textContent==='Entrar com minha conta')"""
+
+    def login(profile):
+        request, path, js, button = profile
+        request("POST", path + "/url", {"url": front})
+        button("Entrar com minha conta")
+        button("Consultar Jornada")
+        wait_for(lambda: js("return document.body.innerText.includes('Iniciar Jornada deste ciclo')"),
+                 "A conta do ensaio de inatividade não entrou na Jornada.")
+
+    def at(start, minutes):
+        while (remaining := start + minutes * 60 - time.monotonic()) > 0:
+            time.sleep(min(60, remaining))
+
+    login(browser)
+    started = time.monotonic()
+    js = browser[2]
+    print("Firefox · Jornada aberta. Iniciado o ensaio de inatividade de 30 minutos.", flush=True)
+    at(started, 20)
+    port, = available_ports(1)
+    with gecko_server(port) as driver, firefox_session(driver) as second:
+        login(second)
+        at(started, 29)
+        if not js(workspace) or not second[2](workspace):
+            raise RuntimeError("Uma sessão desapareceu antes do limite de inatividade.")
+        at(started, 30)
+        wait_for(lambda: js(signed_out),
+                 "A atualização automática manteve a Jornada visível após a expiração.", timeout=95)
+        if not second[2](workspace):
+            raise RuntimeError("A expiração da primeira sessão retirou o painel da segunda.")
+        elapsed = (time.monotonic() - started) / 60
+        print(f"Firefox · painel da sessão ociosa retirado, segunda sessão preservada. Ensaio de {elapsed:.1f} minutos.", flush=True)
+
+        login(browser)
+        second[3]("Sair deste dispositivo")
+        wait_for(lambda: second[2](signed_out), "A saída local não retirou o painel da segunda sessão.")
+        browser[0]("POST", browser[1] + "/refresh", {})
+        wait_for(lambda: js(workspace), "A primeira sessão perdeu acesso após a saída na segunda.")
+        login(second)
+        browser[3]("Sair de todos os dispositivos")
+        wait_for(lambda: js(signed_out), "A saída global manteve a empresa visível no primeiro perfil.")
+        wait_for(lambda: second[2](signed_out), "A sessão remota continuou exibindo a empresa após a saída global.", timeout=95)
+        second[0]("POST", second[1] + "/refresh", {})
+        wait_for(lambda: second[2](signed_out), "O painel da empresa reapareceu ao recarregar a sessão encerrada.")
+        print("Firefox · saída local manteve o outro perfil ativo e saída global retirou o painel dos dois perfis.", flush=True)
+
+
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--inatividade", action="store_true", help="verificar a expiração real de 30 minutos em dois perfis locais")
+    args = parser.parse_args()
     api_port, front_port, driver_port = available_ports(3)
     api, front = [f"https://127.0.0.1:{p}" for p in (api_port, front_port)]
     with tempfile.TemporaryDirectory() as tmp:
         directory = Path(tmp)
         build(directory, api)
+        mailbox = directory / "inbox.jsonl"
+        mailbox.touch(mode=0o600)
+        (directory / "out" / "aceite-viewport.html").write_text(
+            '<!doctype html><html lang="pt-BR"><title>Conferência de largura</title>'
+            '<body style="margin:0"><iframe title="Aplicação" src="/" style="height:844px;border:0"></iframe></body></html>')
         cmd = ["docker", "compose", "run", "--rm", "--no-deps", "-p", f"127.0.0.1:{api_port}:{api_port}",
                "-p", f"127.0.0.1:{front_port}:{front_port}", "-e", f"RUMO_BROWSER_API_PORT={api_port}",
                "-e", f"RUMO_BROWSER_FRONT_PORT={front_port}", "-e", "RUMO_BROWSER_DIR=/browser-check",
-               "-v", str(directory) + ":/browser-check:ro", "api", "go", "test", "-count=1", "-tags", "rumo_oidc_test",
+               "-e", f"RUMO_BROWSER_IDLE_TEST={int(args.inatividade)}", "-v", str(directory) + ":/browser-check:ro",
+               "-e", "RUMO_BROWSER_MAILBOX=/browser-inbox", "-v", str(mailbox) + ":/browser-inbox",
+               "api", "go", "test", "-count=1", "-timeout", "36m" if args.inatividade else "6m", "-tags", "rumo_oidc_test",
                "-run", "^TestBrowserInstallation$", "-v", "./cmd/api"]
         # The probe reaches the ephemeral HTTPS listener only through loopback.
         def ready():
@@ -255,8 +342,12 @@ def main():
         with subprocess.Popen(cmd, cwd=ROOT) as backend:
             try:
                 wait_for(ready, "A API de teste não iniciou.", 90)
-                with gecko_server(driver_port) as driver, firefox_session(driver) as browser:
-                    browse(front, api, browser)
+                with tempfile.TemporaryDirectory(dir=ROOT, prefix="aceite-download-") as downloads:
+                    with gecko_server(driver_port) as driver, firefox_session(driver, downloads) as browser:
+                        if args.inatividade:
+                            check_idle_session(front, browser)
+                        else:
+                            browse(front, api, browser, Path(downloads), mailbox)
             finally:
                 (directory / "finished").touch()
                 if backend.wait(timeout=30) and not sys.exc_info()[0]:
