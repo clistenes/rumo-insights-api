@@ -127,27 +127,59 @@ def start_questionnaire(js, button, sector):
              "Os itens da primeira página não apareceram.")
 
 
-def complete_questionnaire(js, button, sector):
+def answer_required_questions(js):
+    for start in range(1, 41, 5):
+        title = f"Perguntas {start} a {start + 4} de 40"
+        wait_for(lambda: js("return document.activeElement.matches('h2') && document.activeElement.textContent === arguments[0]", title),
+                 f"O foco não chegou à página {title}.")
+        if js("return !!document.querySelector('input:checked')"):
+            raise RuntimeError("Uma página nova abriu com respostas já marcadas.")
+        js("""
+            for (const group of document.querySelectorAll('fieldset fieldset')) {
+                group.querySelectorAll('input[type=radio]')[1]?.click();
+            }
+            document.querySelector('main form').requestSubmit();
+        """)
+    wait_for(lambda: js("return document.activeElement.matches('h2') && document.activeElement.textContent.includes('abertas')"),
+             "O foco não chegou às perguntas abertas.")
+    if not js("const fields = [...document.querySelectorAll('textarea')]; return fields.length >= 2 && fields.every(f => f.value === '')"):
+        raise RuntimeError("As perguntas abertas não começaram em branco.")
+
+
+def complete_questionnaire(browser, sector, expect_retry=False):
+    _, _, js, button = browser
+    keyboard = Keyboard(browser)
     start_questionnaire(js, button, sector)
-    for page in range(8):
-        wait_for(lambda:js("return document.querySelectorAll('fieldset legend + label input[type=radio]').length===5"),"Página de itens ausente.")
-        js("for(const f of document.querySelectorAll('fieldset fieldset')){const radios=f.querySelectorAll('input[type=radio]');if(radios.length)radios[1].click();}")
-        js("document.querySelector('form button[type=submit],form button:not([type])').click()")
-    wait_for(lambda:js("return document.querySelector('main h2')?.textContent.includes('abertas')"),"Perguntas abertas ausentes.")
-    js("document.querySelector('form button[type=submit],form button:not([type])').click()")
-    wait_for(lambda:js("return document.querySelector('h1')?.textContent==='Questionário enviado'"),"O envio anônimo falhou.")
+    answer_required_questions(js)
+    if expect_retry:
+        keyboard.tab_to("return document.querySelector('textarea')", "primeira resposta aberta")
+        keyboard.type_text("Sugestão fictícia para o turno")
+    keyboard.activate("button", "Enviar questionário")
+    if expect_retry:
+        wait_for(lambda: js("return document.activeElement.matches('button:enabled') && document.activeElement.textContent === 'Tentar enviar novamente'"),
+                 "O foco não chegou à retentativa após a perda da confirmação.")
+        if not js("""
+            const field = document.querySelector('textarea');
+            return field.matches(':disabled') && field.value === 'Sugestão fictícia para o turno'
+                && document.querySelector('form button[type=button]').disabled;
+        """):
+            raise RuntimeError("A retentativa não preservou a resposta aberta e os controles de edição.")
+        keyboard.press(keyboard.ENTER)
+    wait_for(lambda: js("return document.activeElement.matches('h1') && document.activeElement.textContent === 'Questionário enviado'"),
+             "O título de confirmação não recebeu o foco após o envio.")
 
 
 def answer_in_another_browser(front, api, invitation):
     port, = available_ports(1)
-    with gecko_server(port) as driver, firefox_session(driver) as (request, path, js, button):
+    with gecko_server(port) as driver, firefox_session(driver) as browser:
+        request, path, js, _ = browser
         request("POST",path+"/window/rect",{"width":1280,"height":900})
         request("POST",path+"/url",{"url":front})
         status = js("return fetch(arguments[0]+'/auth/session',{credentials:'include'}).then(r=>r.status)", api)
         if status != 401:
             raise RuntimeError("O segundo navegador recebeu uma sessão autenticada.")
         request("POST",path+"/url",{"url":invitation})
-        complete_questionnaire(js, button, "Operações fictícias")
+        complete_questionnaire(browser, "Operações fictícias")
 
 
 def browse(front, api, browser, downloads, mailbox):
@@ -200,11 +232,12 @@ def browse(front, api, browser, downloads, mailbox):
         request("POST",path+"/url",{"url":test_link})
         wait_for(lambda:js("return document.body.innerText.includes('Convite indisponível')"),"O link de teste continuou ativo.")
         request("POST",path+"/url",{"url":official})
-        complete_questionnaire(js, button, "Atendimento fictício")
-        button("Iniciar para outra pessoa")
+        complete_questionnaire(browser, "Atendimento fictício", expect_retry=True)
+        Keyboard(browser).activate("button", "Iniciar para outra pessoa")
+        wait_for(lambda: js("return document.activeElement.matches('h1') && document.activeElement.textContent === 'Questionário sobre o trabalho'"),
+                 "A próxima pessoa não recebeu o foco no início da coleta.")
         start_questionnaire(js, button, "Operações fictícias")
-        if js("return !!document.querySelector('input:checked') || [...document.querySelectorAll('textarea')].some(e=>e.value)"):
-            raise RuntimeError("O aparelho compartilhado conservou respostas anteriores.")
+        answer_required_questions(js)
         request("DELETE",path+"/window")
         request("POST",path+"/window",{"handle":desk})
         answer_in_another_browser(front, api, official)
@@ -329,6 +362,7 @@ def main():
                "-p", f"127.0.0.1:{front_port}:{front_port}", "-e", f"RUMO_BROWSER_API_PORT={api_port}",
                "-e", f"RUMO_BROWSER_FRONT_PORT={front_port}", "-e", "RUMO_BROWSER_DIR=/browser-check",
                "-e", f"RUMO_BROWSER_IDLE_TEST={int(args.inatividade)}", "-v", str(directory) + ":/browser-check:ro",
+               "-e", f"RUMO_BROWSER_DROP_RECEIPT={int(not args.inatividade)}",
                "-e", "RUMO_BROWSER_MAILBOX=/browser-inbox", "-v", str(mailbox) + ":/browser-inbox",
                "api", "go", "test", "-count=1", "-timeout", "36m" if args.inatividade else "6m", "-tags", "rumo_oidc_test",
                "-run", "^TestBrowserInstallation$", "-v", "./cmd/api"]

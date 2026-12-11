@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -41,7 +42,22 @@ func TestBrowserInstallation(t *testing.T) {
 		return "https://127.0.0.1:" + port, s
 	}
 	router := chi.NewRouter()
-	api, backend := server(os.Getenv("RUMO_BROWSER_API_PORT"), router)
+	var dropped atomic.Bool
+	dropReceipt := os.Getenv("RUMO_BROWSER_DROP_RECEIPT") == "1"
+	api, backend := server(os.Getenv("RUMO_BROWSER_API_PORT"), http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if dropReceipt && r.Method == http.MethodPost && r.URL.Path == "/survey/submissions" && dropped.CompareAndSwap(false, true) {
+			receipt := httptest.NewRecorder()
+			router.ServeHTTP(receipt, r)
+			if receipt.Code != http.StatusNoContent {
+				t.Errorf("primeiro envio do navegador retornou HTTP %d", receipt.Code)
+			}
+			// Simulate a gateway that loses the upstream receipt after the write.
+			w.Header().Set("Access-Control-Allow-Origin", receipt.Header().Get("Access-Control-Allow-Origin"))
+			http.Error(w, "A confirmação do envio não chegou. Tente novamente.", http.StatusBadGateway)
+			return
+		}
+		router.ServeHTTP(w, r)
+	}))
 	front, frontend := server(os.Getenv("RUMO_BROWSER_FRONT_PORT"), http.FileServer(http.Dir(filepath.Join(directory, "out"))))
 	callback := api + "/auth/callback"
 	provider := newLocalProviderFor(t, callback, api+"/test-authorize")
