@@ -238,13 +238,20 @@ def browse(front, api, browser, downloads, mailbox):
                  "A próxima pessoa não recebeu o foco no início da coleta.")
         start_questionnaire(js, button, "Operações fictícias")
         answer_required_questions(js)
-        request("DELETE",path+"/window")
         request("POST",path+"/window",{"handle":desk})
         answer_in_another_browser(front, api, official)
         add_synthetic_responses(api, front, official)
         button("Encerrar coleta")
         request("POST",path+"/alert/accept",{})
         wait_for(lambda: js("return document.body.innerText.includes('Coleta · Encerrada')"), "A coleta não encerrou.")
+        request("POST", path + "/window", {"handle": visitor})
+        Keyboard(browser).activate("button", "Enviar questionário")
+        wait_for(lambda: js("return document.activeElement.matches('[role=status]') && document.activeElement.textContent.includes('Convite indisponível')"),
+                 "O aviso de encerramento não recebeu o foco na aba que ainda estava preenchendo a coleta.")
+        if js("return !!document.querySelector('main form, main textarea')"):
+            raise RuntimeError("O formulário continuou na tela após o encerramento.")
+        request("DELETE", path + "/window")
+        request("POST", path + "/window", {"handle": desk})
         js("const s=[...document.querySelectorAll('summary')].find(e=>e.textContent==='Resultados e matriz de riscos');s.click()")
         product="const s=[...document.querySelectorAll('select')].find(e=>e.querySelector('option[value=matrix]'));"
         wait_for(lambda: js(product+"if(!s)return false;s.value='matrix';s.dispatchEvent(new Event('change',{bubbles:true}));return true;"), "Produto da apuração ausente.")
