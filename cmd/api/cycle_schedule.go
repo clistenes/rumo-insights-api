@@ -45,13 +45,13 @@ func (api cycleSchedule) openNextScheduled(ctx context.Context) (bool, error) {
 	err := pgx.BeginFunc(ctx, api.db, func(tx pgx.Tx) error {
 		c := cycleState{Native: api.issuer != ""}
 		var digest string
-		err := tx.QueryRow(ctx, `SELECT c.id,c.organization_id,COALESCE(e.package_digest,''),c.response_deadline_at>clock_timestamp() FROM rumo.cycles c
+		err := tx.QueryRow(ctx, `SELECT c.id,c.organization_id,COALESCE(e.package_digest,'') FROM rumo.cycles c
             JOIN rumo.instrument_versions v ON v.id=c.instrument_version_id
             JOIN rumo.instruments i ON i.id=v.instrument_id
             LEFT JOIN rumo.native_method_editions e ON e.published_version=v.id
             WHERE c.status='scheduled' AND c.mode='official' AND c.scheduled_start_at<=clock_timestamp()
                 AND (($1='' AND i.code='copsoq-ii-br-demo') OR ($1<>'' AND e.issuer=$1))
-            ORDER BY c.scheduled_start_at,c.id LIMIT 1 FOR UPDATE OF c SKIP LOCKED`, api.issuer).Scan(&c.ID, &c.Org, &digest, &c.FutureDeadline)
+            ORDER BY c.scheduled_start_at,c.id LIMIT 1 FOR UPDATE OF c SKIP LOCKED`, api.issuer).Scan(&c.ID, &c.Org, &digest)
 		if err != nil {
 			return err
 		}
@@ -64,7 +64,7 @@ func (api cycleSchedule) openNextScheduled(ctx context.Context) (bool, error) {
 			if err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT FROM rumo.company_menu($1,`+publishedMenu+`) WHERE code='ciclo' AND available)`, c.Org).Scan(&allowed); err != nil {
 				return err
 			}
-			if !allowed || !c.FutureDeadline || digest != pkg.Digest {
+			if !allowed || digest != pkg.Digest {
 				err = cycleError("Confira o prazo, o módulo e a edição antes de reagendar.")
 			}
 		}
@@ -76,8 +76,7 @@ func (api cycleSchedule) openNextScheduled(ctx context.Context) (bool, error) {
 			if !errors.As(err, &limit) {
 				return err
 			}
-			// A scheduled opening may lose its capacity before the scheduled day.
-			// Return it to preparation and continue processing the other tenants.
+			// Return the cycle to preparation when its opening conditions no longer hold.
 			_, err = applyCycleAction(ctx, tx, cycleState{ID: c.ID, Org: c.Org, Status: "scheduled"}, pgtype.UUID{}, "cancel-schedule", time.Time{}, pgtype.UUID{})
 			if err != nil {
 				return err

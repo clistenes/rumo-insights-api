@@ -150,9 +150,11 @@ func freezeCycle(ctx context.Context, tx pgx.Tx, id pgtype.UUID, native bool) er
 	if _, err := tx.Exec(ctx, `SELECT o.id FROM rumo.organizations o JOIN rumo.cycles c ON c.organization_id=o.id WHERE c.id=$1 FOR UPDATE OF o`, id); err != nil {
 		return err
 	}
-	var valid bool
+	var valid, beforeDeadline bool
+	var openedAt time.Time
+	// Decide the opening time only after acquiring the organization lock used for capacity.
 	err := tx.QueryRow(ctx, `WITH selected AS (
-        SELECT c.organization_id,c.settings->'scope'->>'kind' AS kind,
+        SELECT c.organization_id,c.response_deadline_at,c.settings->'scope'->>'kind' AS kind,
           ARRAY(SELECT jsonb_array_elements_text(c.settings->'scope'->'ids')::uuid) AS ids
         FROM rumo.cycles c WHERE id=$1
     ), sources AS (
@@ -162,9 +164,14 @@ func freezeCycle(ctx context.Context, tx pgx.Tx, id pgtype.UUID, native bool) er
         (COALESCE(x.kind,'company') NOT IN ('units','groups') OR ((SELECT count(*) FROM sources)=cardinality(x.ids)
         AND ARRAY(SELECT s.id FROM rumo.sectors s WHERE s.organization_id=x.organization_id AND s.archived_at IS NULL AND EXISTS(SELECT FROM sources src
             WHERE src.kind='unit' AND s.unit_id=src.id OR src.kind='group' AND s.id=ANY(src.sectors)) ORDER BY s.id)
-        = ARRAY(SELECT sector_id FROM rumo.cycle_sectors WHERE cycle_id=$1 ORDER BY sector_id))) FROM selected x`, id).Scan(&valid)
+        = ARRAY(SELECT sector_id FROM rumo.cycle_sectors WHERE cycle_id=$1 ORDER BY sector_id))),
+        COALESCE(statement_timestamp() < x.response_deadline_at,false),statement_timestamp()
+        FROM selected x`, id).Scan(&valid, &beforeDeadline, &openedAt)
 	if err != nil {
 		return err
+	}
+	if !beforeDeadline {
+		return cycleError("Prorrogue o prazo antes de abrir a coleta.")
 	}
 	if !valid {
 		return cycleError("A estrutura da abrangência mudou. Revise os setores do rascunho.")
@@ -172,12 +179,12 @@ func freezeCycle(ctx context.Context, tx pgx.Tx, id pgtype.UUID, native bool) er
 	if err = reserveCycleCapacity(ctx, tx, id, native); err != nil {
 		return err
 	}
-	_, err = tx.Exec(ctx, `UPDATE rumo.cycles c SET status='open',opened_at=clock_timestamp(),
+	_, err = tx.Exec(ctx, `UPDATE rumo.cycles c SET status='open',opened_at=$3,
             scope_snapshot=jsonb_build_object('instrument',v.definition || jsonb_build_object(
                     'adicionais',COALESCE(c.settings->'additionalQuestions','[]'::jsonb)),
                 'closingMessage',c.settings->>'closingMessage','version',v.version,
                 'selection',c.settings->'scope','structure',rumo.cycle_structure(c.id),'matrixSize',c.matrix_size,'eligible',c.eligible_count,'sectors',`+cycleSectorSnapshot+`,'method',CASE WHEN $2 THEN v.version ELSE 'V8.1.12-demo' END)
-            FROM rumo.instrument_versions v WHERE c.id=$1 AND v.id=c.instrument_version_id`, id, native)
+            FROM rumo.instrument_versions v WHERE c.id=$1 AND v.id=c.instrument_version_id`, id, native, openedAt)
 	return err
 }
 
