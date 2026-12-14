@@ -15,10 +15,10 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
-// Keep the download ticket for a second export after the source matrix is withdrawn.
-func exerciseIndividualPortability(t *testing.T, router http.Handler, call func(string, string, *http.Cookie, any, int) string, front, root, cycle, report, archiveCycle string, owner, reviewer *http.Cookie) func() {
+func configureTestPortabilityKey(t *testing.T) (ed25519.PublicKey, string) {
 	t.Helper()
 	dir := t.TempDir()
 	pub, key, err := ed25519.GenerateKey(rand.Reader)
@@ -31,6 +31,13 @@ func exerciseIndividualPortability(t *testing.T, router http.Handler, call func(
 	}
 	t.Setenv("RUMO_PORTABILITY_SIGNING_KEY_FILE", seed)
 	t.Setenv("RUMO_PORTABILITY_TRUST_DIR", dir)
+	return pub, dir
+}
+
+// Keep the download ticket for a second export after the source matrix is withdrawn.
+func exerciseIndividualPortability(t *testing.T, router http.Handler, call func(string, string, *http.Cookie, any, int) string, front, root, cycle, report, archiveCycle string, owner, reviewer *http.Cookie) func() {
+	t.Helper()
+	pub, dir := configureTestPortabilityKey(t)
 	path := root + "/portability"
 	call("GET", path, reviewer, nil, 404)
 	call("GET", path, nil, nil, 401)
@@ -41,7 +48,7 @@ func exerciseIndividualPortability(t *testing.T, router http.Handler, call func(
 		t.Fatal("a chave pública difere da identidade configurada")
 	}
 	var ticket portabilityTicket
-	if err = json.Unmarshal([]byte(call("POST", path, owner, map[string]any{"cycles": []string{cycle}}, 201)), &ticket); err != nil || ticket.Count != 1 {
+	if err := json.Unmarshal([]byte(call("POST", path, owner, map[string]any{"cycles": []string{cycle}}, 201)), &ticket); err != nil || ticket.Count != 1 {
 		t.Fatal("pedido de portabilidade inválido", err)
 	}
 	archive := path + "/" + ticket.ID.String() + "/archive"
@@ -115,6 +122,9 @@ func exerciseIndividualPortability(t *testing.T, router http.Handler, call func(
 		t.Fatal("original divergente")
 	}
 	preview := upload("/preview", raw, 200)
+	if remaining := time.Until(preview.Expires); remaining < 14*time.Minute || remaining > 16*time.Minute {
+		t.Fatalf("prazo da prévia fora da janela de 15 minutos: %v", remaining)
+	}
 	if preview.Added != 0 || preview.Skipped != 1 {
 		t.Fatal("ciclo ativo não reconhecido no retorno")
 	}
@@ -157,7 +167,7 @@ func exerciseIndividualPortability(t *testing.T, router http.Handler, call func(
 	upload(commit, raw, 409)
 	for range 2 {
 		v := upload(commit, previous.String(), 200)
-		if v.Added != 1 {
+		if v.Added != 1 || !v.Expires.Equal(preview.Expires) {
 			t.Fatal("recuperação da versão original divergente")
 		}
 	}

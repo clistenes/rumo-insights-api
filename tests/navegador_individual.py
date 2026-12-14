@@ -17,7 +17,7 @@ from uuid import uuid4
 
 from navegador_interface import (
     ELEMENT, Keyboard, check_company_contacts, check_document_preview, check_inventory_and_plan, check_journey_evidence,
-    check_responsive_layout, check_visitor_navigation, invite_visitor, wait_for,
+    check_portability, check_responsive_layout, check_visitor_navigation, invite_visitor, wait_for,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -182,7 +182,7 @@ def answer_in_another_browser(front, api, invitation):
         complete_questionnaire(browser, "Operações fictícias")
 
 
-def browse(front, api, browser, downloads, mailbox):
+def browse(front, api, browser, downloads, mailbox, check_expiry=False):
     request, path, js, button = browser
     def fill(label, value):
         el = wait_for(lambda: js("return Array.from(document.querySelectorAll('label')).find(l=>l.textContent.trim()===arguments[0])?.querySelector('textarea')", label),
@@ -272,6 +272,7 @@ def browse(front, api, browser, downloads, mailbox):
         check_document_preview(keyboard, documents)
         invitation, address = invite_visitor(js, documents, mailbox, front)
         check_company_contacts(keyboard)
+        check_portability(browser, cycle, company, downloads, check_expiry)
         width = js("return window.innerWidth")
         check_responsive_layout(front, browser)
         button("Sair deste dispositivo")
@@ -353,7 +354,9 @@ def check_idle_session(front, browser):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--inatividade", action="store_true", help="verificar a expiração real de 30 minutos em dois perfis locais")
+    long_test = parser.add_mutually_exclusive_group()
+    long_test.add_argument("--inatividade", action="store_true", help="verificar a expiração real de 30 minutos em dois perfis locais")
+    long_test.add_argument("--prazo-portabilidade", action="store_true", help="aguardar os 15 minutos do pedido de exportação e da prévia")
     args = parser.parse_args()
     api_port, front_port, driver_port = available_ports(3)
     api, front = [f"https://127.0.0.1:{p}" for p in (api_port, front_port)]
@@ -368,10 +371,11 @@ def main():
         cmd = ["docker", "compose", "run", "--rm", "--no-deps", "-p", f"127.0.0.1:{api_port}:{api_port}",
                "-p", f"127.0.0.1:{front_port}:{front_port}", "-e", f"RUMO_BROWSER_API_PORT={api_port}",
                "-e", f"RUMO_BROWSER_FRONT_PORT={front_port}", "-e", "RUMO_BROWSER_DIR=/browser-check",
-               "-e", f"RUMO_BROWSER_IDLE_TEST={int(args.inatividade)}", "-v", str(directory) + ":/browser-check:ro",
+               "-e", f"RUMO_BROWSER_IDLE_TEST={int(args.inatividade)}",
+               "-e", f"RUMO_BROWSER_PORTABILITY_TEST={int(args.prazo_portabilidade)}", "-v", str(directory) + ":/browser-check:ro",
                "-e", f"RUMO_BROWSER_DROP_RECEIPT={int(not args.inatividade)}",
                "-e", "RUMO_BROWSER_MAILBOX=/browser-inbox", "-v", str(mailbox) + ":/browser-inbox",
-               "api", "go", "test", "-count=1", "-timeout", "36m" if args.inatividade else "6m", "-tags", "rumo_oidc_test",
+               "api", "go", "test", "-count=1", "-timeout", "36m" if args.inatividade or args.prazo_portabilidade else "6m", "-tags", "rumo_oidc_test",
                "-run", "^TestBrowserInstallation$", "-v", "./cmd/api"]
         # The probe reaches the ephemeral HTTPS listener only through loopback.
         def ready():
@@ -388,7 +392,7 @@ def main():
                         if args.inatividade:
                             check_idle_session(front, browser)
                         else:
-                            browse(front, api, browser, Path(downloads), mailbox)
+                            browse(front, api, browser, Path(downloads), mailbox, args.prazo_portabilidade)
             finally:
                 (directory / "finished").touch()
                 if backend.wait(timeout=30) and not sys.exc_info()[0]:

@@ -45,4 +45,6 @@ Na coleta, o servidor de teste simula um erro de gateway depois de gravar a prim
 
 Para conferir a pasta externa, o mesmo teste envia um convite e um código a uma caixa SMTP temporária dentro da instalação fictícia. O navegador segue o endereço recebido, digita o código e abre o Plano selecionado para leitura. O teste também percorre os comandos Voltar e Avançar na mesma aba.
 
+O percurso de portabilidade também baixa o ZIP de um ciclo, confere o total de participações e os bytes da ata e identifica o ciclo existente na prévia. Para acompanhar os 15 minutos de validade do pedido e da prévia, execute `python3 -B tests/navegador_individual.py --prazo-portabilidade`. O teste renova as duas operações pelo teclado com o mesmo ciclo e o mesmo arquivo.
+
 Para conferir o prazo real da sessão, execute `python3 -B tests/navegador_individual.py --inatividade`. O primeiro perfil fica com a Jornada aberta. Um segundo perfil entra vinte minutos depois. O teste confere os dois painéis antes do vencimento e aguarda a interface retirar o painel da primeira sessão. Em seguida, verifica os comandos **Sair deste dispositivo** e **Sair de todos os dispositivos** em dois perfis autenticados. Reserve cerca de 35 minutos para o ensaio.

@@ -3,6 +3,7 @@ import base64
 import json
 import re
 import time
+import zipfile
 from datetime import datetime, timedelta, timezone
 from email import message_from_bytes, policy
 from urllib.error import URLError
@@ -184,6 +185,58 @@ def check_document_preview(keyboard, documents):
     post_fixture(js, documents + "/inventory", {"id": str(uuid4()), "pathwayRevision": 1})
     post_fixture(js, documents + "/plan", {"id": plan, "pathwayRevision": 1})
     post_fixture(js, documents + "/selection", {"revision": 2, "items": [{"id": plan, "download": False}]})
+
+
+def check_portability(browser, cycle, company, downloads, check_expiry):
+    request, path, js, _ = browser
+    keyboard = Keyboard(browser)
+    summary = wait_for(lambda: js("return [...document.querySelectorAll('summary')].find(s => s.textContent === 'Situação contratual da empresa')"),
+                       "A consulta contratual da empresa não apareceu.")
+    request("POST", path + "/element/" + summary[ELEMENT] + "/click", {})
+    keyboard.activate("summary", "Exportar documentação e histórico")
+    keyboard.tab_to("return [...document.querySelectorAll('label')].find(l => l.textContent.trim() === 'Ciclo do navegador')?.querySelector('input')",
+                    "o ciclo para exportação")
+    keyboard.press(" ")
+    keyboard.activate("button", "Preparar exportação")
+    keyboard.activate("button", "Baixar histórico em ZIP")
+    archive = downloads / f"historico-{company}.zip"
+    wait_for(lambda: archive.is_file() and zipfile.is_zipfile(archive), "O ZIP da empresa não chegou ao navegador.")
+    with zipfile.ZipFile(archive) as package:
+        item, = json.loads(package.read("manifesto.json"))["cycles"]
+        if item["id"] != cycle or item["snapshot"]["participation"]["completed"] != 12:
+            raise RuntimeError("O ciclo ou a participação do ZIP diverge do painel.")
+        minutes, = [f for f in item["files"] if f["name"] == "ata-ficticia.txt"]
+        if package.read(minutes["entry"]) != (downloads / "originais" / minutes["name"]).read_bytes():
+            raise RuntimeError("A ata incluída no ZIP diverge do original da Jornada.")
+    keyboard.activate("summary", "Recuperar histórico da empresa")
+    upload = wait_for(lambda: js("return document.querySelector('input[type=file][accept*=zip]')"),
+                      "Campo para carregar o ZIP ausente.")
+    request("POST", path + "/element/" + upload[ELEMENT] + "/value", {"text": str(archive)})
+    keyboard.activate("button", "Conferir pacote")
+    wait_for(lambda: js("""const preview = [...document.querySelectorAll('section')].find(s => s.querySelector(':scope > h4')?.textContent === 'Prévia da recuperação');
+        return preview?.querySelector('li')?.textContent.includes('Ciclo do navegador') && preview.textContent.includes('Já existe') && preview.querySelector('button').disabled;"""),
+             "A prévia não reconheceu o ciclo existente.")
+    print("Firefox · ZIP da empresa, ata da Jornada e prévia do ciclo já existente conferidos.", flush=True)
+    if check_expiry:
+        keyboard.tab_to("return [...document.querySelectorAll('button')].find(b => b.textContent === 'Baixar histórico em ZIP')",
+                        "o download que vai vencer", reverse=True)
+        print("Firefox · aguardando a validade real do pedido e da prévia.", flush=True)
+        time.sleep(14 * 60)
+        if not js("return document.activeElement.textContent === 'Baixar histórico em ZIP' && [...document.querySelectorAll('h4')].some(h => h.textContent === 'Prévia da recuperação')"):
+            raise RuntimeError("Pedido ou prévia saíram da página antes do vencimento.")
+        wait_for(lambda: js("""return document.activeElement.textContent === 'Preparar exportação'
+            && ![...document.querySelectorAll('button')].some(b => b.textContent === 'Baixar histórico em ZIP')
+            && ![...document.querySelectorAll('h4')].some(h => h.textContent === 'Prévia da recuperação')"""),
+                 "Pedido e prévia não venceram em tela com o foco no preparo de uma nova exportação.", timeout=90)
+        if not js("""return [...document.querySelectorAll('label')].find(l => l.textContent.trim() === 'Ciclo do navegador')?.querySelector('input').checked
+            && document.querySelector('input[type=file][accept*=zip]').files[0]?.name === arguments[0]""", archive.name):
+            raise RuntimeError("O vencimento perdeu a seleção do ciclo ou do ZIP.")
+        keyboard.press(keyboard.ENTER)
+        wait_for(lambda: js("return [...document.querySelectorAll('button')].some(b => b.textContent === 'Baixar histórico em ZIP')"),
+                 "Não foi possível preparar a exportação novamente.")
+        keyboard.activate("button", "Conferir pacote")
+        wait_for(lambda: js("return [...document.querySelectorAll('h4')].some(h => h.textContent === 'Prévia da recuperação')"),
+                 "Não foi possível conferir novamente o mesmo ZIP.")
 
 
 def check_company_contacts(keyboard):

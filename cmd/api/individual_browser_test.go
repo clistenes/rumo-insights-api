@@ -26,6 +26,7 @@ func TestBrowserInstallation(t *testing.T) {
 	if directory == "" {
 		t.Skip("aceite opcional de navegador")
 	}
+	configureTestPortabilityKey(t)
 	server := func(port string, handler http.Handler) (string, *httptest.Server) {
 		t.Helper()
 		number, err := strconv.Atoi(port)
@@ -148,6 +149,8 @@ func TestBrowserInstallation(t *testing.T) {
 	limit := 5 * time.Minute
 	if os.Getenv("RUMO_BROWSER_IDLE_TEST") == "1" {
 		limit = 35 * time.Minute
+	} else if os.Getenv("RUMO_BROWSER_PORTABILITY_TEST") == "1" {
+		limit = 20 * time.Minute
 	}
 	deadline := time.NewTimer(limit)
 	defer deadline.Stop()

@@ -18,6 +18,7 @@ import (
 
 type portablePreview struct {
 	ID      pgtype.UUID   `json:"id"`
+	Expires time.Time     `json:"expires"`
 	Added   int           `json:"added"`
 	Skipped int           `json:"skipped"`
 	Cycles  []returnCycle `json:"cycles,omitempty"`
@@ -101,8 +102,8 @@ func (api accountDesk) portableReturn(w http.ResponseWriter, r *http.Request, co
 		var expected string
 		var already bool
 		if commit {
-			err := tx.QueryRow(ctx, `SELECT manifest_sha256,committed_at IS NOT NULL,COALESCE(inserted,0),COALESCE(skipped,0) FROM rumo.portability_previews
-                WHERE id=$1 AND organization_id=$2 AND actor_id=$3 AND expires_at>statement_timestamp() FOR UPDATE`, result.ID, org, actor).Scan(&expected, &already, &result.Added, &result.Skipped)
+			err := tx.QueryRow(ctx, `SELECT manifest_sha256,expires_at,committed_at IS NOT NULL,COALESCE(inserted,0),COALESCE(skipped,0) FROM rumo.portability_previews
+                WHERE id=$1 AND organization_id=$2 AND actor_id=$3 AND expires_at>statement_timestamp() FOR UPDATE`, result.ID, org, actor).Scan(&expected, &result.Expires, &already, &result.Added, &result.Skipped)
 			if err != nil {
 				return err
 			}
@@ -132,7 +133,7 @@ func (api accountDesk) portableReturn(w http.ResponseWriter, r *http.Request, co
 			return nil
 		}
 		if !commit {
-			err = tx.QueryRow(ctx, `INSERT INTO rumo.portability_previews(organization_id,actor_id,manifest_sha256) VALUES($1,$2,$3) RETURNING id`, org, actor, port.hash).Scan(&result.ID)
+			err = tx.QueryRow(ctx, `INSERT INTO rumo.portability_previews(organization_id,actor_id,manifest_sha256) VALUES($1,$2,$3) RETURNING id,expires_at`, org, actor, port.hash).Scan(&result.ID, &result.Expires)
 			if err != nil {
 				return err
 			}

@@ -5,8 +5,10 @@ import json
 import subprocess
 import tempfile
 import time
+import uuid
 import zipfile
 from contextlib import ExitStack
+from datetime import datetime
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -47,7 +49,9 @@ def run_acceptance():
                     data=bytes([data[0]^1])+data[1:]
                 altered.writestr(name,data)
     f.expect(204,live.assessment+"/release",TECH,"POST",{"kind":"risk_matrix","release":False})
-    with zipfile.ZipFile(io.BytesIO(download(archive,ADMIN)[1])) as z:
+    code,limited_package=download(archive,ADMIN)
+    f.assertEqual(code,200)
+    with zipfile.ZipFile(io.BytesIO(limited_package)) as z:
         current,=json.loads(z.read("manifesto.json"))["cycles"]
         f.assertFalse(current["files"])
         f.assertFalse(any("risks" in scope for scope in current["assessment"]["scopes"]))
@@ -92,7 +96,16 @@ def run_acceptance():
         preview=call(200,"/preview",package)
         f.assertEqual((preview["added"],preview["skipped"]),(1,0))
         f.assertEqual(call(200,"/history"),[])
+        expired = str(uuid.UUID(preview["id"]))
+        db_expires = docker(*psql, "-c", f"SELECT expires_at FROM rumo.portability_previews WHERE id='{expired}'", text=True).strip()
+        f.assertEqual(datetime.fromisoformat(preview["expires"]), datetime.fromisoformat(db_expires))
+        docker(*psql, "-c", f"UPDATE rumo.portability_previews SET expires_at=now()-interval '1 second' WHERE id='{expired}'")
+        call(404,"/restore/"+expired,package)
+        f.assertEqual(call(200,"/history"),[])
+        preview=call(200,"/preview",package)
         commit="/restore/"+preview["id"]
+        limited_preview=call(200,"/preview",limited_package)
+        f.assertEqual((limited_preview["added"],limited_preview["skipped"]),(1,0))
         # A storage failure after cycle insertion must roll back the whole return.
         docker(*psql,input=b"ALTER TABLE rumo.restored_originals ADD CONSTRAINT falha_controlada CHECK (false) NOT VALID;")
         call(500,commit,package)
@@ -101,6 +114,9 @@ def run_acceptance():
         result=call(200,commit,package)
         f.assertEqual(result["added"],1)
         f.assertEqual(call(200,commit,package)["added"],1)
+        # Another package for this cycle was previewed while the destination was empty.
+        duplicate=call(200,"/restore/"+limited_preview["id"],limited_package)
+        f.assertEqual((duplicate["added"],duplicate["skipped"]),(0,1))
         again=call(200,"/preview",package)
         f.assertEqual((again["added"],again["skipped"]),(0,1))
         f.assertEqual(call(200,"/restore/"+again["id"],package)["skipped"],1)

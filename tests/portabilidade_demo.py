@@ -30,19 +30,30 @@ class Portabilidade(unittest.TestCase):
         self.expect(400,PORT,ADMIN,"POST",{"all":True,"cycles":ids})
         self.expect(204,first+"/documents/pathway",ADMIN,"POST",{"revision":0,"pathway":"pgr"})
         payloads={}
-        for n in (1,2):
+        def add_original(n):
             doc=str(uuid.uuid4())
             payloads[doc]=f"AEP original {n}".encode()
             self.expect(204,first+"/documents/aep",ADMIN,"POST",{
                 "id":doc,"title":"AEP","pathwayRevision":1,"file":{
                     "name":"avaliação.txt","data":base64.b64encode(payloads[doc]).decode()}})
+            return doc
+        first_doc=add_original(1)
         ticket=self.expect(201,PORT,ADMIN,"POST",{"cycles":ids})
         self.assertEqual(ticket["count"],2)
         endpoint=PORT+"/"+ticket["id"]+"/archive"
         for credential in (BETA,RH):
             self.assertEqual(download(endpoint,credential)[0],404)
+        code,previous=download(endpoint,ADMIN)
+        self.assertEqual(code,200)
+        add_original(2)
         code,data=download(endpoint,ADMIN)
         self.assertEqual(code,200,data[:400])
+        with zipfile.ZipFile(io.BytesIO(previous)) as saved:
+            previous_manifest=json.loads(saved.read("manifesto.json"))
+            previous_cycle=next(c for c in previous_manifest["cycles"] if c["id"]==ids[0])
+            original,=previous_cycle["files"]
+            self.assertEqual((original["id"],original["revision"]),(first_doc,1))
+            self.assertEqual(saved.read(original["entry"]),payloads[first_doc])
         with zipfile.ZipFile(io.BytesIO(data)) as z:
             manifest=json.loads(z.read("manifesto.json"))
             self.assertEqual(manifest["organization"],ALFA.split("/")[2])
