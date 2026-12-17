@@ -10,7 +10,11 @@ Com os prazos informados pela API, a pasta indicou o horário do próximo envio 
 
 Em duas abas, os pedidos feitos no primeiro minuto usaram a mesma mensagem e o mesmo prazo. Ao usar o código em uma aba, a outra indicou a espera para o próximo envio. Às 13h17, o convite venceu durante o preenchimento do novo código. A página retirou o campo de verificação e mostrou o aviso de término. A aba que ficou em segundo plano também voltou ao aviso.
 
-A restauração de uma cópia em outro PostgreSQL conferiu os hashes de nove sessões de visitantes e os registros de dez convites e 51 originais. [Conferência da restauração](../../bd/tests/restauracao_documental.py)
+Na API de demonstração, o código solicitado às 13h15min34s venceu após dez minutos. A API recusou o código antigo e aceitou o novo. Uma mudança na seleção da empresa interrompeu a consulta e o download da revisão anterior. No Firefox com login individual e SMTP de teste, o teclado levou o visitante do código ao prazo da consulta e depois ao aviso de saída. O Plano selecionado ficou disponível para leitura. [Aceite de navegador](../tests/navegador_interface.py)
+
+Das 13h06 às 16h22, o ensaio da API acompanhou um mesmo convite por sete sessões. Em 202 rodadas, o visitante consultou duas versões, baixou a autorizada e recebeu HTTP 404 ao pedir o original da versão restrita à leitura ou de um documento fora da seleção. Cada uma das seis primeiras sessões venceu após 30 minutos. A sétima começou às 16h06min54s e terminou com o convite às 16h22. Um segundo depois, a consulta, o download e a solicitação de outro código retornaram HTTP 404. Dos 419 eventos do convite, a conferência identificou sete verificações de código aceitas, 202 consultas e 202 downloads.
+
+A primeira restauração em outro PostgreSQL conferiu nove sessões de visitantes, dez convites e 51 originais. Uma segunda cópia da instalação, feita com a sétima sessão aberta, preservou os hashes das 20 sessões, dos 18 convites e dos 82 originais do ambiente fictício. [Conferência da restauração](../../bd/tests/restauracao_documental.py)
 
 ### Aceite local de 14 de dezembro de 2026
 
