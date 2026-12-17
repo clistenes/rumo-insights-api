@@ -2,6 +2,16 @@
 
 Base de 30/11/2026. Este plano orienta a construção em um ambiente novo, desde o primeiro ciclo de demonstração até os testes necessários para usar dados reais. Os requisitos vêm do pacote V8.1.12 e das três decisões posteriores sobre relatos, registradas na seção 4. O primeiro resultado a demonstrar é uma empresa fictícia que abre uma coleta, acompanha a adesão, encerra o ciclo, recebe resultados liberados, registra uma medida, comprova uma execução e compartilha a versão autorizada de um documento.
 
+### Aceite local de 17 de dezembro de 2026
+
+Na pasta de documentos compartilhados, a administração fictícia permitiu a leitura de duas versões de uma AEP e o download de uma delas. No Firefox, antes da correção, um segundo pedido de código no primeiro minuto deixou apenas uma mensagem na caixa local. A tela oferecia o reenvio e manteve as duas prévias por 21 segundos após o vencimento do convite. Ao fechar, o foco foi para o corpo da página.
+
+Com os prazos informados pela API, a pasta indicou o horário do próximo envio e o foco foi para o campo do código. Às 13h11min05s, no horário de Fortaleza, o reenvio ficou disponível um minuto após o primeiro pedido. O segundo código abriu a pasta e o download reproduziu os bytes da AEP autorizada. Meio segundo depois do vencimento do convite, a tela já exibia o aviso com foco e os documentos haviam saído da página. [Acesso aos documentos](acesso-individual.md)
+
+Em duas abas, os pedidos feitos no primeiro minuto usaram a mesma mensagem e o mesmo prazo. Ao usar o código em uma aba, a outra indicou a espera para o próximo envio. Às 13h17, o convite venceu durante o preenchimento do novo código. A página retirou o campo de verificação e mostrou o aviso de término. A aba que ficou em segundo plano também voltou ao aviso.
+
+A restauração de uma cópia em outro PostgreSQL conferiu os hashes de nove sessões de visitantes e os registros de dez convites e 51 originais. [Conferência da restauração](../../bd/tests/restauracao_documental.py)
+
 ### Aceite local de 14 de dezembro de 2026
 
 Das 10h33 às 16h25, no horário de Fortaleza, 353 verificações acompanharam uma coleta fictícia na administração e no RH. Cada uma das 12 participações foi enviada duas vezes. O encerramento apurou 12 concluídas, 12 válidas e zero excluídas para 12 elegíveis. O ensaio conferiu 56 ZIPs e o vencimento de dez pedidos. Em cada participação, baixar novamente com o mesmo pedido atualizou a contagem, enquanto o arquivo já salvo preservou o valor anterior. O aceite documental também comparou a primeira e a segunda versão de uma AEP exportadas com o mesmo pedido. [Aceite de portabilidade](../tests/portabilidade_demo.py)

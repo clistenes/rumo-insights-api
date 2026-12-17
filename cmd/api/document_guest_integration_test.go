@@ -78,13 +78,34 @@ func exerciseDocumentGuest(t *testing.T, db *pgxpool.Pool, cfg loginConfig, prov
 	}
 	authorize := func() *http.Cookie {
 		t.Helper()
-		request(guest, "POST", visit+"/code", nil, nil, 204)
+		first := request(guest, "POST", visit+"/code", nil, nil, 204)
+		deadline := func(w *httptest.ResponseRecorder, name string) time.Time {
+			t.Helper()
+			value, err := time.Parse(time.RFC3339Nano, w.Header().Get(name))
+			if err != nil || !strings.Contains(w.Header().Get("Access-Control-Expose-Headers"), name) {
+				t.Fatalf("prazo ausente para o navegador: %s", name)
+			}
+			return value
+		}
+		inviteEnd := input["expires"].(time.Time)
+		codeEnd := deadline(first, "Rumo-Access-Expires")
+		resend := deadline(first, "Rumo-Resend-At")
+		expected := resend.Add(9 * time.Minute)
+		if inviteEnd.Before(expected) {
+			expected = inviteEnd
+		}
+		if !deadline(first, "Rumo-Invite-Expires").Equal(inviteEnd) || !codeEnd.Equal(expected) {
+			t.Fatal("validade do código divergente")
+		}
 		re := regexp.MustCompile(`uso único é ([A-Z2-7]+)\.`)
 		match := re.FindStringSubmatch(inbox())
 		if len(match) != 2 {
 			t.Fatal("código ausente")
 		}
-		request(guest, "POST", visit+"/code", nil, nil, 204)
+		repeated := request(guest, "POST", visit+"/code", nil, nil, 204)
+		if !deadline(repeated, "Rumo-Resend-At").Equal(resend) || !deadline(repeated, "Rumo-Access-Expires").Equal(codeEnd) {
+			t.Fatal("pedido repetido prorrogou o prazo do código")
+		}
 		request(guest, "POST", visit+"/verify", nil, map[string]string{"code": "INCORRETO"}, 403)
 		form := map[string]string{"code": match[1]}
 		w := request(guest, "POST", visit+"/verify", nil, form, 204)
@@ -92,6 +113,17 @@ func exerciseDocumentGuest(t *testing.T, db *pgxpool.Pool, cfg loginConfig, prov
 		cookies := w.Result().Cookies()
 		if len(cookies) != 1 || cookies[0].Name != guestCookie || !cookies[0].HttpOnly || !cookies[0].Secure || w.Body.Len() != 0 {
 			t.Fatal("sessão do visitante inválida")
+		}
+		var stored time.Time
+		if err := db.QueryRow(t.Context(), "SELECT expires_at FROM rumo.document_guest_sessions WHERE token_hash=$1", tokenHash(cookies[0].Value)).Scan(&stored); err != nil {
+			t.Fatal(err)
+		}
+		if !deadline(w, "Rumo-Access-Expires").Equal(stored) || !deadline(w, "Rumo-Invite-Expires").Equal(inviteEnd) {
+			t.Fatal("validade da consulta divergente do banco")
+		}
+		used := request(guest, "POST", visit+"/code", nil, nil, 204)
+		if used.Header().Get("Rumo-Access-Expires") != "" || !deadline(used, "Rumo-Resend-At").Equal(resend) {
+			t.Fatal("o código consumido continuou disponível durante a espera pelo reenvio")
 		}
 		return cookies[0]
 	}
@@ -122,6 +154,7 @@ func exerciseDocumentGuest(t *testing.T, db *pgxpool.Pool, cfg loginConfig, prov
 	_ = inbox()
 	visitor = authorize()
 	input["id"] = expired
+	input["expires"] = time.Now().UTC().Add(3 * time.Minute).Truncate(time.Second)
 	request(admin, "POST", desk, owner, input, 204)
 	visit = "/auth/guests/" + expired
 	deliver()

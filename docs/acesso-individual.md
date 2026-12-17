@@ -37,13 +37,17 @@ No Painel da empresa, abra **Documentos do ciclo**, salve a seleção com o aces
 
 O link recebido abre a página de documentos. O visitante solicita um código, recebe-o no endereço convidado e o informa na página. O código vale dez minutos e permite até cinco tentativas. A consulta dura até trinta minutos, limitada também pela validade do convite. Revogar o convite ou salvar outra revisão da seleção encerra o acesso à versão anterior. Uma liberação de origem retirada também impede o acesso ao documento correspondente.
 
+Ao solicitar o código, o foco vai para o campo de verificação. A página exibe a hora de vencimento e informa quando será possível pedir outro código. Durante o primeiro minuto, repetir o pedido em outra aba mantém o prazo original. Se o convite terminar antes do próximo envio, a opção de reenvio sai da tela.
+
+Depois da verificação, o foco vai para a hora limite da consulta. Ao vencer o prazo ou sair da pasta, o visitante recebe o foco no aviso de encerramento. Enquanto o convite estiver válido, o visitante pode solicitar outro código para voltar a consultar os documentos.
+
 ## Aceite em navegador
 
 A partir de `api/`, com o PostgreSQL de desenvolvimento migrado, as imagens Compose de desenvolvimento, Firefox e geckodriver instalados, execute `python3 -B tests/navegador_individual.py`. O teste compila a aplicação estática e abre portas locais temporárias. Ele percorre login, Jornada, coleta e retorno por designação. Na Jornada, anexa uma ata, vincula o original a outra atividade e segue o atalho pelo teclado. Confere também a edição ao cancelar a navegação, o foco ao confirmar a troca e os bytes do download. O percurso inclui filtros do inventário, execuções do Plano, prévia de documentos e contatos. O emissor TLS e a chave de teste duram apenas durante o aceite.
 
 Na coleta, o servidor de teste simula um erro de gateway depois de gravar a primeira participação. O Firefox repete o envio pelo teclado e confere o foco na confirmação. Ao iniciar para outra pessoa, verifica o setor, as oito páginas de itens e as perguntas abertas em branco. Essa segunda pessoa permanece na última página enquanto a administração encerra a coleta. Ao tentar enviar, recebe o foco no aviso de convite indisponível. O formulário sai da tela e a administração confere o total de participações.
 
-Para conferir a pasta externa, o mesmo teste envia um convite e um código a uma caixa SMTP temporária dentro da instalação fictícia. O navegador segue o endereço recebido, digita o código e abre o Plano selecionado para leitura. O teste também percorre os comandos Voltar e Avançar na mesma aba.
+Para conferir a pasta externa, o mesmo teste envia um convite e um código a uma caixa SMTP temporária dentro da instalação fictícia. O navegador segue o endereço recebido, verifica a espera para reenvio, digita o código e abre o Plano selecionado para leitura. O teste confere o foco no campo, no prazo da consulta e na saída. Também percorre os comandos Voltar e Avançar na mesma aba.
 
 O percurso de portabilidade também baixa o ZIP de um ciclo, confere o total de participações e os bytes da ata e identifica o ciclo existente na prévia. Para acompanhar os 15 minutos de validade do pedido e da prévia, execute `python3 -B tests/navegador_individual.py --prazo-portabilidade`. O teste renova as duas operações pelo teclado com o mesmo ciclo e o mesmo arquivo.
 

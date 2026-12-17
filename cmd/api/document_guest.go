@@ -42,6 +42,7 @@ func (a individualLogin) documentGuest(page string) http.HandlerFunc {
 		}
 		ctx := r.Context()
 		var token string
+		var deadlines guestDeadlines
 		var documents []selectedDocument
 		var f documentFormat
 		err = pgx.BeginFunc(ctx, a.db, func(tx pgx.Tx) error {
@@ -58,11 +59,12 @@ func (a individualLogin) documentGuest(page string) http.HandlerFunc {
 				if a.config.Mail == nil {
 					return errors.New("document mail unavailable")
 				}
-				return requestDocumentCode(ctx, tx, inv, func(ctx context.Context, to, subject, body string) error {
+				deadlines, err = requestDocumentCode(ctx, tx, inv, func(ctx context.Context, to, subject, body string) error {
 					return a.config.Mail.send(ctx, to, subject, body, loginRandom())
 				})
+				return err
 			case "verify":
-				token, err = verifyDocumentCode(ctx, tx, inv, in.Code)
+				token, deadlines, err = verifyDocumentCode(ctx, tx, inv, in.Code)
 				return err
 			}
 			var allowed bool
@@ -94,12 +96,14 @@ func (a individualLogin) documentGuest(page string) http.HandlerFunc {
 		case page == "verify" && token == "":
 			http.Error(w, "Código inválido ou vencido.", 403)
 		case page == "verify":
+			deadlines.write(w)
 			loginCookie(w, guestCookie, token, 1800)
 			w.WriteHeader(204)
 		case page == "logout":
 			loginCookie(w, guestCookie, "", -1)
 			w.WriteHeader(204)
 		case page == "code":
+			deadlines.write(w)
 			w.WriteHeader(204)
 		case page == "documents":
 			w.Header().Set("Content-Type", "application/json")

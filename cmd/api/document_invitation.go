@@ -21,6 +21,7 @@ type guestInvite struct {
 	Org      pgtype.UUID
 	Revision int
 	Email    string
+	Expires  time.Time
 }
 
 func (inv guestInvite) event(ctx context.Context, tx pgx.Tx, kind string, doc string) error {
@@ -39,10 +40,10 @@ func activeInvite(ctx context.Context, tx pgx.Tx, id pgtype.UUID, issuer string)
 	if err != nil {
 		return inv, err
 	}
-	err = tx.QueryRow(ctx, `SELECT i.id,c.organization_id,i.revision,i.recipient FROM rumo.document_invitations i JOIN rumo.cycles c ON c.id=i.cycle_id
+	err = tx.QueryRow(ctx, `SELECT i.id,c.organization_id,i.revision,i.recipient,i.expires_at FROM rumo.document_invitations i JOIN rumo.cycles c ON c.id=i.cycle_id
         JOIN rumo.organizations o ON o.id=c.organization_id WHERE i.id=$1 AND rumo.contract_access(o.id) NOT IN ('signed_only','expired') AND i.revoked_at IS NULL AND i.expires_at>clock_timestamp() AND o.archived_at IS NULL
         AND (i.issuer IS NULL OR (c.mode='official' AND EXISTS(SELECT FROM rumo.company_menu(o.id,`+publishedMenu+`) WHERE code='fiscal' AND available)))
-        AND i.revision=(SELECT max(revision) FROM rumo.document_selections WHERE cycle_id=i.cycle_id) FOR UPDATE OF i`, id).Scan(&inv.ID, &inv.Org, &inv.Revision, &inv.Email)
+        AND i.revision=(SELECT max(revision) FROM rumo.document_selections WHERE cycle_id=i.cycle_id) FOR UPDATE OF i`, id).Scan(&inv.ID, &inv.Org, &inv.Revision, &inv.Email, &inv.Expires)
 	return inv, err
 }
 func codeDigest(id pgtype.UUID, code string) []byte {
@@ -50,45 +51,81 @@ func codeDigest(id pgtype.UUID, code string) []byte {
 	return sum[:]
 }
 
-func requestDocumentCode(ctx context.Context, tx pgx.Tx, inv guestInvite, send func(context.Context, string, string, string) error) error {
+// Both guest endpoints keep their existing response bodies, including the
+// empty response when the individual login sets an HttpOnly cookie.
+type guestDeadlines struct {
+	invite, access, resend time.Time
+}
+
+func (d guestDeadlines) write(w http.ResponseWriter) {
+	h := w.Header()
+	h.Set("Access-Control-Expose-Headers", "Rumo-Invite-Expires, Rumo-Access-Expires, Rumo-Resend-At")
+	h.Set("Rumo-Invite-Expires", d.invite.UTC().Format(time.RFC3339Nano))
+	if !d.access.IsZero() {
+		h.Set("Rumo-Access-Expires", d.access.UTC().Format(time.RFC3339Nano))
+	}
+	if !d.resend.IsZero() {
+		h.Set("Rumo-Resend-At", d.resend.UTC().Format(time.RFC3339Nano))
+	}
+}
+
+func requestDocumentCode(ctx context.Context, tx pgx.Tx, inv guestInvite, send func(context.Context, string, string, string) error) (guestDeadlines, error) {
+	deadlines := guestDeadlines{invite: inv.Expires}
 	var random [8]byte
 	if _, err := rand.Read(random[:]); err != nil {
-		return err
+		return deadlines, err
 	}
 	code := base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(random[:])
-	res, err := tx.Exec(ctx, `UPDATE rumo.document_invitations SET code_hash=$2,code_sent_at=clock_timestamp(),attempts=0 WHERE id=$1
-            AND (code_sent_at IS NULL OR code_sent_at<clock_timestamp()-interval '1 minute')`, inv.ID, codeDigest(inv.ID, code))
-	if err != nil || res.RowsAffected() == 0 {
-		return err
+	var sent time.Time
+	err := tx.QueryRow(ctx, `UPDATE rumo.document_invitations SET code_hash=$2,code_sent_at=clock_timestamp(),attempts=0 WHERE id=$1
+            AND (code_sent_at IS NULL OR code_sent_at<clock_timestamp()-interval '1 minute') RETURNING code_sent_at`, inv.ID, codeDigest(inv.ID, code)).Scan(&sent)
+	available := true
+	if errors.Is(err, pgx.ErrNoRows) {
+		// A second tab may request the same code during the one-minute wait.
+		err = tx.QueryRow(ctx, `SELECT code_sent_at,code_hash IS NOT NULL AND attempts<5
+            FROM rumo.document_invitations WHERE id=$1`, inv.ID).Scan(&sent, &available)
+	} else if err == nil {
+		if err = inv.event(ctx, tx, "code_requested", ""); err == nil {
+			err = send(ctx, inv.Email, "Codigo de acesso aos documentos", "Seu código de uso único é "+code+". Ele vale por dez minutos.")
+		}
 	}
-	if err = inv.event(ctx, tx, "code_requested", ""); err != nil {
-		return err
+	if err != nil {
+		return deadlines, err
 	}
-	return send(ctx, inv.Email, "Codigo de acesso aos documentos", "Seu código de uso único é "+code+". Ele vale por dez minutos.")
+	deadlines.resend = sent.Add(time.Minute)
+	if available {
+		deadlines.access = sent.Add(10 * time.Minute)
+		if deadlines.access.After(inv.Expires) {
+			deadlines.access = inv.Expires
+		}
+	}
+	return deadlines, nil
 }
-func verifyDocumentCode(ctx context.Context, tx pgx.Tx, inv guestInvite, code string) (string, error) {
+
+func verifyDocumentCode(ctx context.Context, tx pgx.Tx, inv guestInvite, code string) (string, guestDeadlines, error) {
+	deadlines := guestDeadlines{invite: inv.Expires}
 	var digest []byte
 	err := tx.QueryRow(ctx, `UPDATE rumo.document_invitations SET attempts=attempts+1 WHERE id=$1 AND code_hash IS NOT NULL
             AND code_sent_at>clock_timestamp()-interval '10 minutes' AND attempts<5 RETURNING code_hash`, inv.ID).Scan(&digest)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return "", nil
+		return "", deadlines, nil
 	}
 	if err != nil {
-		return "", err
+		return "", deadlines, err
 	}
 	if subtle.ConstantTimeCompare(codeDigest(inv.ID, code), digest) != 1 {
-		return "", inv.event(ctx, tx, "code_rejected", "")
+		return "", deadlines, inv.event(ctx, tx, "code_rejected", "")
 	}
 	token := loginRandom()
-	_, err = tx.Exec(ctx, `INSERT INTO rumo.document_guest_sessions(token_hash,invite_id,expires_at)
-            SELECT $2,id,LEAST(expires_at,clock_timestamp()+interval '30 minutes') FROM rumo.document_invitations WHERE id=$1`, inv.ID, tokenHash(token))
+	err = tx.QueryRow(ctx, `INSERT INTO rumo.document_guest_sessions(token_hash,invite_id,expires_at)
+            SELECT $2,id,LEAST(expires_at,clock_timestamp()+interval '30 minutes') FROM rumo.document_invitations WHERE id=$1 RETURNING expires_at`, inv.ID, tokenHash(token)).Scan(&deadlines.access)
 	if err != nil {
-		return "", err
+		return "", deadlines, err
 	}
 	if _, err = tx.Exec(ctx, `UPDATE rumo.document_invitations SET code_hash=NULL WHERE id=$1`, inv.ID); err != nil {
-		return "", err
+		return "", deadlines, err
 	}
-	return token, inv.event(ctx, tx, "guest_verified", "")
+	return token, deadlines, inv.event(ctx, tx, "guest_verified", "")
 }
 
 type documentInvitationInput struct {

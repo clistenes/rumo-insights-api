@@ -294,11 +294,21 @@ def check_visitor_navigation(front, browser, invitation, address, mailbox):
     if not code:
         raise RuntimeError("A mensagem ao visitante não contém o código de uso único.")
     field = wait_for(lambda: js("return document.querySelector('input[autocomplete=one-time-code]')"), "Campo do código ausente.")
+    wait_for(lambda: js("""return document.activeElement === document.querySelector('main input')
+        && document.querySelector('main button').disabled && document.querySelector('main time')?.dateTime"""),
+        "A página não indicou o prazo do código, a espera do reenvio e o foco no campo.")
+    code_end = js("return Date.parse(document.querySelector('main time').dateTime)")
     request("POST", path + "/element/" + field[ELEMENT] + "/value", {"text": code[1]})
-    button("Acessar documentos")
+    Keyboard(browser).press(Keyboard.ENTER)
     wait_for(lambda: js("""const articles = document.querySelectorAll('main article');
         return articles.length === 1 && articles[0].querySelector('h4')?.textContent.includes('Plano') &&
             !document.querySelector('main section button');"""), "A pasta não exibiu apenas o Plano selecionado para leitura.")
+    if not js("return document.activeElement.matches('main p') && Date.parse(document.activeElement.querySelector('time')?.dateTime) > arguments[0]", code_end):
+        raise RuntimeError("O prazo da consulta não recebeu o foco após a verificação.")
+    button("Sair da consulta")
+    wait_for(lambda: js("""return document.activeElement.matches('main [role=status]')
+        && document.activeElement.textContent === 'Você saiu da consulta.' && !document.querySelector('main article')"""),
+        "A saída da pasta não levou o foco ao aviso.")
     request("POST", path + "/back", {})
     wait_for(lambda: js(missing), "Voltar manteve o convite na página sem destinatário.")
     request("POST", path + "/forward", {})

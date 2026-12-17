@@ -130,17 +130,20 @@ func (api demoAPI) requestGuestCode(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
+	var deadlines guestDeadlines
 	err := pgx.BeginFunc(ctx, api.db, func(tx pgx.Tx) error {
 		inv, err := activeInvite(ctx, tx, id, "")
 		if err != nil {
 			return err
 		}
-		return requestDocumentCode(ctx, tx, inv, deliverInviteMail)
+		deadlines, err = requestDocumentCode(ctx, tx, inv, deliverInviteMail)
+		return err
 	})
 	if err != nil {
 		assessmentFailure(w, err)
 		return
 	}
+	deadlines.write(w)
 	w.WriteHeader(204)
 }
 func (api demoAPI) verifyGuestCode(w http.ResponseWriter, r *http.Request) {
@@ -154,13 +157,14 @@ func (api demoAPI) verifyGuestCode(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
+	var deadlines guestDeadlines
 	var token string
 	err := pgx.BeginFunc(ctx, api.db, func(tx pgx.Tx) error {
 		inv, err := activeInvite(ctx, tx, id, "")
 		if err != nil {
 			return err
 		}
-		token, err = verifyDocumentCode(ctx, tx, inv, in.Code)
+		token, deadlines, err = verifyDocumentCode(ctx, tx, inv, in.Code)
 		return err
 	})
 	if err != nil {
@@ -171,6 +175,7 @@ func (api demoAPI) verifyGuestCode(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Código inválido ou vencido.", 403)
 		return
 	}
+	deadlines.write(w)
 	writeOne(w, 200, map[string]string{"token": token}, nil)
 }
 
