@@ -175,7 +175,24 @@ def check_document_preview(keyboard, documents):
                  "O comando de fechar a prévia não recebeu foco.")
     if not js("return [...document.querySelectorAll('button')].find(b => b.textContent === 'Exportar originais em ZIP')?.disabled"):
         raise RuntimeError("A seleção somente para leitura habilitou a exportação.")
-    post_fixture(js, documents + "/selection", {"revision": 1, "items": []})
+    keyboard.press(keyboard.ESCAPE)
+    wait_for(lambda: js("return document.activeElement.textContent === 'Apresentar seleção salva'"),
+             "A apresentação não devolveu o foco antes da troca de revisão.")
+    post_fixture(js, documents + "/selection", {"revision": 1, "items": [{"id": other, "download": True}]})
+    keyboard.press(keyboard.ENTER)
+    wait_for(lambda: js("""const section = document.activeElement.closest('details');
+        return !document.querySelector('dialog[open]') &&
+            document.activeElement.textContent === 'Documentos compartilhados — acesso externo' &&
+            section.querySelector('[role=status]').textContent.includes('A seleção mudou') &&
+            [...section.querySelectorAll('label')].some(l => l.textContent.includes('Avaliação de uso interno') &&
+                l.querySelector('select')?.value === 'download');"""),
+        "A apresentação abriu uma revisão diferente da exibida no formulário.")
+    keyboard.activate("button", "Apresentar seleção salva")
+    wait_for(lambda: js("""const d = document.querySelector('dialog[open]');
+        return d?.querySelectorAll('article').length === 1 && d.innerText.includes('Avaliação de uso interno') &&
+            !d.innerText.includes('Avaliação para apresentação');"""),
+        "A segunda abertura não apresentou a revisão conferida.")
+    post_fixture(js, documents + "/selection", {"revision": 2, "items": []})
     wait_for(lambda: js("""return !document.querySelector('dialog[open]') &&
         !document.querySelector('dialog article') &&
         document.activeElement.textContent === 'Documentos compartilhados — acesso externo'"""),
@@ -184,7 +201,7 @@ def check_document_preview(keyboard, documents):
     plan = str(uuid4())
     post_fixture(js, documents + "/inventory", {"id": str(uuid4()), "pathwayRevision": 1})
     post_fixture(js, documents + "/plan", {"id": plan, "pathwayRevision": 1})
-    post_fixture(js, documents + "/selection", {"revision": 2, "items": [{"id": plan, "download": False}]})
+    post_fixture(js, documents + "/selection", {"revision": 3, "items": [{"id": plan, "download": False}]})
 
 
 def check_portability(browser, cycle, company, downloads, check_expiry):
