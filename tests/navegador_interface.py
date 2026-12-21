@@ -151,6 +151,29 @@ def check_inventory_and_plan(keyboard, project, cycle, downloads):
     print("Firefox · filtros do inventário, medida e download da evidência do ciclo conferidos pelo teclado.", flush=True)
 
 
+def check_document_invitations(keyboard, documents):
+    js = keyboard.js
+    address = f"prazo-{uuid4()}@example.test"
+    expires = datetime.now(timezone.utc) + timedelta(seconds=22)
+    post_fixture(js, documents + "/invitations", {"id": str(uuid4()), "email": address,
+                                                  "revision": 1, "expires": expires.isoformat()})
+    keyboard.activate("summary", "Convites individuais")
+    keyboard.tab_to("return [...document.querySelectorAll('label')].find(l => l.textContent === 'E-mail do visitante')?.querySelector('input')",
+                    "o e-mail do visitante")
+    keyboard.type_text("rascunho@example.test")
+    keyboard.tab_to("return document.querySelector('button[data-invite]')", "a revogação do convite documental")
+    time.sleep(max(0, (expires - datetime.now(timezone.utc)).total_seconds() - 2))
+    if not js("return document.activeElement.textContent === 'Revogar convite'"):
+        raise RuntimeError("A revogação perdeu o foco antes do vencimento.")
+    wait_for(lambda: js("""const row = document.activeElement.closest('article');
+        return document.activeElement.matches('p') && document.activeElement.textContent.startsWith('Vencido') &&
+            row?.textContent.includes(arguments[0]) && !row.querySelector('button') &&
+            row.closest('details').querySelector('input[type=email]').value === 'rascunho@example.test';""", address),
+        "O vencimento não preservou o rascunho e o foco na situação do convite.", timeout=5)
+    keyboard.activate("summary", "Convites individuais", reverse=True)
+    print("Firefox · vencimento do convite no painel, foco e e-mail em edição conferidos.", flush=True)
+
+
 def check_document_preview(keyboard, documents):
     js = keyboard.js
     selected, other = str(uuid4()), str(uuid4())
@@ -161,7 +184,8 @@ def check_document_preview(keyboard, documents):
     post_fixture(js, documents + "/selection", {"revision": 0, "items": [{"id": selected, "download": False}]})
     keyboard.activate("summary", "Documentos do ciclo")
     keyboard.activate("summary", "Documentos compartilhados — acesso externo")
-    keyboard.activate("button", "Apresentar seleção salva")
+    check_document_invitations(keyboard, documents)
+    keyboard.activate("button", "Apresentar seleção salva", reverse=True)
     wait_for(lambda: js("""const d = document.querySelector('dialog[open]');
         return d?.querySelector('button') === document.activeElement &&
             d.querySelectorAll('article').length === 1 && d.innerText.includes('Avaliação para apresentação') &&
