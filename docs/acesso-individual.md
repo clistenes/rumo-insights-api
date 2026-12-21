@@ -37,6 +37,8 @@ No Painel da empresa, abra **Documentos do ciclo**, salve a seleção com o aces
 
 Se outra sessão salvar uma revisão entre a conferência e a apresentação, o painel atualiza os campos e volta o foco para **Documentos compartilhados — acesso externo**. Confira as permissões e abra a apresentação novamente. Uma mudança durante a apresentação fecha a prévia na próxima consulta. Se a mudança ocorrer antes do envio de um convite, o formulário preserva o endereço e a validade. Confira a revisão atual e use **Enviar convite** para confirmar.
 
+Se precisar ajustar permissões enquanto preenche um convite, use **Salvar seleção**. Ao confirmar a revisão, o painel preserva o e-mail e a validade e devolve o foco à seção de documentos compartilhados. O envio ainda depende de **Enviar convite**. Salvar uma nova revisão encerra os convites da revisão anterior.
+
 Com **Convites individuais** aberto, o painel atualiza a lista a cada 15 segundos e ao voltar para a janela. Quando o prazo termina, **Revogar convite** sai da tela. Se o botão estava com o foco, o teclado passa para a situação do convite.
 
 O link recebido abre a página de documentos. O visitante solicita um código, recebe-o no endereço convidado e o informa na página. O código vale dez minutos e permite até cinco tentativas. A consulta dura até trinta minutos, limitada também pela validade do convite. Revogar o convite ou salvar outra revisão da seleção encerra o acesso à versão anterior. Uma liberação de origem retirada também impede o acesso ao documento correspondente.

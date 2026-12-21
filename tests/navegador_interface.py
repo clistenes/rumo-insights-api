@@ -215,9 +215,11 @@ def check_document_preview(keyboard, documents):
                 l.querySelector('select')?.value === 'download');"""),
         "A apresentação abriu uma revisão diferente da exibida no formulário.")
     keyboard.activate("button", "Salvar seleção")
-    wait_for(lambda: js("""return [...document.querySelectorAll('details')].some(d =>
-        d.querySelector('summary')?.textContent === 'Documentos compartilhados — acesso externo' &&
-        d.innerText.includes('revisão 3'));"""), "O formulário não carregou a revisão salva.")
+    wait_for(lambda: js("""const section = document.activeElement.closest('details');
+        return document.activeElement.textContent === 'Documentos compartilhados — acesso externo' &&
+            section.innerText.includes('revisão 3') &&
+            section.querySelector('input[type=email]')?.value === 'rascunho@example.test';"""),
+        "Salvar a revisão perdeu o foco da seção ou o e-mail em edição.")
     saved = js("return fetch(arguments[0],{credentials:'include'}).then(r=>r.json())", documents + "/selection")
     if [(doc["id"], doc["download"]) for doc in saved["documents"]] != [(added, True)]:
         raise RuntimeError("Salvar a seleção perdeu a versão incluída em outra sessão ou alterou sua permissão.")
