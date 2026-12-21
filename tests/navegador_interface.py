@@ -225,7 +225,7 @@ def check_document_preview(keyboard, documents):
     plan = str(uuid4())
     post_fixture(js, documents + "/inventory", {"id": str(uuid4()), "pathwayRevision": 1})
     post_fixture(js, documents + "/plan", {"id": plan, "pathwayRevision": 1})
-    post_fixture(js, documents + "/selection", {"revision": 3, "items": [{"id": plan, "download": False}]})
+    post_fixture(js, documents + "/selection", {"revision": 3, "items": [{"id": plan, "download": True}]})
 
 
 def check_portability(browser, cycle, company, downloads, check_expiry):
@@ -302,7 +302,9 @@ def check_company_contacts(keyboard):
         raise RuntimeError("O teclado não selecionou a equipe do plano.")
     keyboard.activate("button", "Criar convite individual")
     keyboard.activate("summary", "Pessoa convidada · Aguardando aceite")
-    keyboard.activate("button", "Revogar convite")
+    keyboard.tab_to("""const person = [...document.querySelectorAll('summary')].find(s => s.textContent === 'Pessoa convidada · Aguardando aceite');
+        return person?.parentElement.querySelector('button');""", "a revogação do convite da equipe do plano")
+    keyboard.press(keyboard.ENTER)
     wait_for(lambda: js("""const s = [...document.querySelectorAll('summary')].find(e => e.textContent === 'Pessoa convidada · Revogado');
         return s && !s.parentElement.querySelector('input[readonly]');"""), "O convite revogado conservou o link de aceite.")
     print("Firefox · convite da equipe do plano criado e revogado pelo teclado.", flush=True)
@@ -357,15 +359,44 @@ def check_visitor_navigation(front, browser, invitation, address, mailbox):
     print("Firefox · convite individual e código por SMTP de teste, Plano somente para leitura, Voltar e Avançar conferidos.", flush=True)
 
 
-def invite_visitor(js, documents, mailbox, front):
-    ident = str(uuid4())
-    address = "visita-" + ident + "@example.test"
+def invite_visitor(keyboard, documents, mailbox, front):
+    js = keyboard.js
+    address = f"visita-{uuid4()}@example.test"
+    keyboard.activate("summary", "Documentos do ciclo", reverse=True)
+    wait_for(lambda: js("return !document.querySelector('dialog[aria-label=\"Apresentação de documentos\"]')"),
+             "A seção documental continuou aberta.")
+    keyboard.press(keyboard.ENTER)
+    keyboard.activate("summary", "Documentos compartilhados — acesso externo")
+    keyboard.activate("summary", "Convites individuais")
+    keyboard.tab_to("return [...document.querySelectorAll('label')].find(l => l.textContent === 'E-mail do visitante')?.querySelector('input')",
+                    "o endereço do convite")
+    keyboard.type_text(address)
+    expires = js("""const input = document.activeElement.form.elements.expires;
+        const end = new Date(Date.now() + 3600000);
+        input.value = new Date(end.getTime() - end.getTimezoneOffset() * 60000).toISOString().slice(0,16);
+        return input.value;""")
     selection = js("return fetch(arguments[0],{credentials:'include'}).then(r=>r.json())", documents + "/selection")
-    post_fixture(js, documents + "/invitations", {"id": ident, "email": address, "revision": selection["revision"],
-                                                  "expires": (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat()})
+    plan, = selection["documents"]
+    post_fixture(js, documents + "/selection", {"revision": selection["revision"],
+                                                "items": [{"id": plan["id"], "download": False}]})
+    keyboard.activate("button", "Enviar convite")
+    wait_for(lambda: js("""const section = document.activeElement.closest('details');
+        return document.activeElement.textContent === 'Documentos compartilhados — acesso externo' &&
+            section.querySelector('input[type=email]').value === arguments[0] &&
+            section.querySelector('[name=expires]').value === arguments[1] &&
+            [...section.querySelectorAll('button')].find(b=>b.textContent==='Exportar originais em ZIP')?.disabled;""", address, expires),
+        "A troca de permissões perdeu os dados do convite ou manteve o download disponível.")
+    lookup = """return fetch(arguments[0]+'/invitations',{credentials:'include'}).then(r=>r.json())
+        .then(rows=>rows.filter(row=>row.email===arguments[1]))"""
+    if js(lookup, documents, address):
+        raise RuntimeError("O convite foi registrado antes de conferir a nova seleção.")
+    keyboard.activate("button", "Enviar convite")
     message = received_message(mailbox, address, "Convite para documentos")
+    invitation, = js(lookup, documents, address)
+    if invitation["revision"] != selection["revision"] + 1:
+        raise RuntimeError("Convite vinculado à seleção anterior.")
     for line in message.splitlines():
-        if line.strip() == front + "/documentos/#convite=" + ident:
+        if line.strip() == front + "/documentos/#convite=" + invitation["id"]:
             return line.strip(), address
     raise RuntimeError("O e-mail não continha o endereço do convite deste ciclo.")
 

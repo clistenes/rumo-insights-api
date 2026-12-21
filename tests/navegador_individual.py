@@ -270,7 +270,7 @@ def browse(front, api, browser, downloads, mailbox, check_expiry=False):
         check_inventory_and_plan(keyboard, organization + "/plans/" + cycle, cycle, downloads)
         documents = organization + "/dashboard/" + cycle + "/documents"
         check_document_preview(keyboard, documents)
-        invitation, address = invite_visitor(js, documents, mailbox, front)
+        invitation, address = invite_visitor(keyboard, documents, mailbox, front)
         check_company_contacts(keyboard)
         check_portability(browser, cycle, company, downloads, check_expiry)
         width = js("return window.innerWidth")
