@@ -2,6 +2,16 @@
 
 Base de 30/11/2026. Este plano orienta a construção em um ambiente novo, desde o primeiro ciclo de demonstração até os testes necessários para usar dados reais. Os requisitos vêm do pacote V8.1.12 e das três decisões posteriores sobre relatos, registradas na seção 4. O primeiro resultado a demonstrar é uma empresa fictícia que abre uma coleta, acompanha a adesão, encerra o ciclo, recebe resultados liberados, registra uma medida, comprova uma execução e compartilha a versão autorizada de um documento.
 
+### Aceite local de 21 de dezembro de 2026
+
+No Firefox, a seleção da empresa indicava as versões 1 e 2 de uma AEP enquanto a apresentação abria a versão 3, salva em outra sessão. Após a correção, o painel voltou o foco para **Documentos compartilhados — acesso externo** e indicou as permissões atuais. Uma segunda abertura apresentou a versão 3. Outra mudança durante a apresentação fechou a prévia. O ZIP da revisão seguinte incluiu somente o original autorizado. [Aceite do navegador](../tests/navegador_interface.py)
+
+O painel de convites da demonstração mantinha **Revogar convite** após o vencimento. Na repetição, o foco passou para **Vencido** e o e-mail em edição permaneceu preenchido. A administração também revogou pelo teclado um convite de 60 dias. A atualização de outro convite para **Seleção substituída** preservou o foco no e-mail.
+
+No acesso individual, outra sessão retirou a permissão de download do Plano antes do envio de um convite. A primeira tentativa preservou o endereço e a validade e atualizou a seleção. O teste confirmou que a API ainda não havia registrado o convite. Após nova confirmação, o visitante recebeu o link e abriu o Plano para leitura. [Acesso individual](acesso-individual.md)
+
+A restauração em outro PostgreSQL conferiu 15 organizações, 35 permissões de contas, três vínculos de carteira, dez contratos, 12 revisões contratuais e oito mudanças de acesso. Em outra cópia com API própria, quatro empresas fictícias mantiveram as condições de acesso ao documento. A consulta e o download funcionaram nos contratos ativos e no período de exportação. A API retornou HTTP 404 após o término desse período e na situação restrita aos documentos assinados. A reativação de um contrato e a revogação de um convite posteriores à cópia tiveram efeito apenas na origem. [Conferência da restauração](../../bd/tests/restauracao_documental.py)
+
 ### Aceite local de 17 de dezembro de 2026
 
 Na pasta de documentos compartilhados, a administração fictícia permitiu a leitura de duas versões de uma AEP e o download de uma delas. No Firefox, antes da correção, um segundo pedido de código no primeiro minuto deixou apenas uma mensagem na caixa local. A tela oferecia o reenvio e manteve as duas prévias por 21 segundos após o vencimento do convite. Ao fechar, o foco foi para o corpo da página.
