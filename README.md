@@ -119,6 +119,8 @@ Com as três aplicações e as cargas fictícias em execução, suba a caixa loc
 
 A partir deste repositório, `python3 -B tests/convite_documental_demo.py` verifica envio, código incorreto, expiração, consulta de versões, acesso direto ao original, saída, troca de seleção e revogação. **Sair da consulta** encerra a sessão no servidor. O convite continua válido até o vencimento, a revogação ou a troca de seleção. O painel do visitante usa a origem da interface configurada em `RUMO_FRONTEND_ORIGIN`.
 
+Com Firefox e geckodriver disponíveis, execute `python3 -B tests/navegador_visitante_demo.py`. O teste abre uma pasta fictícia, retira a liberação da matriz e tenta baixar o inventário pelo teclado. A pasta deve preservar a AEP independente e permitir o download de seu original. A revogação do convite encerra também esse acesso.
+
 ### Conferir a publicação de tutoriais
 
 Com as seis cargas fictícias aplicadas, a Administração Rumo edita o acervo em **Gestão de tutoriais e vídeos**. O rascunho conserva a edição já publicada para os leitores até que a nova versão seja publicada. A empresa encontra a transcrição em **Ajuda** e, quando há etapa associada, na Jornada. O aceite local é `python3 -B tests/ajuda_demo.py`.
