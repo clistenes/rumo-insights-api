@@ -35,7 +35,7 @@ func slideTextBox(id int, name string, y, height, size int, bold bool, lines []s
 func slideLines(paragraphs []string) []string {
 	const width = 62
 	var lines []string
-	for _, para := range paragraphs {
+	for _, para := range strings.Split(strings.Join(paragraphs, "\n"), "\n") {
 		var line []rune
 		for _, word := range strings.Fields(para) {
 			runes := []rune(word)

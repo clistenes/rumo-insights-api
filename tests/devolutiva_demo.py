@@ -28,8 +28,9 @@ class Devolutiva(unittest.TestCase):
         self.assertTrue(set(measures)<={m["id"] for m in available})
         self.expect(404,endpoint,BETA)
         ids=[]
+        opening=["Comunicado à equipe & avaliação."]+[f"Ponto {n} para discussão." for n in range(1,8)]
         for version,variant in enumerate(("full","brief","text"),1):
-            edit={"variant":variant,"opening":"Comunicado à equipe & avaliação.","next":"Conferir a execução no próximo encontro.","measures":measures[:1]}
+            edit={"variant":variant,"opening":"\n".join(opening),"next":"Conferir a execução no próximo encontro.","measures":measures[:1]}
             self.expect(409,endpoint,ADMIN,"POST",{"edit":{**edit,"measures":[str(uuid.uuid4())]}})
             preview=self.expect(200,endpoint,ADMIN,"POST",{"edit":edit})
             body={"id":str(uuid.uuid4()),"digest":preview["digest"],"edit":edit}
@@ -47,15 +48,25 @@ class Devolutiva(unittest.TestCase):
                 self.assertEqual(status,200)
                 if suffix=="pdf":
                     text=subprocess.run(["pdftotext","-","-"],input=data,check=True,capture_output=True).stdout.decode()
+                    self.assertIn(edit["opening"],text)
                 elif suffix=="txt":
                     text=data.decode()
+                    self.assertIn(edit["opening"],text)
                 else:
                     with zipfile.ZipFile(io.BytesIO(data)) as z:
                         names=["word/document.xml"] if suffix=="docx" else [n for n in z.namelist() if n.startswith("ppt/slides/slide") and n.endswith(".xml")]
-                        text=" ".join(" ".join(ET.fromstring(z.read(n)).itertext()) for n in names)
-                        if suffix=="pptx": self.assertGreater(len(names),3)
+                        if suffix=="pptx":
+                            names.sort(key=lambda name:int(Path(name).stem[5:]))
+                        roots=[ET.fromstring(z.read(n)) for n in names]
+                        text=" ".join(" ".join(root.itertext()) for root in roots)
+                        if suffix=="pptx":
+                            slides=[[node.text for node in root.findall(".//{*}t")] for root in roots]
+                            self.assertEqual([s[1:-1] for s in slides if s[0]=="Apresentação"],[opening[:7],opening[7:]])
+                        else:
+                            paragraph=next(p for p in roots[0].findall(".//{*}p") if opening[0] in "".join(p.itertext()))
+                            self.assertEqual(len(paragraph.findall(".//{*}br")),len(opening)-1)
                 text=" ".join(text.split())
-                for wanted in (edit["opening"],edit["next"],"Organizar escalas","Detalhamento da origem protegido por confidencialidade"):
+                for wanted in (*opening,edit["next"],"Organizar escalas","Detalhamento da origem protegido por confidencialidade"):
                     self.assertIn(wanted,text)
                 for unwanted in ("Outra medida assumida","Colegas","Subordinados","Assinatura em ambiente"):
                     self.assertNotIn(unwanted,text)
