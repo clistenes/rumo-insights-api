@@ -2,6 +2,16 @@
 
 Base de 30/11/2026. Este plano orienta a construção em um ambiente novo, desde o primeiro ciclo de demonstração até os testes necessários para usar dados reais. Os requisitos vêm do pacote V8.1.12 e das três decisões posteriores sobre relatos, registradas na seção 4. O primeiro resultado a demonstrar é uma empresa fictícia que abre uma coleta, acompanha a adesão, encerra o ciclo, recebe resultados liberados, registra uma medida, comprova uma execução e compartilha a versão autorizada de um documento.
 
+### Aceite local de 22 de dezembro de 2026
+
+**Pasta do visitante.** Na demonstração, **Sair da consulta** encerrou a sessão no servidor. O convite continuou ativo para outra entrada com novo código. No login individual, a saída pela aba de outro convite preservou o cookie da consulta atual. No Firefox, retirar a liberação da matriz entre a abertura da pasta e o clique para baixar o Word removeu o inventário e levou o foco ao aviso. O visitante ainda baixou a AEP independente com os mesmos bytes. A revogação do convite encerrou o acesso. [Teste no navegador](../tests/navegador_visitante_demo.py)
+
+**Relatórios e devolutiva.** Em uma mesma consulta, retirar o relatório executivo deixou apenas a prévia do técnico, sem originais disponíveis no ZIP. Republicar o executivo recuperou o Word e o PDF assinados sem alterar os arquivos. A retirada da matriz bloqueou os relatórios que dependiam daquela liberação. [Teste de publicação por versão](../tests/convite_documental_demo.py)
+
+Na impressão pelo LibreOffice, as 15 páginas do Word e as seis do Excel repetiram o cabeçalho do inventário. Ambos preservaram as 378 ocorrências do texto fictício usado para conferir a paginação. Os relatórios executivo e técnico mantiveram a quebra de linha da análise no Word e no PDF. O teste das três modalidades de devolutiva conferiu o texto, o Word, o PDF e o PowerPoint. No Impress, as oito linhas da abertura da devolutiva completa ficaram em ordem em dois slides, com numeração contínua nos 14 slides. [Relatórios](../tests/relatorios_demo.py) e [devolutiva](../tests/devolutiva_demo.py)
+
+**Restauração.** Após os 65 testes HTTP de 36 módulos de demonstração, a conferência de 56 grupos de registros em outro PostgreSQL incluiu 174 originais, 58 apurações, duas revisões de risco, 33 registros do inventário, 71 encaminhamentos obrigatórios, duas credenciais de assinatura, 112 revisões de relatórios, 62 registros de publicação e 17 registros de marcas. A cópia coincidiu com a origem. [Conferência do banco](../../bd/tests/restauracao_documental.py)
+
 ### Aceite local de 21 de dezembro de 2026
 
 **Compartilhamento em uso contínuo.** Das 8h30 às 15h49 de Fortaleza, a API passou por 440 rodadas consecutivas, uma por minuto, em um ciclo fictício com três versões de uma AEP de mesmo nome. A trilha confirmou oito revisões, 24 convites, 31 sessões verificadas, oito revogações e 77 exportações. Os manifestos, os bytes e o SHA-256 corresponderam aos originais permitidos. Durante a hora de leitura exclusiva, as 12 tentativas de exportar retornaram HTTP 409. A cada troca de revisão, a sessão anterior perdeu o acesso e a API recusou o ZIP e a gravação com a revisão antiga. No vencimento do último convite, a sessão aberta perdeu acesso à lista e aos originais e o pedido de outro código retornou HTTP 404.
