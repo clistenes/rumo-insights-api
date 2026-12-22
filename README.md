@@ -119,7 +119,7 @@ Com as três aplicações e as cargas fictícias em execução, suba a caixa loc
 
 A partir deste repositório, `python3 -B tests/convite_documental_demo.py` verifica envio, código incorreto, expiração, consulta de versões, acesso direto ao original, saída, troca de seleção e revogação. **Sair da consulta** encerra a sessão no servidor. O convite continua válido até o vencimento, a revogação ou a troca de seleção. O painel do visitante usa a origem da interface configurada em `RUMO_FRONTEND_ORIGIN`.
 
-Com Firefox e geckodriver disponíveis, execute `python3 -B tests/navegador_visitante_demo.py`. O teste abre uma pasta fictícia, retira a liberação da matriz e tenta baixar o inventário pelo teclado. A pasta deve preservar a AEP independente e permitir o download de seu original. A revogação do convite encerra também esse acesso.
+Com Firefox e geckodriver disponíveis, execute `python3 -B tests/navegador_visitante_demo.py`. O teste retira a liberação da matriz antes do download do inventário e, em outra sessão, durante a transferência. Ao receber a lista atualizada, a página cancela a gravação pendente do Word. A pasta deve preservar a AEP independente e permitir o download de seu original. A revogação do convite encerra também esse acesso. Os arquivos já salvos pelo visitante permanecem no dispositivo.
 
 ### Conferir a publicação de tutoriais
 

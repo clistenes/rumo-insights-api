@@ -12,7 +12,7 @@ from navegador_individual import ROOT, available_ports, firefox_session, gecko_s
 from navegador_interface import ELEMENT, Keyboard, wait_for
 
 
-def check_folder(browser, downloads):
+def check_folder(browser, downloads, pending):
     cycle = Apuracao()
     cycle.cycle("Pasta com AEP e inventário")
     for _ in range(5):
@@ -43,12 +43,29 @@ def check_folder(browser, downloads):
     keyboard.press(Keyboard.ENTER)
     keyboard.tab_to("""return [...document.querySelectorAll('main section button')]
         .find(b => b.textContent.endsWith('.docx'))""", "o original em Word")
+    if pending:
+        # Hold the actual response until the visitor has received the updated listing.
+        js("""const receive = Response.prototype.blob;
+            Response.prototype.blob = async function() {
+                const data = await receive.call(this);
+                if (this.url.endsWith('/docx')) {
+                    await new Promise(resolve => window.finishWord = resolve);
+                }
+                return data;
+            };""")
+        keyboard.press(Keyboard.ENTER)
+        wait_for(lambda: js("return typeof window.finishWord === 'function'"), "A transferência do Word não começou.")
     cycle.expect(204, release, TECH, "POST", {"kind": "risk_matrix", "release": False})
-    keyboard.press(Keyboard.ENTER)
+    if pending:
+        js("window.dispatchEvent(new Event('focus'))")
+    else:
+        keyboard.press(Keyboard.ENTER)
     wait_for(lambda: js("""return document.querySelectorAll('main article').length === 1 &&
         document.querySelector('main article h4').textContent.includes('Avaliação independente') &&
         document.activeElement.matches('main [role=status]') && document.activeElement.textContent.includes('indisponível')"""),
         "A pasta não preservou a AEP com o foco no aviso de retirada do inventário.")
+    if pending:
+        js("window.finishWord()")
     keyboard.activate("button", "Baixar avaliacao.txt")
     original = downloads / "avaliacao.txt"
     wait_for(lambda: original.is_file() and original.read_bytes() == b"AEP", "A AEP não chegou ao navegador.")
@@ -58,13 +75,15 @@ def check_folder(browser, downloads):
     button("Baixar avaliacao.txt")
     wait_for(lambda: js("""return !document.querySelector('main article') &&
         document.activeElement.matches('main [role=status]')"""), "O convite revogado manteve a consulta.")
-    print("Firefox · retirada do inventário, download da AEP e revogação do convite conferidos.")
+    moment = "durante a transferência" if pending else "antes do download"
+    print(f"Firefox · retirada {moment}, download da AEP e revogação do convite conferidos.")
 
 
 def main():
-    with TemporaryDirectory(dir=ROOT, prefix="aceite-visitante-") as folder:
-        with gecko_server(available_ports(1)[0]) as driver, firefox_session(driver, Path(folder)) as browser:
-            check_folder(browser, Path(folder))
+    for pending in (False, True):
+        with TemporaryDirectory(dir=ROOT, prefix="aceite-visitante-") as folder:
+            with gecko_server(available_ports(1)[0]) as driver, firefox_session(driver, Path(folder)) as browser:
+                check_folder(browser, Path(folder), pending)
 
 
 if __name__ == "__main__":
