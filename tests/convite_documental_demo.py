@@ -1,16 +1,19 @@
 """Aceite do convite individual usando destinatários fictícios e a caixa SMTP local."""
+import io
 import json
 import re
 import time
 import unittest
 import uuid
+import zipfile
 from datetime import datetime, timedelta, timezone
 from urllib.parse import urlencode
 from urllib.request import urlopen
 
-from apuracao_demo import download
+from apuracao_demo import TECH, download
 from coleta_demo import ADMIN, BETA, RH
 import plano_demo
+import relatorios_demo
 
 
 def mailbox(path):
@@ -120,6 +123,69 @@ class Convite(unittest.TestCase):
         self.expect(204,self.docs+"/selection",ADMIN,"POST",{"revision":1,"items":self.items[:1]})
         self.expect(404,"/shared/documents",auth)
         self.assertEqual(self.expect(200,self.invites,ADMIN)[0]["status"],"superseded")
+
+
+class ConviteRelatorios(unittest.TestCase):
+    def test_publicacao_por_versao_na_mesma_consulta(self):
+        desk = relatorios_demo.Relatorios()
+        cycle = desk.cycle(3)
+        executive = desk.issue(cycle, "executive_report", True)
+        technical = desk.issue(cycle, "technical_report", True)
+        docs = cycle.path + "/documents"
+        selection = docs + "/selection"
+        archive = selection + "/archive?revision=1"
+        items = [{"id": executive, "download": True}, {"id": technical, "download": False}]
+        desk.expect(204, selection, ADMIN, "POST", {"revision": 0, "items": items})
+        guest = Convite()
+        guest.email = f"relatorios-{uuid.uuid4()}@example.test"
+        guest.invites = docs + "/invitations"
+        invitation, _ = guest.invite()
+        visitor = guest.enter(invitation)
+        originals = {}
+        for fmt in ("docx", "pdf"):
+            status, data = download(f"{docs}/{executive}/{fmt}", ADMIN)
+            self.assertEqual(status, 200)
+            originals[fmt] = data
+
+        def check(visible):
+            expected = {item["id"]: item["download"] for item in visible}
+            folder = desk.expect(200, "/shared/documents", visitor)
+            saved = desk.expect(200, selection, ADMIN)
+            self.assertEqual(saved["revision"], 1)
+            for rows in (folder, saved["documents"]):
+                self.assertEqual({row["id"]: row["download"] for row in rows}, expected)
+            for fmt, data in originals.items():
+                self.assertEqual(download(f"/shared/documents/{technical}/{fmt}", visitor)[0], 404)
+                result = download(f"/shared/documents/{executive}/{fmt}", visitor)
+                if executive in expected:
+                    self.assertEqual(result, (200, data))
+                else:
+                    self.assertEqual(result[0], 404)
+            status, data = download(archive, ADMIN)
+            if executive not in expected:
+                self.assertEqual(status, 409)
+                return
+            self.assertEqual(status, 200)
+            with zipfile.ZipFile(io.BytesIO(data)) as package:
+                doc, = json.loads(package.read("manifesto.json"))["documents"]
+                self.assertEqual(doc["id"], executive)
+                self.assertEqual({f["format"]: package.read(f["entry"]) for f in doc["formats"]}, originals)
+                self.assertEqual(len(package.namelist()), len(originals) + 1)
+
+        def publish(document, enabled):
+            history = desk.expect(200, cycle.path + "/reports", TECH)["reports"]
+            signed = next(row for row in history if row.get("document") == document)
+            desk.expect(204, cycle.path + "/reports/publication", TECH, "POST",
+                        {"document": document, "revision": signed["publicationRevision"], "publish": enabled})
+
+        check(items)
+        publish(executive, False)
+        check(items[1:])
+        publish(executive, True)
+        publish(technical, False)
+        check(items[:1])
+        desk.expect(204, cycle.assessment + "/release", TECH, "POST", {"kind": "risk_matrix", "release": False})
+        check([])
 
 
 if __name__=="__main__":
