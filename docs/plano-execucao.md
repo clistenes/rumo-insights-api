@@ -4,6 +4,14 @@ Base de 30/11/2026. Este plano orienta a construção em um ambiente novo, desde
 
 ### Aceite local de 22 de dezembro de 2026
 
+**Ensaio contínuo de liberação e retirada.** Das 9h10 às 16h20 de Fortaleza, 431 rodadas consecutivas acompanharam 13 revisões da seleção em um ciclo fictício. A empresa manteve a mesma AEP e emitiu novas versões do inventário em Word e Excel, do Plano em PDF e da evidência. Houve sete retiradas dos resultados da coleta e seis da matriz. Em cada retirada, os visitantes perderam acesso aos quatro originais dependentes e mantiveram acesso à AEP. Liberar a fonte novamente preservou o bloqueio das versões antigas.
+
+A trilha do ciclo coincidiu com as contagens do ensaio. Foram 26 convites, 51 sessões verificadas, 604 consultas, 1.228 downloads e 125 exportações. Dos ZIPs, 26 continham os cinco originais e 99 continham apenas a AEP. A conferência comparou os arquivos com o manifesto, os bytes e o SHA-256 dos originais autorizados.
+
+Uma segunda API consultou 15 cópias restauradas ao longo das 13 revisões. Na última, os 48 originais das 12 emissões anteriores continuaram bloqueados. Dos 26 convites, 13 estavam revogados, 12 haviam sido substituídos por novas revisões e o último venceu às 16h20. A conferência final dos 56 grupos da instalação do ensaio incluiu 210 originais e 3.070 eventos de ciclo.
+
+**Transferência em andamento.** O teste no Firefox reteve a resposta do Word até a página receber a lista atualizada sem o inventário. A aplicação descartou o download pendente, levou o foco ao aviso e permitiu baixar a AEP. Sair da consulta durante a transferência também cancelou a gravação. Arquivos já salvos permanecem no dispositivo.
+
 **Pasta do visitante.** Na demonstração, **Sair da consulta** encerrou a sessão no servidor. O convite continuou ativo para outra entrada com novo código. No login individual, a saída pela aba de outro convite preservou o cookie da consulta atual. No Firefox, retirar a liberação da matriz entre a abertura da pasta e o clique para baixar o Word removeu o inventário e levou o foco ao aviso. O visitante ainda baixou a AEP independente com os mesmos bytes. A revogação do convite encerrou o acesso. [Teste no navegador](../tests/navegador_visitante_demo.py)
 
 **Relatórios e devolutiva.** Em uma mesma consulta, retirar o relatório executivo deixou apenas a prévia do técnico, sem originais disponíveis no ZIP. Republicar o executivo recuperou o Word e o PDF assinados sem alterar os arquivos. A retirada da matriz bloqueou os relatórios que dependiam daquela liberação. [Teste de publicação por versão](../tests/convite_documental_demo.py)
