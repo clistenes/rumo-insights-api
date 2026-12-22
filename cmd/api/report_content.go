@@ -127,7 +127,11 @@ func makeReportContent(ctx context.Context, tx pgx.Tx, ac assessmentAccess, kind
 		if a.Completed {
 			state = "Concluído com evidência"
 		}
-		measures = append(measures, "Encaminhamento obrigatório · "+a.Scope+" · "+state+" · "+a.Measure)
+		line := "Encaminhamento obrigatório · " + a.Scope + " · " + state
+		if measure := strings.TrimSpace(a.Measure); measure != "" {
+			line += " · " + measure
+		}
+		measures = append(measures, line)
 	}
 	if len(measures) == 0 {
 		measures = append(measures, "Sem medidas assumidas registradas nesta emissão.")
@@ -218,14 +222,20 @@ func renderNarrativeDocuments(doc reportContent, stem, header string, labels []s
 			keepNext = "<w:keepNext/>"
 		}
 		fmt.Fprintf(&word, `<w:p><w:pPr><w:spacing w:before="%d" w:after="80"/>%s</w:pPr>`, int(size*5), keepNext)
-		for i, line := range strings.Split(s, "\n") {
+		for i, line := range strings.Split(strings.ReplaceAll(s, "\r\n", "\n"), "\n") {
 			if i > 0 {
 				word.WriteString("<w:r><w:br/></w:r>")
+			}
+			if strings.TrimSpace(line) == "" {
+				pdf.y += size + 4
+			} else if err := pdf.paragraph(line, font, size, 0); err != nil {
+				return err
 			}
 			fmt.Fprintf(&word, `<w:r><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/>%s<w:color w:val="1B312B"/><w:sz w:val="%d"/></w:rPr><w:t xml:space="preserve">%s</w:t></w:r>`, emphasis, int(size*2), xmlText(line))
 		}
 		word.WriteString("</w:p>")
-		return pdf.paragraph(s, font, size, 4)
+		pdf.y += 4
+		return nil
 	}
 	if err := paragraph(doc.Title, true, 19); err != nil {
 		return nil, err

@@ -37,7 +37,7 @@ class Relatorios(unittest.TestCase):
         endpoint=path+"/"+kind
         def submit(op,rev,actor=TECH,code=204,**kw):
             self.expect(code,endpoint,actor,"POST",{"revision":rev,"operation":op,**kw})
-        text={"analysis":"Interpretação coletiva fictícia.","next":"Reavaliar a organização do trabalho."}
+        text={"analysis":"Interpretação coletiva fictícia.\nSegunda linha da análise.","next":"Reavaliar a organização do trabalho."}
         submit("save",0,ADMIN,404,narrative=text)
         submit("save",0,narrative=text)
         submit("save",0,code=409,narrative=text)
@@ -68,11 +68,16 @@ class Relatorios(unittest.TestCase):
             if fmt=="pdf":
                 original=data
                 words=subprocess.run(["pdftotext","-","-"],input=data,check=True,capture_output=True).stdout.decode()
+                self.assertRegex(words,r"Interpretação coletiva fictícia\.\s*\n\s*Segunda linha da análise\.")
             else:
                 with zipfile.ZipFile(io.BytesIO(data)) as z:
-                    words=" ".join(ET.fromstring(z.read("word/document.xml")).itertext())
+                    word=ET.fromstring(z.read("word/document.xml"))
+                    paragraph=next(p for p in word.findall(".//{*}p") if "Interpretação coletiva fictícia." in "".join(p.itertext()))
+                    self.assertIsNotNone(paragraph.find(".//{*}br"))
+                    words=" ".join(word.itertext())
             words=" ".join(words.split())
-            for wanted in (text["analysis"],text["next"],"Credencial fictícia","V8.1.12", "Encaminhamento obrigatório"):
+            self.assertNotIn("Pendente de comprovação ·",words)
+            for wanted in (*text["analysis"].splitlines(),text["next"],"Credencial fictícia","V8.1.12", "Encaminhamento obrigatório"):
                 self.assertIn(wanted,words)
             if protected:
                 self.assertIn("Detalhamento da origem protegido por confidencialidade",words)
