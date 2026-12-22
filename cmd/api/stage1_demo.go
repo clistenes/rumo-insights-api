@@ -50,6 +50,7 @@ func mountDemo(ctx context.Context, r chi.Router, db *pgxpool.Pool, frontendOrig
 		r.Use(demoCORS(frontendOrigin))
 		r.Post("/shared/{inviteID}/code", api.requestGuestCode)
 		r.Post("/shared/{inviteID}/verify", api.verifyGuestCode)
+		r.Post("/shared/{inviteID}/logout", api.endGuestSession)
 		r.Get("/shared/documents", api.guestDocuments)
 		r.Get("/shared/documents/{docID}/{format}", api.guestOriginal)
 		survey := surveyAPI{db: db}

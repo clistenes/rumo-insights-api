@@ -64,6 +64,26 @@ class Convite(unittest.TestCase):
         self.expect(403,link+"/verify","","POST",{"code":code})
         return "Guest "+token
 
+    def test_sair_encerra_apenas_a_consulta_do_convite(self):
+        first,_=self.invite()
+        visitor=self.enter(first)
+        self.email="outra-visita-"+str(uuid.uuid4())+"@example.test"
+        second,_=self.invite()
+        other=self.enter(second)
+        path="/shared/documents"
+        file=path+"/"+self.ids[0]+"/original"
+        logout="/shared/"+first+"/logout"
+        self.expect(404,logout,ADMIN,"POST")
+        self.expect(204,logout,other,"POST")
+        self.expect(200,path,visitor)
+        for _ in range(2):
+            self.expect(204,logout,visitor,"POST")
+        self.expect(404,path,visitor)
+        self.assertEqual(download(file,visitor)[0],404)
+        self.assertEqual(download(file,other),(200,b"AEP"))
+        self.assertEqual({i["id"]:i["status"] for i in self.expect(200,self.invites,ADMIN)},
+                         {first:"active",second:"active"})
+
     def test_pasta_leitura_download_e_revogacao(self):
         ident,_=self.invite()
         auth=self.enter(ident)

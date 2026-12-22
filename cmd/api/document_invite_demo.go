@@ -4,7 +4,6 @@ package main
 
 import (
 	"context"
-	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -179,16 +178,34 @@ func (api demoAPI) verifyGuestCode(w http.ResponseWriter, r *http.Request) {
 	writeOne(w, 200, map[string]string{"token": token}, nil)
 }
 
+func (api demoAPI) endGuestSession(w http.ResponseWriter, r *http.Request) {
+	var id pgtype.UUID
+	token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Guest ")
+	if !ok || !validLoginToken(token) || id.Scan(chi.URLParam(r, "inviteID")) != nil {
+		http.NotFound(w, r)
+		return
+	}
+	ctx := r.Context()
+	err := pgx.BeginFunc(ctx, api.db, func(tx pgx.Tx) error {
+		_, err := endDocumentSession(ctx, tx, id, token, "")
+		return err
+	})
+	if err != nil {
+		assessmentFailure(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 func (api demoAPI) withGuest(r *http.Request, fn func(pgx.Tx, guestInvite) error) error {
 	token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Guest ")
-	if !ok || len(token) != 43 {
+	if !ok || !validLoginToken(token) {
 		return pgx.ErrNoRows
 	}
-	hash := sha256.Sum256([]byte(token))
 	ctx := r.Context()
 	return pgx.BeginFunc(ctx, api.db, func(tx pgx.Tx) error {
 		var id pgtype.UUID
-		err := tx.QueryRow(ctx, `SELECT invite_id FROM rumo.document_guest_sessions WHERE token_hash=$1 AND expires_at>clock_timestamp()`, hash[:]).Scan(&id)
+		err := tx.QueryRow(ctx, `SELECT invite_id FROM rumo.document_guest_sessions WHERE token_hash=$1 AND expires_at>clock_timestamp()`, tokenHash(token)).Scan(&id)
 		if err != nil {
 			return err
 		}

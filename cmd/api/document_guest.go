@@ -14,6 +14,14 @@ import (
 
 const guestCookie = "__Host-rumo-document"
 
+// A stale tab can send the browser's current cookie for a different invitation.
+func endDocumentSession(ctx context.Context, tx pgx.Tx, id pgtype.UUID, token, issuer string) (bool, error) {
+	result, err := tx.Exec(ctx, `DELETE FROM rumo.document_guest_sessions s USING rumo.document_invitations i
+        WHERE s.token_hash=$1 AND s.invite_id=$2 AND i.id=s.invite_id
+        AND i.issuer IS NOT DISTINCT FROM NULLIF($3,'')`, tokenHash(token), id, issuer)
+	return result.RowsAffected() == 1, err
+}
+
 func (a individualLogin) documentGuestRoutes(r chi.Router) {
 	r.Options("/{inviteID}/verify", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
@@ -42,12 +50,14 @@ func (a individualLogin) documentGuest(page string) http.HandlerFunc {
 		}
 		ctx := r.Context()
 		var token string
+		var ended bool
 		var deadlines guestDeadlines
 		var documents []selectedDocument
 		var f documentFormat
 		err = pgx.BeginFunc(ctx, a.db, func(tx pgx.Tx) error {
 			if page == "logout" {
-				_, err := tx.Exec(ctx, `DELETE FROM rumo.document_guest_sessions WHERE token_hash=$1 AND invite_id=$2`, tokenHash(cookie.Value), id)
+				var err error
+				ended, err = endDocumentSession(ctx, tx, id, cookie.Value, a.config.Issuer)
 				return err
 			}
 			inv, err := activeInvite(ctx, tx, id, a.config.Issuer)
@@ -100,7 +110,9 @@ func (a individualLogin) documentGuest(page string) http.HandlerFunc {
 			loginCookie(w, guestCookie, token, 1800)
 			w.WriteHeader(204)
 		case page == "logout":
-			loginCookie(w, guestCookie, "", -1)
+			if ended {
+				loginCookie(w, guestCookie, "", -1)
+			}
 			w.WriteHeader(204)
 		case page == "code":
 			deadlines.write(w)

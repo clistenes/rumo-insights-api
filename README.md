@@ -117,7 +117,7 @@ O roteiro do ciclo aceita atividades complementares e alteração de sequência.
 
 Com as três aplicações e as cargas fictícias em execução, suba a caixa local com `docker compose up -d mailpit`. Na administração da empresa, abra os documentos de um ciclo oficial, salve a seleção de versões e crie um convite com destinatário fictício e validade futura. Abra o e-mail na [caixa de desenvolvimento](http://localhost:8025), siga o link e solicite o código. A segunda mensagem contém o código de uso único. A caixa recebe as mensagens deste ambiente. O convite e a seleção ficam no PostgreSQL.
 
-A partir deste repositório, `python3 -B tests/convite_documental_demo.py` verifica envio, código incorreto, expiração, consulta de versões, acesso direto ao original, troca de seleção e revogação. O painel do visitante usa a origem da interface configurada em `RUMO_FRONTEND_ORIGIN`.
+A partir deste repositório, `python3 -B tests/convite_documental_demo.py` verifica envio, código incorreto, expiração, consulta de versões, acesso direto ao original, saída, troca de seleção e revogação. **Sair da consulta** encerra a sessão no servidor. O convite continua válido até o vencimento, a revogação ou a troca de seleção. O painel do visitante usa a origem da interface configurada em `RUMO_FRONTEND_ORIGIN`.
 
 ### Conferir a publicação de tutoriais
 

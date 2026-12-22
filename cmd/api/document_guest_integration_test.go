@@ -139,7 +139,15 @@ func exerciseDocumentGuest(t *testing.T, db *pgxpool.Pool, cfg loginConfig, prov
 		t.Fatal("original divergente")
 	}
 	request(guest, "GET", "/auth/guests/"+other+"/documents", visitor, nil, 404)
-	request(guest, "POST", visit+"/logout", visitor, nil, 204)
+	stale := request(guest, "POST", "/auth/guests/"+other+"/logout", visitor, nil, 204)
+	if len(stale.Result().Cookies()) != 0 {
+		t.Fatal("a saída de outro convite apagou a sessão atual")
+	}
+	request(guest, "GET", visit+"/documents", visitor, nil, 200)
+	end := request(guest, "POST", visit+"/logout", visitor, nil, 204)
+	if cookies := end.Result().Cookies(); len(cookies) != 1 || cookies[0].Name != guestCookie || cookies[0].MaxAge >= 0 {
+		t.Fatal("a saída não retirou o cookie da consulta")
+	}
 	request(guest, "GET", visit+"/documents", visitor, nil, 404)
 	if _, err := db.Exec(t.Context(), `UPDATE rumo.document_invitations SET code_sent_at=clock_timestamp()-interval '2 minutes' WHERE id=$1`, id); err != nil {
 		t.Fatal(err)
