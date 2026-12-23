@@ -47,3 +47,17 @@ Para testar também a origem em um banco descartável, execute os comandos abaix
 docker compose build api
 python3 -B tests/retorno_isolado.py --origem-isolada
 ```
+
+### Recuperação em duas abas do Firefox
+
+Com o Firefox e o geckodriver disponíveis, mantenha os repositórios `app` e `bd` ao lado da API. Prepare as imagens e execute o [teste de navegador](../tests/navegador_retorno.py) a partir da raiz da API.
+
+```sh
+docker compose build api
+docker compose -f ../app/compose.yml build frontend
+python3 -B tests/navegador_retorno.py
+```
+
+O teste cria dois ciclos de mesmo nome com atas chamadas `ata.txt`. A primeira aba confere o pacote completo. A segunda recupera apenas um ciclo. Ao voltar à primeira aba, o teste confere a atualização da prévia e confirma o ciclo restante. Durante o download de uma ata, troca de ciclo e verifica se o navegador salvou apenas a ata escolhida por último. Os bancos e a interface de demonstração são temporários.
+
+Use `python3 -B tests/navegador_retorno.py --prazo` para aguardar também os 15 minutos da prévia, conferir o retorno do foco e validar novamente o mesmo ZIP.
