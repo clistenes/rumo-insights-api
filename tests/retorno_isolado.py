@@ -1,4 +1,5 @@
 """Aceite de saída e retorno em uma instalação vazia com outra chave de emissão."""
+import argparse
 import hashlib
 import io
 import json
@@ -8,13 +9,16 @@ import time
 import uuid
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 from datetime import datetime
 from pathlib import Path
 from threading import Barrier
+from unittest.mock import patch
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+import apuracao_demo
+import coleta_demo
 import relatorios_demo
 from apuracao_demo import TECH, download
 from coleta_demo import ADMIN, BETA
@@ -26,6 +30,48 @@ BD=ROOT.parent/"bd"
 
 def docker(*args,**kwargs):
     return subprocess.check_output(["docker",*map(str,args)],**kwargs)
+
+@contextmanager
+def isolated_installation(*, frontend_origin="", seed_count=1):
+    """Inicia um banco temporário e uma API de demonstração acessível só pela máquina local."""
+    with tempfile.TemporaryDirectory() as trust, ExitStack() as cleanup:
+        db=docker("run","--rm","-d","--tmpfs","/var/lib/postgresql","-p","127.0.0.1::8080",
+            "-e","POSTGRES_USER=rumo_dev","-e","POSTGRES_DB=rumo","-e","POSTGRES_HOST_AUTH_METHOD=trust",
+            "-v",str(BD/"migrations")+":/migrations:ro","-v",str(BD/"migrate.sh")+":/migrate.sh:ro",
+            "postgres:19.0-trixie","-c","listen_addresses=127.0.0.1",text=True).strip()
+        cleanup.callback(docker,"stop",db)
+        for _ in range(120):
+            if subprocess.run(["docker","exec",db,"pg_isready","-q","-h","127.0.0.1","-U","rumo_dev"]).returncode==0:
+                break
+            time.sleep(.25)
+        docker("exec",db,"sh","/migrate.sh")
+        psql=["exec","-i",db,"psql","-XqAt","-v","ON_ERROR_STOP=1","-U","rumo_dev","-d","rumo"]
+        for stage in range(1, seed_count + 1):
+            docker(*psql,input=(BD/f"seeds/stage{stage}_demo.sql").read_bytes())
+        api=docker("run","--rm","-d","--network","container:"+db,"--tmpfs","/keys",
+            "-e","RUMO_PORTABILITY_KEY_DIR=/keys","-e","RUMO_PORTABILITY_TRUST_DIR=/trust",
+            "-e","FRONTEND_ORIGIN="+frontend_origin,
+            "-e","PGHOST=127.0.0.1","-e","PGUSER=rumo_dev","-e","PGDATABASE=rumo","-e","PGSSLMODE=disable",
+            "-v",trust+":/trust:ro","-v",str(ROOT/"cmd")+":/app/cmd:ro",
+            "-v","rumo-api-dev_go-build-cache:/root/.cache/go-build","rumo-api-dev-api",text=True).strip()
+        cleanup.callback(docker,"stop",api)
+        addr="http://"+docker("port",db,"8080/tcp",text=True).strip()
+        for _ in range(180):
+            try:
+                with urlopen(addr+"/readyz",timeout=1):break
+            except (URLError,OSError):time.sleep(.5)
+        else:raise RuntimeError("A API de retorno não ficou disponível.")
+        yield addr, Path(trust), psql
+
+
+@contextmanager
+def isolated_source():
+    """Direciona os aceites e downloads à origem temporária durante o teste."""
+    with isolated_installation(seed_count=6) as (addr, _, _):
+        base = addr + "/v1"
+        with patch.object(coleta_demo, "API", base), patch.object(apuracao_demo, "API", base):
+            yield
+
 
 def run_acceptance():
     f=relatorios_demo.Relatorios()
@@ -58,31 +104,7 @@ def run_acceptance():
         current,=json.loads(z.read("manifesto.json"))["cycles"]
         f.assertFalse(current["files"])
         f.assertFalse(any("risks" in scope for scope in current["assessment"]["scopes"]))
-    with tempfile.TemporaryDirectory() as trust, ExitStack() as cleanup:
-        db=docker("run","--rm","-d","--tmpfs","/var/lib/postgresql","-p","127.0.0.1::8080",
-            "-e","POSTGRES_USER=rumo_dev","-e","POSTGRES_DB=rumo","-e","POSTGRES_HOST_AUTH_METHOD=trust",
-            "-v",str(BD/"migrations")+":/migrations:ro","-v",str(BD/"migrate.sh")+":/migrate.sh:ro",
-            "postgres:19.0-trixie","-c","listen_addresses=127.0.0.1",text=True).strip()
-        cleanup.callback(docker,"stop",db)
-        for _ in range(120):
-            if subprocess.run(["docker","exec",db,"pg_isready","-q","-h","127.0.0.1","-U","rumo_dev"]).returncode==0:
-                break
-            time.sleep(.25)
-        docker("exec",db,"sh","/migrate.sh")
-        psql=["exec","-i",db,"psql","-XqAt","-v","ON_ERROR_STOP=1","-U","rumo_dev","-d","rumo"]
-        docker(*psql,input=(BD/"seeds/stage1_demo.sql").read_bytes())
-        api=docker("run","--rm","-d","--network","container:"+db,"--tmpfs","/keys",
-            "-e","RUMO_PORTABILITY_KEY_DIR=/keys","-e","RUMO_PORTABILITY_TRUST_DIR=/trust",
-            "-e","PGHOST=127.0.0.1","-e","PGUSER=rumo_dev","-e","PGDATABASE=rumo","-e","PGSSLMODE=disable",
-            "-v",trust+":/trust:ro","-v",str(ROOT/"cmd")+":/app/cmd:ro",
-            "-v","rumo-api-dev_go-build-cache:/root/.cache/go-build","rumo-api-dev-api",text=True).strip()
-        cleanup.callback(docker,"stop",api)
-        addr="http://"+docker("port",db,"8080/tcp",text=True).strip()
-        for _ in range(180):
-            try:
-                with urlopen(addr+"/readyz",timeout=1):break
-            except (URLError,OSError):time.sleep(.5)
-        else:raise RuntimeError("A API de retorno não ficou disponível.")
+    with isolated_installation() as (addr, trust, psql):
         def call(status,path,body=None,auth=ADMIN,binary=False,org=PORT):
             req=Request(addr+"/v1"+org+path,data=body,headers={"Authorization":auth,"Content-Type":"application/zip"})
             try:
@@ -92,7 +114,7 @@ def run_acceptance():
             return data if binary or code!=200 else json.loads(data)
         call(409,"/preview",package)
         keyid=hashlib.sha256(pub).hexdigest()
-        (Path(trust)/(keyid+".pub")).write_bytes(pub)
+        (trust/(keyid+".pub")).write_bytes(pub)
         call(409,"/preview",corrupted.getvalue())
         beta_port=PORT.replace("000002/","000003/")
         call(409,"/preview",package,auth=BETA,org=beta_port)
@@ -163,4 +185,12 @@ def run_acceptance():
         print("Retorno isolado conferido. Assinatura, adulteração, empresa, rollback, confirmações simultâneas, duplicatas, apuração e PDF originais validados.")
 
 if __name__=="__main__":
-    run_acceptance()
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--origem-isolada",action="store_true",
+                        help="criar também a origem em um banco temporário com os seis seeds de demonstração")
+    args=parser.parse_args()
+    if args.origem_isolada:
+        with isolated_source():
+            run_acceptance()
+    else:
+        run_acceptance()

@@ -40,3 +40,10 @@ Quando duas confirmações chegam juntas, a API repete uma vez a transação que
 A prévia mostra o horário limite informado pela API. Depois dos 15 minutos, **Conferir pacote** abre outra prévia usando o ZIP já selecionado. Se o foco estiver em **Confirmar recuperação**, ele volta para **Conferir pacote**. Em contratos com acesso de consulta ou exportação, a administração pode consultar o histórico recuperado e baixar os originais.
 
 O aceite cria um banco e uma API descartáveis, autoriza exclusivamente a chave pública da origem e compara os dados recuperados e o PDF com o ciclo de referência. Também verifica o vencimento e a renovação da prévia, a reprovação de um ZIP adulterado, a repetição do pedido e a reversão de uma falha de armazenamento. Execute com o ambiente fictício ativo e os seeds aplicados. [Aceite de retorno isolado](../tests/retorno_isolado.py)
+
+Para testar também a origem em um banco descartável, execute os comandos abaixo na raiz da API, com o repositório `bd` ao lado. O teste aplica as migrações nas duas instalações e carrega os seis conjuntos de dados fictícios na origem. Não é preciso iniciar o banco de desenvolvimento.
+
+```sh
+docker compose build api
+python3 -B tests/retorno_isolado.py --origem-isolada
+```
