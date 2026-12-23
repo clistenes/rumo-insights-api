@@ -95,6 +95,7 @@ def run_acceptance():
         call(409,"/preview",package,auth=BETA,org=beta_port)
         preview=call(200,"/preview",package)
         f.assertEqual((preview["added"],preview["skipped"]),(1,0))
+        f.assertEqual((preview["cycles"][0]["source"],preview["cycles"][0]["year"]),(cycle["id"],cycle["year"]))
         f.assertEqual(call(200,"/history"),[])
         expired = str(uuid.UUID(preview["id"]))
         db_expires = docker(*psql, "-c", f"SELECT expires_at FROM rumo.portability_previews WHERE id='{expired}'", text=True).strip()

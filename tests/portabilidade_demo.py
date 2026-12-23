@@ -19,8 +19,11 @@ class Portabilidade(unittest.TestCase):
 
     def test_selecao_e_originais(self):
         first=self.cycle("Portabilidade A")
-        second=self.cycle("Portabilidade B")
+        second=self.cycle("Portabilidade A")
         ids=[p.rsplit("/",1)[1] for p in (first,second)]
+        options={row["id"]:row for row in self.expect(200,PORT,ADMIN) if row["id"] in ids}
+        self.assertEqual(set(options),set(ids))
+        self.assertEqual(len({row["name"] for row in options.values()}),1)
         other=self.cycle("Portabilidade de outra empresa",collection=ALFA.replace("000002/","000003/"),owner=BETA)
         for credential in (RH,BETA,"Bearer rumo-demo-consultor"):
             self.expect(404,PORT,credential)
@@ -60,6 +63,8 @@ class Portabilidade(unittest.TestCase):
             self.assertEqual(manifest["schema"],1)
             self.assertEqual(len(z.read("assinatura.ed25519")),64)
             self.assertEqual({c["id"] for c in manifest["cycles"]},set(ids))
+            self.assertEqual({c["id"]:c["year"] for c in manifest["cycles"]},
+                             {ident:row["year"] for ident,row in options.items()})
             a=next(c for c in manifest["cycles"] if c["id"]==ids[0])
             self.assertEqual({f["revision"] for f in a["files"]},{1,2})
             self.assertEqual(a["snapshot"]["participation"]["completed"],0)

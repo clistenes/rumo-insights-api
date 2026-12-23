@@ -2,6 +2,8 @@
 
 Na área da administradora da empresa, **Exportar documentação e histórico** prepara o download para os ciclos oficiais selecionados. A mesma conta tem 15 minutos para abrir o pedido. Cada download consulta as permissões e as liberações vigentes. Um novo download pode refletir uma alteração feita após o anterior. A trilha registra quem pediu e quem obteve autorização para baixar.
 
+Para distinguir ciclos com o mesmo nome, confira o ano de criação e os oito primeiros caracteres do identificador do ciclo. A seleção, a prévia e o histórico usam o código da origem. Se dois códigos abreviados coincidirem em uma lista, ela mostra os identificadores completos desses ciclos. Ao abrir o histórico de um ciclo, confira o identificador completo em **Ciclo de origem**.
+
 Ao vencer o pedido, a tela mantém os ciclos marcados. Use **Preparar exportação** para obter mais 15 minutos. Se o foco do teclado estiver no botão de download ao vencer o prazo, ele volta para essa ação.
 
 ## Formato do pacote

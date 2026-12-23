@@ -24,7 +24,9 @@ type portablePreview struct {
 	Cycles  []returnCycle `json:"cycles,omitempty"`
 }
 type returnCycle struct {
+	Source    string `json:"source"`
 	Name      string `json:"name"`
+	Year      int    `json:"year"`
 	Originals int    `json:"originals"`
 	Exists    bool   `json:"exists"`
 }
@@ -51,7 +53,9 @@ func (port *checkedPackage) processCycles(ctx context.Context, tx pgx.Tx, org pg
 		if err != nil {
 			return err
 		}
-		result.Cycles = append(result.Cycles, returnCycle{cycle.Name, len(cycle.Files), existing})
+		result.Cycles = append(result.Cycles, returnCycle{
+			Source: cycle.ID, Name: cycle.Name, Year: cycle.Year, Originals: len(cycle.Files), Exists: existing,
+		})
 		if existing {
 			result.Skipped++
 			continue

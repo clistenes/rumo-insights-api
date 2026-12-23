@@ -64,7 +64,9 @@ func (api accountDesk) withPortability(w http.ResponseWriter, r *http.Request, r
 func (api accountDesk) portabilityOptions(w http.ResponseWriter, r *http.Request) {
 	var view json.RawMessage
 	err := api.withPortability(w, r, false, func(tx pgx.Tx, org, actor pgtype.UUID, name string) error {
-		return tx.QueryRow(r.Context(), `SELECT COALESCE(jsonb_agg(jsonb_build_object('id',id,'name',name,'status',status) ORDER BY created_at DESC,id),'[]') FROM rumo.cycles c WHERE organization_id=$1 AND mode='official' AND ($3 OR `+nativeCycleInIssuer("$2")+`)`, org, api.issuer, api.demo).Scan(&view)
+		return tx.QueryRow(r.Context(), `SELECT COALESCE(jsonb_agg(jsonb_build_object('id',id,'name',name,'status',status,
+            'year',extract(year FROM created_at AT TIME ZONE 'America/Fortaleza')::int) ORDER BY created_at DESC,id),'[]')
+            FROM rumo.cycles c WHERE organization_id=$1 AND mode='official' AND ($3 OR `+nativeCycleInIssuer("$2")+`)`, org, api.issuer, api.demo).Scan(&view)
 	})
 	if err != nil {
 		assessmentFailure(w, err)

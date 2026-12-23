@@ -122,6 +122,9 @@ func exerciseIndividualPortability(t *testing.T, router http.Handler, call func(
 		t.Fatal("original divergente")
 	}
 	preview := upload("/preview", raw, 200)
+	if len(preview.Cycles) != 1 || preview.Cycles[0].Source != cycle || preview.Cycles[0].Year != m.Cycles[0].Year {
+		t.Fatal("a prévia não identificou o ciclo e o ano do manifesto")
+	}
 	if remaining := time.Until(preview.Expires); remaining < 14*time.Minute || remaining > 16*time.Minute {
 		t.Fatalf("prazo da prévia fora da janela de 15 minutos: %v", remaining)
 	}
@@ -160,6 +163,9 @@ func exerciseIndividualPortability(t *testing.T, router http.Handler, call func(
 		t.Fatal(err)
 	}
 	preview = upload("/preview", previous.String(), 200)
+	if len(preview.Cycles) != 1 || preview.Cycles[0].Source != archiveCycle || preview.Cycles[0].Year != c.Year {
+		t.Fatal("a prévia perdeu a referência da instalação de origem")
+	}
 	if preview.Added != 1 || preview.Skipped != 0 {
 		t.Fatal("contagem de ciclos novos incorreta")
 	}

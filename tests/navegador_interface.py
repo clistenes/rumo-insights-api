@@ -247,9 +247,12 @@ def check_portability(browser, cycle, company, downloads, check_expiry):
                        "A consulta contratual da empresa não apareceu.")
     request("POST", path + "/element/" + summary[ELEMENT] + "/click", {})
     keyboard.activate("summary", "Exportar documentação e histórico")
-    keyboard.tab_to("return [...document.querySelectorAll('label')].find(l => l.textContent.trim() === 'Ciclo do navegador')?.querySelector('input')",
+    cycle_input = "document.querySelector('input[type=checkbox][value=\"" + cycle + "\"]')"
+    keyboard.tab_to("return " + cycle_input,
                     "o ciclo para exportação")
     keyboard.press(" ")
+    if not js("return " + cycle_input + ".closest('label').textContent.includes(arguments[0])", cycle[:8]):
+        raise RuntimeError("O formulário de exportação não mostrou o código do ciclo.")
     keyboard.activate("button", "Preparar exportação")
     keyboard.activate("button", "Baixar histórico em ZIP")
     archive = downloads / f"historico-{company}.zip"
@@ -267,7 +270,8 @@ def check_portability(browser, cycle, company, downloads, check_expiry):
     request("POST", path + "/element/" + upload[ELEMENT] + "/value", {"text": str(archive)})
     keyboard.activate("button", "Conferir pacote")
     wait_for(lambda: js("""const preview = [...document.querySelectorAll('section')].find(s => s.querySelector(':scope > h4')?.textContent === 'Prévia da recuperação');
-        return preview?.querySelector('li')?.textContent.includes('Ciclo do navegador') && preview.textContent.includes('Já existe') && preview.querySelector('button').disabled;"""),
+        return preview?.querySelector('li')?.textContent.includes('Ciclo do navegador') && preview.textContent.includes(arguments[0]) &&
+            preview.textContent.includes('Já existe') && preview.querySelector('button').disabled;""", cycle[:8]),
              "A prévia não reconheceu o ciclo existente.")
     print("Firefox · ZIP da empresa, ata da Jornada e prévia do ciclo já existente conferidos.", flush=True)
     if check_expiry:
@@ -281,8 +285,7 @@ def check_portability(browser, cycle, company, downloads, check_expiry):
             && ![...document.querySelectorAll('button')].some(b => b.textContent === 'Baixar histórico em ZIP')
             && ![...document.querySelectorAll('h4')].some(h => h.textContent === 'Prévia da recuperação')"""),
                  "Pedido e prévia não venceram em tela com o foco no preparo de uma nova exportação.", timeout=90)
-        if not js("""return [...document.querySelectorAll('label')].find(l => l.textContent.trim() === 'Ciclo do navegador')?.querySelector('input').checked
-            && document.querySelector('input[type=file][accept*=zip]').files[0]?.name === arguments[0]""", archive.name):
+        if not js("return " + cycle_input + "?.checked && document.querySelector('input[type=file][accept*=zip]').files[0]?.name === arguments[0]", archive.name):
             raise RuntimeError("O vencimento perdeu a seleção do ciclo ou do ZIP.")
         keyboard.press(keyboard.ENTER)
         wait_for(lambda: js("return [...document.querySelectorAll('button')].some(b => b.textContent === 'Baixar histórico em ZIP')"),
