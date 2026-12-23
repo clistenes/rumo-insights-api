@@ -240,6 +240,36 @@ def check_document_preview(keyboard, documents):
     post_fixture(js, documents + "/selection", {"revision": 4, "items": [{"id": plan, "download": True}]})
 
 
+def check_closed_export(keyboard):
+    js = keyboard.js
+    # Keep a completed response pending across the panel's unmount.
+    js("""const receive = Response.prototype.blob;
+        Response.prototype.blob = async function() {
+            const data = await receive.call(this);
+            if (this.url.endsWith('/archive')) {
+                Response.prototype.blob = receive;
+                await new Promise(resolve => window.finishArchive = resolve);
+            }
+            return data;
+        };""")
+    keyboard.activate("button", "Baixar histórico em ZIP")
+    wait_for(lambda: js("return typeof window.finishArchive === 'function'"), "A transferência do ZIP não começou.")
+    keyboard.activate("summary", "Exportar documentação e histórico", reverse=True)
+    wait_for(lambda: js("return ![...document.querySelectorAll('button')].some(b => b.textContent === 'Baixar histórico em ZIP')"),
+             "O fechamento manteve o pedido de exportação.")
+    if js("""const click = HTMLAnchorElement.prototype.click;
+        let saved = false;
+        HTMLAnchorElement.prototype.click = function() { saved = true; };
+        window.finishArchive();
+        delete window.finishArchive;
+        return new Promise(resolve => setTimeout(() => {
+            HTMLAnchorElement.prototype.click = click;
+            resolve(saved);
+        }, 0))"""):
+        raise RuntimeError("O navegador tentou salvar o ZIP após o fechamento da exportação.")
+    keyboard.press(keyboard.ENTER)
+
+
 def check_portability(browser, cycle, company, downloads, check_expiry):
     request, path, js, _ = browser
     keyboard = Keyboard(browser)
@@ -253,6 +283,10 @@ def check_portability(browser, cycle, company, downloads, check_expiry):
     keyboard.press(" ")
     if not js("return " + cycle_input + ".closest('label').textContent.includes(arguments[0])", cycle[:8]):
         raise RuntimeError("O formulário de exportação não mostrou o código do ciclo.")
+    keyboard.activate("button", "Preparar exportação")
+    check_closed_export(keyboard)
+    keyboard.tab_to("return " + cycle_input, "o ciclo após reabrir a exportação")
+    keyboard.press(" ")
     keyboard.activate("button", "Preparar exportação")
     keyboard.activate("button", "Baixar histórico em ZIP")
     archive = downloads / f"historico-{company}.zip"
