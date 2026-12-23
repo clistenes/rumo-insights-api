@@ -88,6 +88,11 @@ func (api accountDesk) commitReturn(w http.ResponseWriter, r *http.Request) {
 	api.portableReturn(w, r, true)
 }
 
+func returnConflict(err error) bool {
+	var pg *pgconn.PgError
+	return errors.As(err, &pg) && (pg.Code == "40001" || pg.Code == "23505" && pg.TableName == "restored_cycles")
+}
+
 func (api accountDesk) portableReturn(w http.ResponseWriter, r *http.Request, commit bool) {
 	ctx := r.Context()
 	var result portablePreview
@@ -99,7 +104,15 @@ func (api accountDesk) portableReturn(w http.ResponseWriter, r *http.Request, co
 	controller := http.NewResponseController(w)
 	_ = controller.SetReadDeadline(time.Now().Add(5 * time.Minute))
 	_ = controller.SetWriteDeadline(time.Now().Add(6 * time.Minute))
-	err := api.withPortability(w, r, true, func(tx pgx.Tx, org, actor pgtype.UUID, name string) error {
+	var file *os.File
+	var size int64
+	defer func() {
+		if file != nil {
+			file.Close()
+			os.Remove(file.Name())
+		}
+	}()
+	process := func(tx pgx.Tx, org, actor pgtype.UUID, name string) error {
 		if r.Header.Get("Content-Type") != "application/zip" {
 			return cycleError("Envie o ZIP de portabilidade.")
 		}
@@ -112,19 +125,20 @@ func (api accountDesk) portableReturn(w http.ResponseWriter, r *http.Request, co
 				return err
 			}
 		}
-		file, err := os.CreateTemp("", "rumo-retorno-*.zip")
-		if err != nil {
-			return err
-		}
-		defer os.Remove(file.Name())
-		defer file.Close()
-		size, err := io.Copy(file, http.MaxBytesReader(w, r.Body, maxZipSize))
-		if err != nil {
-			var tooLarge *http.MaxBytesError
-			if errors.As(err, &tooLarge) {
-				return cycleError("O ZIP ultrapassa o limite permitido.")
+		if file == nil {
+			var err error
+			file, err = os.CreateTemp("", "rumo-retorno-*.zip")
+			if err != nil {
+				return err
 			}
-			return err
+			size, err = io.Copy(file, http.MaxBytesReader(w, r.Body, maxZipSize))
+			if err != nil {
+				var tooLarge *http.MaxBytesError
+				if errors.As(err, &tooLarge) {
+					return cycleError("O ZIP ultrapassa o limite permitido.")
+				}
+				return err
+			}
 		}
 		port, err := api.verifyPortableFile(file, size, org)
 		if err != nil {
@@ -154,10 +168,16 @@ func (api accountDesk) portableReturn(w http.ResponseWriter, r *http.Request, co
 			event = "portability.return_completed"
 		}
 		return portabilityEvent(ctx, tx, org, actor, result.ID, event, result.Added+result.Skipped)
-	})
+	}
+	err := api.withPortability(w, r, true, process)
+	if commit && returnConflict(err) && ctx.Err() == nil {
+		// Another confirmation won the race. Retry once with a fresh snapshot,
+		// checking access, expiry and the same uploaded ZIP from the start.
+		result = portablePreview{ID: result.ID}
+		err = api.withPortability(w, r, true, process)
+	}
 	if err != nil {
-		var pg *pgconn.PgError
-		if errors.As(err, &pg) && (pg.Code == "40001" || pg.Code == "23505") {
+		if returnConflict(err) {
 			err = cycleError("O histórico mudou durante o retorno. Confira a prévia novamente.")
 		}
 		assessmentFailure(w, err)

@@ -7,15 +7,18 @@ import tempfile
 import time
 import uuid
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 from datetime import datetime
 from pathlib import Path
+from threading import Barrier
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 import relatorios_demo
 from apuracao_demo import TECH, download
 from coleta_demo import ADMIN, BETA
+from plano_demo import Plano
 from portabilidade_demo import PORT
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -112,9 +115,23 @@ def run_acceptance():
         call(500,commit,package)
         f.assertEqual(call(200,"/history"),[])
         docker(*psql,"-c","ALTER TABLE rumo.restored_originals DROP CONSTRAINT falha_controlada")
-        result=call(200,commit,package)
-        f.assertEqual(result["added"],1)
-        f.assertEqual(call(200,commit,package)["added"],1)
+
+        def simultaneous(first,second,body):
+            ready=Barrier(2,timeout=10)
+            def confirm(route):
+                ready.wait()
+                result=call(200,route,body)
+                return result["added"],result["skipped"]
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                return list(pool.map(confirm,[first,second]))
+
+        other="/restore/"+call(200,"/preview",package)["id"]
+        counts=simultaneous(commit,other,package)
+        f.assertCountEqual(counts,[(1,0),(0,1)])
+        for route,expected in zip((commit,other),counts):
+            repeat=call(200,route,package)
+            f.assertEqual((repeat["added"],repeat["skipped"]),expected)
+        call(409,commit,limited_package)
         # Another package for this cycle was previewed while the destination was empty.
         duplicate=call(200,"/restore/"+limited_preview["id"],limited_package)
         f.assertEqual((duplicate["added"],duplicate["skipped"]),(0,1))
@@ -130,8 +147,20 @@ def run_acceptance():
         href=route+"/"+view["originals"][original["entry"]]
         f.assertEqual(call(200,href,binary=True),pdf)
         call(404,href,auth=BETA,org=beta_port)
+        # Replaying the same preview must return the first result, including under contention.
+        same_name=Plano().cycle(cycle["name"]).rsplit("/",1)[1]
+        ticket=f.expect(201,PORT,ADMIN,"POST",{"cycles":[same_name,cycle["id"]]})
+        code,mixed=download(PORT+"/"+ticket["id"]+"/archive",ADMIN)
+        f.assertEqual(code,200)
+        mixed_preview=call(200,"/preview",mixed)
+        f.assertEqual({c["source"]:c["exists"] for c in mixed_preview["cycles"]},{same_name:False,cycle["id"]:True})
+        route="/restore/"+mixed_preview["id"]
+        f.assertEqual(simultaneous(route,route,mixed),[(1,1),(1,1)])
+        f.assertCountEqual([c["source"] for c in call(200,"/history")],[same_name,cycle["id"]])
+        events=docker(*psql,"-c","SELECT count(*) FROM rumo.audit_events WHERE action='portability.return_completed'",text=True)
+        f.assertEqual(events.strip(),"5")
         f.assertEqual(docker(*psql,"-c","SELECT count(*) FROM rumo_survey.submissions",text=True).strip(),"0")
-        print("Retorno isolado conferido. Assinatura, adulteração, empresa, rollback, duplicatas, apuração e PDF originais validados.")
+        print("Retorno isolado conferido. Assinatura, adulteração, empresa, rollback, confirmações simultâneas, duplicatas, apuração e PDF originais validados.")
 
 if __name__=="__main__":
     run_acceptance()
