@@ -6,6 +6,10 @@ Para distinguir ciclos com o mesmo nome, confira o ano de criação e os oito pr
 
 Ao vencer o pedido, a tela mantém os ciclos marcados. Use **Preparar exportação** para obter mais 15 minutos. Se o foco do teclado estiver no botão de download ao vencer o prazo, ele volta para essa ação.
 
+Em **Originais recuperados**, confira o nome, a versão, a autoria, a data e o tamanho. As atas e evidências da Jornada indicam as atividades vinculadas. Se os botões ainda tiverem o mesmo texto, o código ou o caminho do arquivo diferencia as opções. Abra **Dados do original** para consultar o caminho no ZIP e o SHA-256 registrado.
+
+Fechar a seção de exportação ou de recuperação cancela a transferência em andamento. Trocar de ciclo recuperado também cancela o download do original anterior. Arquivos que o navegador já recebeu permanecem no dispositivo.
+
 ## Formato do pacote
 
 O ZIP contém `manifesto.json` em UTF-8 e `assinatura.ed25519`, assinatura binária dos bytes exatos do manifesto. Os originais estão em pastas por ano de criação, identificador de ciclo e tipo. Nomes fornecidos pelos usuários ficam no manifesto.
