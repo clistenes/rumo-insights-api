@@ -22,7 +22,7 @@ def packages(folder):
         fixture = Plano()
         originals = {}
         for activity in ("1.1", "1.2"):
-            path = fixture.cycle("Avaliação anual da empresa")
+            path = fixture.cycle("Avaliação anual da empresa para operações e atendimento nas unidades locais")
             source = path.rsplit("/", 1)[1]
             data = ("Ata de " + source).encode()
             originals[source] = (activity, data)
@@ -63,9 +63,8 @@ def destination(public_key):
             docker("stop", container)
 
 
-def preview(browser, front, archive):
-    request, path, js, button = browser
-    request("POST", path + "/url", {"url": front})
+def open_panel(browser):
+    request, path, js, _ = browser
     wait_for(lambda: js("""const profile = document.querySelector('option[value="rumo-demo-alfa"]')?.parentElement;
         if (!profile || ![...document.querySelectorAll('button')].some(b=>b.textContent==='Atualizar acesso' && !b.disabled)) return false;
         profile.value='rumo-demo-alfa';
@@ -75,6 +74,12 @@ def preview(browser, front, archive):
         .find(s => s.textContent === 'Recuperar histórico da empresa')"""), "Seção de recuperação ausente.")
     request("POST", path + "/element/" + summary[ELEMENT] + "/click", {})
     js("window.historyPanel=arguments[0].parentElement", summary)
+
+
+def preview(browser, front, archive):
+    request, path, js, button = browser
+    request("POST", path + "/url", {"url": front})
+    open_panel(browser)
     field = wait_for(lambda: js("return historyPanel.querySelector('input[type=file]')"), "Campo do ZIP ausente.")
     request("POST", path + "/element/" + field[ELEMENT] + "/value", {"text": str(archive)})
     button("Conferir pacote")
@@ -116,6 +121,35 @@ def check_download(browser, folder, originals):
     wait_for(lambda: file.is_file() and file.read_bytes() == data, "A ata baixada diverge do ciclo selecionado.")
     if list(folder.glob("*.txt")) != [file]:
         raise RuntimeError("A troca de ciclo não cancelou o download anterior.")
+
+
+def check_layout(browser, source):
+    request, path, js, _ = browser
+    request("POST", path + "/window/rect", {"width": 1280, "height": 900})
+    # A frame allows narrower layouts than the minimum Firefox window size.
+    frame = js("""const frame=document.createElement('iframe');
+        frame.style='width:320px;height:844px';
+        frame.src=location.href;
+        document.body.append(frame);
+        return frame""")
+    request("POST", path + "/frame", {"id": frame})
+    open_panel(browser)
+    select_cycle(js, source)
+    js("historyPanel.querySelector('li details').open=true")
+    for width in (320, 360, 390, 500, 1200):
+        request("POST", path + "/frame", {"id": None})
+        js("arguments[0].style.width=arguments[1]+'px'", frame, width)
+        request("POST", path + "/frame", {"id": frame})
+        if not js("""const root=document.documentElement;
+            const bounds=historyPanel.getBoundingClientRect();
+            const items=historyPanel.querySelectorAll('input, select, button, code');
+            return window.innerWidth===arguments[0] && root.scrollWidth<=root.clientWidth+1 &&
+                historyPanel.querySelectorAll('option').length===3 &&
+                [...items].every(el=>el.getBoundingClientRect().left>=bounds.left-1 &&
+                    el.getBoundingClientRect().right<=bounds.right+1)""", width):
+            raise RuntimeError(f"O histórico recuperado com os dados da ata não coube em {width} px.")
+    request("POST", path + "/frame", {"id": None})
+    print("Firefox · seletor, dados do original e campo do ZIP conferidos de 320 a 1.200 px.", flush=True)
 
 
 def check_tabs(browser, front, psql, folder, originals, check_expiry):
@@ -185,6 +219,7 @@ def check_tabs(browser, front, psql, folder, originals, check_expiry):
         raise RuntimeError("Tab não levou do resultado à seleção do ciclo recuperado.")
     check_download(browser, folder, originals)
     print("Firefox · dois ciclos homônimos, troca com download pendente e bytes da ata conferidos.", flush=True)
+    check_layout(browser, next(iter(originals)))
 
 
 def main():

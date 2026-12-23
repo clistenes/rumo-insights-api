@@ -62,4 +62,4 @@ python3 -B tests/navegador_retorno.py
 
 O teste cria dois ciclos de mesmo nome com atas chamadas `ata.txt`. A primeira aba confere o pacote completo. A segunda recupera apenas um ciclo. Ao voltar à primeira aba, o teste confere a atualização da prévia e confirma o ciclo restante. Durante o download de uma ata, troca de ciclo e verifica se o navegador salvou apenas a ata escolhida por último. Os bancos e a interface de demonstração são temporários.
 
-Use `python3 -B tests/navegador_retorno.py --prazo` para aguardar também os 15 minutos da prévia, conferir o retorno do foco e validar novamente o mesmo ZIP.
+O roteiro verifica o foco após a confirmação e após o vencimento antecipado de uma prévia no servidor descartável. Com os dados do original abertos, mede o painel em 320, 360, 390, 500 e 1.200 pixels no Firefox. Use `python3 -B tests/navegador_retorno.py --prazo` para aguardar também os 15 minutos da prévia parcial, conferir o retorno do foco e validar novamente o mesmo ZIP.
