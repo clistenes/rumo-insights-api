@@ -37,6 +37,8 @@ Ao voltar à aba, a tela atualiza a lista de históricos e indica os ciclos recu
 
 Quando duas confirmações chegam juntas, a API repete uma vez a transação que encontrou conflito. A nova tentativa confere o acesso, a validade da prévia e o ZIP recebido. Confirmar a mesma prévia novamente dentro do prazo devolve as contagens da primeira confirmação. Em prévias diferentes, a segunda contabiliza como existentes os ciclos já recuperados. Se houver novo conflito, confira o pacote outra vez.
 
+Ao confirmar pelo teclado, o foco vai para a mensagem com as quantidades de ciclos recuperados e já existentes. Pressione Tab para chegar à lista de ciclos recuperados. Se a prévia tiver ficado indisponível, o foco volta a **Conferir pacote**. Mover o foco para outro controle durante o envio preserva essa escolha.
+
 A prévia mostra o horário limite informado pela API. Depois dos 15 minutos, **Conferir pacote** abre outra prévia usando o ZIP já selecionado. Se o foco estiver em **Confirmar recuperação**, ele volta para **Conferir pacote**. Em contratos com acesso de consulta ou exportação, a administração pode consultar o histórico recuperado e baixar os originais.
 
 O aceite cria um banco e uma API descartáveis, autoriza exclusivamente a chave pública da origem e compara os dados recuperados e o PDF com o ciclo de referência. Também verifica o vencimento e a renovação da prévia, a reprovação de um ZIP adulterado, a repetição do pedido e a reversão de uma falha de armazenamento. Execute com o ambiente fictício ativo e os seeds aplicados. [Aceite de retorno isolado](../tests/retorno_isolado.py)

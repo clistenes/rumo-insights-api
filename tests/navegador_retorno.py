@@ -44,7 +44,7 @@ def packages(folder):
 def destination(public_key):
     port, = available_ports(1)
     front = f"http://localhost:{port}"
-    with isolated_installation(frontend_origin=front) as (api, trust, _):
+    with isolated_installation(frontend_origin=front) as (api, trust, psql):
         (trust / (hashlib.sha256(public_key).hexdigest() + ".pub")).write_bytes(public_key)
         container = docker("compose", "-f", ROOT.parent / "app/compose.yml", "run", "--rm", "-d", "--no-deps",
                            "-p", f"127.0.0.1:{port}:3000", "-e", "NEXT_PUBLIC_RUMO_DEMO=true",
@@ -58,7 +58,7 @@ def destination(public_key):
                 except OSError:
                     return False
             wait_for(ready, "A interface de demonstração não iniciou.", 90)
-            yield front
+            yield front, psql
         finally:
             docker("stop", container)
 
@@ -118,7 +118,7 @@ def check_download(browser, folder, originals):
         raise RuntimeError("A troca de ciclo não cancelou o download anterior.")
 
 
-def check_tabs(browser, front, folder, originals, check_expiry):
+def check_tabs(browser, front, psql, folder, originals, check_expiry):
     request, path, js, _ = browser
     keyboard = Keyboard(browser)
     first = request("GET", path + "/window")
@@ -127,11 +127,34 @@ def check_tabs(browser, front, folder, originals, check_expiry):
         .some(item=>item.textContent.includes(code) && item.textContent.includes('Disponível para recuperar')))""",
               [source[:8] for source in originals]):
         raise RuntimeError("A prévia não distinguiu os dois ciclos de mesmo nome.")
+    # The disposable destination has just one preview. Expire it only on the server.
+    docker(*psql, "-c", "UPDATE rumo.portability_previews SET expires_at=now()-interval '1 second'")
+    keyboard.press(keyboard.ENTER)
+    wait_for(lambda: js("""return document.activeElement.textContent==='Conferir pacote' &&
+        historyPanel.textContent.includes('A prévia está indisponível') &&
+        historyPanel.querySelector('input[type=file]').files[0]?.name==='completo.zip'"""),
+        "O vencimento no servidor não devolveu o foco ao botão de conferência com o mesmo ZIP.")
+    keyboard.press(keyboard.ENTER)
+    keyboard.tab_to("return [...historyPanel.querySelectorAll('button')].find(b=>b.textContent==='Confirmar recuperação')",
+                    "a confirmação após a renovação da prévia")
     second = request("POST", path + "/window/new", {"type": "tab"})["handle"]
     request("POST", path + "/window", {"handle": second})
     preview(browser, front, folder / "parcial.zip")
+    js("""const receive=Response.prototype.json;
+        Response.prototype.json=async function(){
+            const data=await receive.call(this);
+            if(this.url.includes('/portability/restore/')){
+                Response.prototype.json=receive;
+                await new Promise(resolve=>window.finishRestore=resolve);
+            }
+            return data;
+        }""")
     keyboard.press(keyboard.ENTER)
+    wait_for(lambda: js("return typeof window.finishRestore==='function'"), "A confirmação não chegou à segunda aba.")
+    js("historyPanel.querySelector('summary').focus(); window.finishRestore()")
     wait_for(lambda: js("return historyPanel.querySelector('select')?.options.length===2"), "O primeiro ciclo não foi recuperado.")
+    if not js("return document.activeElement===historyPanel.querySelector('summary')"):
+        raise RuntimeError("A confirmação desviou o foco que a pessoa tinha movido durante o envio.")
     request("POST", path + "/window", {"handle": first})
     wait_for(lambda: js("""return historyPanel.querySelector('select')?.options.length===2 &&
         historyPanel.textContent.includes('Ciclos disponíveis para recuperar: 1') &&
@@ -154,6 +177,12 @@ def check_tabs(browser, front, folder, originals, check_expiry):
     wait_for(lambda: js("""return historyPanel.querySelector('select')?.options.length===3 &&
         historyPanel.textContent.includes('Ciclos recuperados: 1. Já existentes: 1.')"""),
         "A confirmação não preservou o ciclo da segunda aba.")
+    if not js("""return document.activeElement===historyPanel.querySelector('[role=status]') &&
+        document.activeElement.textContent==='Ciclos recuperados: 1. Já existentes: 1.'"""):
+        raise RuntimeError("O foco não chegou ao resultado da confirmação.")
+    keyboard.press(keyboard.TAB)
+    if not js("return document.activeElement===historyPanel.querySelector('select')"):
+        raise RuntimeError("Tab não levou do resultado à seleção do ciclo recuperado.")
     check_download(browser, folder, originals)
     print("Firefox · dois ciclos homônimos, troca com download pendente e bytes da ata conferidos.", flush=True)
 
@@ -165,9 +194,9 @@ def main():
     with tempfile.TemporaryDirectory(dir=ROOT, prefix="aceite-retorno-") as tmp:
         folder = Path(tmp)
         originals, public_key = packages(folder)
-        with destination(public_key) as front, gecko_server(available_ports(1)[0]) as driver:
+        with destination(public_key) as (front, psql), gecko_server(available_ports(1)[0]) as driver:
             with firefox_session(driver, folder) as browser:
-                check_tabs(browser, front, folder, originals, args.prazo)
+                check_tabs(browser, front, psql, folder, originals, args.prazo)
 
 
 if __name__ == "__main__":
