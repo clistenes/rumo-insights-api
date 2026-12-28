@@ -62,7 +62,7 @@ func mountDemo(ctx context.Context, r chi.Router, db *pgxpool.Pool, frontendOrig
 			r.Get("/organizations/{id}/monitors", api.monitors)
 			r.Post("/organizations/{id}/cycles/{cycleID}/monitor", api.changeMonitor)
 			r.Get("/organizations/{id}/sectors", api.sectors)
-			assessmentHTTP{authorize: api.assessmentAccessFor, demo: true}.listeningRoutes(r.With(api.requireModule("escuta")))
+			assessmentHTTP{authorize: api.assessmentAccessFor, demo: true, suggestFieldTheme: api.localThemeHandler()}.listeningRoutes(r.With(api.requireModule("escuta")))
 			assessmentHTTP{authorize: api.assessmentAccessFor, demo: true}.routes(r)
 			api.accountDesk().commercialRoutes(r)
 			api.accountDesk().structureRoutes(r)

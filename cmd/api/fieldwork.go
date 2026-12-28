@@ -18,6 +18,18 @@ type fieldNote struct {
 	Participants                []string
 }
 
+// Keep one name for each group in both the notebook and its review. Older
+// installations may already have reviews saved under different spellings.
+const fieldworkThemeNames = `theme_names AS (
+    SELECT DISTINCT ON (lower(n.theme)) lower(n.theme) AS key,COALESCE(r.theme,n.theme) AS label
+    FROM notes n LEFT JOIN (
+        SELECT DISTINCT ON (lower(theme)) lower(theme) AS key,theme FROM rumo.listening_reviews
+        WHERE organization_id=$1 AND cycle_id=$2 AND basis='fieldwork'
+        ORDER BY lower(theme),fieldwork_version DESC,revision DESC,reviewed_at DESC
+    ) r ON r.key=lower(n.theme)
+    ORDER BY lower(n.theme),n.registered_at,n.id
+)`
+
 func (n *fieldNote) valid() bool {
 	n.Theme = strings.Join(strings.Fields(n.Theme), " ")
 	n.Note = strings.TrimSpace(n.Note)
@@ -116,19 +128,19 @@ func (api assessmentHTTP) fieldwork(w http.ResponseWriter, r *http.Request) {
 		return tx.QueryRow(ctx, `WITH notes AS (
             SELECT f.*,p.name AS author FROM rumo.listening_fieldwork f JOIN rumo.accounts a ON a.id=f.author_id
             JOIN rumo.people p ON p.id=a.person_id WHERE f.organization_id=$1 AND f.cycle_id=$2
-        ), people AS (
+        ), `+fieldworkThemeNames+`, people AS (
             SELECT n.id,n.theme,p.participant_code FROM notes n JOIN rumo.listening_fieldwork_participants p ON p.fieldwork_id=n.id
         ), totals AS (
-            SELECT lower(n.theme) AS key,min(n.theme) AS label,count(DISTINCT p.participant_code) AS people,
+            SELECT g.key,g.label,count(DISTINCT p.participant_code) AS people,
                 array_agg(DISTINCT n.source ORDER BY n.source) AS sources
-            FROM notes n LEFT JOIN people p ON p.id=n.id GROUP BY lower(n.theme)
+            FROM notes n JOIN theme_names g ON g.key=lower(n.theme) LEFT JOIN people p ON p.id=n.id GROUP BY g.key,g.label
         ) SELECT jsonb_build_object(
-            'participants',(SELECT count(DISTINCT participant_code) FROM people),
+            'participants',(SELECT count(DISTINCT participant_code) FROM people),'canSuggestTheme',$3::boolean,
             'themes',COALESCE((SELECT jsonb_agg(jsonb_build_object('theme',label,'people',people,'sources',sources) ORDER BY key) FROM totals),'[]'),
-            'notes',COALESCE((SELECT jsonb_agg(jsonb_build_object('id',id,'sector',COALESCE(sector_id::text,''),'theme',theme,
+            'notes',COALESCE((SELECT jsonb_agg(jsonb_build_object('id',id,'sector',COALESCE(sector_id::text,''),'theme',theme,'reviewTheme',g.label,
                 'note',context_note,'author',author,'source',source,'at',registered_at,'codes',
                 ARRAY(SELECT participant_code FROM people p WHERE p.id=n.id ORDER BY participant_code)) ORDER BY registered_at DESC,id)
-                FROM notes n),'[]'))`, ac.org, ac.cycle).Scan(&result)
+                FROM notes n JOIN theme_names g ON g.key=lower(n.theme)),'[]'))`, ac.org, ac.cycle, api.suggestFieldTheme != nil).Scan(&result)
 	})
 	if err != nil {
 		assessmentFailure(w, err)
@@ -141,18 +153,19 @@ func (api assessmentHTTP) fieldwork(w http.ResponseWriter, r *http.Request) {
 // the locked cycle, so adding evidence invalidates drafts and past releases.
 func fieldworkThemes(ctx context.Context, tx pgx.Tx, ac assessmentAccess) ([]listeningTheme, error) {
 	rows, err := tx.Query(ctx, `WITH notes AS (
-        SELECT id,theme,source FROM rumo.listening_fieldwork WHERE organization_id=$1 AND cycle_id=$2
-    ), base AS (
+        SELECT id,source,theme,registered_at FROM rumo.listening_fieldwork WHERE organization_id=$1 AND cycle_id=$2
+    ), `+fieldworkThemeNames+`, base AS (
         SELECT count(DISTINCT p.participant_code) AS people,count(DISTINCT n.id) AS version
         FROM notes n LEFT JOIN rumo.listening_fieldwork_participants p ON p.fieldwork_id=n.id
     )
-    SELECT min(n.theme),count(DISTINCT p.participant_code) AS mentions,b.people,b.version,
+    SELECT g.label,count(DISTINCT p.participant_code) AS mentions,b.people,b.version,
         array_agg(DISTINCT n.source ORDER BY n.source)
-        FROM notes n LEFT JOIN rumo.listening_fieldwork_participants p ON p.fieldwork_id=n.id CROSS JOIN base b
-        GROUP BY lower(n.theme),b.people,b.version
+        FROM notes n JOIN theme_names g ON g.key=lower(n.theme)
+        LEFT JOIN rumo.listening_fieldwork_participants p ON p.fieldwork_id=n.id CROSS JOIN base b
+        GROUP BY g.key,g.label,b.people,b.version
         HAVING count(DISTINCT p.participant_code)>=$3 AND
         (b.people=count(DISTINCT p.participant_code) OR b.people-count(DISTINCT p.participant_code)>=$3)
-        ORDER BY lower(n.theme)`, ac.org, ac.cycle, minBase)
+        ORDER BY g.key`, ac.org, ac.cycle, minBase)
 	if err != nil {
 		return nil, err
 	}

@@ -135,6 +135,44 @@ class Escuta(unittest.TestCase):
         again, = self.expect(200, path, ADMIN)
         self.assertCountEqual(again["sources"], ["Grupo de discussão", "Análise documental"])
 
+    def test_grafia_do_tema_preserva_a_revisao_de_campo(self):
+        for first, second in [("turnos", "TURNOS"), ("TURNOS", "turnos")]:
+            with self.subTest(first=first):
+                self.cycle("Grafia de um tema de campo")
+                self.write(5)
+                self.close()
+                path = self.assessment + "/listening"
+                self.expect(204, path + "/fieldwork", ap.TECH, "POST", {
+                    "id": str(uuid.uuid4()), "theme": first, "source": "Grupo de discussão",
+                    "note": "Contexto fictício dos turnos.", "participants": [str(uuid.uuid4()) for _ in range(5)],
+                })
+                row, = self.expect(200, path, ap.TECH)
+                review = {"basis": "fieldwork", "theme": row["theme"], "fieldVersion": row["fieldVersion"],
+                          "revision": 0, "action": "review", "synthesis": "Síntese anterior dos turnos."}
+                self.expect(204, path, ap.TECH, "POST", review)
+                release = {**review, "revision": 1, "action": "release"}
+                self.expect(204, path, ap.TECH, "POST", release)
+                self.expect(204, path + "/fieldwork", ap.TECH, "POST", {
+                    "id": str(uuid.uuid4()), "theme": second, "source": "Análise documental",
+                    "note": "Outro contexto para o mesmo tema.", "participants": [],
+                })
+                self.assertEqual(self.expect(200, path, ADMIN), [])
+                updated, = self.expect(200, path, ap.TECH)
+                self.assertEqual((updated["theme"], updated["revision"], updated.get("synthesis")),
+                                 (first, 1, review["synthesis"]))
+                self.assertTrue(updated["needsReview"])
+                notebook = self.expect(200, path + "/fieldwork", ap.TECH)
+                self.assertEqual([t["theme"] for t in notebook["themes"]], [first])
+                self.assertCountEqual([n["theme"] for n in notebook["notes"]], [first, second])
+                self.assertEqual({n["reviewTheme"] for n in notebook["notes"]}, {first})
+                self.expect(409, path, ap.TECH, "POST", release)
+                self.expect(204, path, ap.TECH, "POST", {**review, "revision": 1,
+                            "fieldVersion": updated["fieldVersion"], "synthesis": "Síntese revista com as duas fontes."})
+                self.expect(204, path, ap.TECH, "POST", {**release, "revision": 2, "fieldVersion": updated["fieldVersion"]})
+                released, = self.expect(200, path, ADMIN)
+                self.assertEqual((released["revision"], released["theme"]), (2, first))
+                self.assertCountEqual(released["sources"], ["Grupo de discussão", "Análise documental"])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

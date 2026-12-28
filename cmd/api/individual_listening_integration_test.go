@@ -14,6 +14,7 @@ import (
 func exerciseIndividualListening(t *testing.T, call func(string, string, *http.Cookie, any, int) string, base string, reviewer, owner *http.Cookie) {
 	path := base + "/listening"
 	field := path + "/fieldwork"
+	call("POST", field+"/suggest", reviewer, map[string]string{"note": "Nota fictícia."}, http.StatusMethodNotAllowed)
 	themes := func(session *http.Cookie) []listeningTheme {
 		t.Helper()
 		var result []listeningTheme

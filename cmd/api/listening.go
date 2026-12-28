@@ -196,4 +196,7 @@ func (api assessmentHTTP) listeningRoutes(r chi.Router) {
 	r.Post(path, api.changeListening)
 	r.Get(path+"/fieldwork", api.fieldwork)
 	r.Post(path+"/fieldwork", api.addFieldwork)
+	if api.suggestFieldTheme != nil {
+		r.Post(path+"/fieldwork/suggest", api.suggestFieldTheme)
+	}
 }

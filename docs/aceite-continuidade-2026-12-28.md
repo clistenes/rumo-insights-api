@@ -1,0 +1,63 @@
+# Continuidade da portabilidade em 28 de dezembro de 2026
+
+Duas instalações locais com dados fictícios. Cada lote usa uma ata distinta com o mesmo nome. O envio da confirmação ou o recebimento da resposta é interrompido de forma simulada. A repetição deve devolver as contagens da primeira gravação. A conferência compara os bytes de cada ciclo já recuperado. Os horários seguem Fortaleza.
+
+- Primeira cópia do destino conferida em 56 grupos com um histórico e um original recuperado.
+- 10:32:44 Lote 1 · ciclos 1 · repetições 2 · leituras 1
+- 10:47:15 O primeiro pedido e a primeira prévia venceram.
+- 10:51:15 Lote 2 · ciclos 2 · repetições 3 · leituras 3
+- 11:02:16 Prazo real vencido em 2 pares de pedido e prévia.
+- 11:14:16 Lote 3 · ciclos 3 · repetições 5 · leituras 6
+- 11:17:17 Prazo real vencido em 3 pares de pedido e prévia.
+- 11:17:47 Lote 4 · ciclos 4 · repetições 6 · leituras 10
+- 11:32:18 Prazo real vencido em 4 pares de pedido e prévia.
+- 11:36:18 Lote 5 · ciclos 5 · repetições 8 · leituras 15
+- 11:47:19 Prazo real vencido em 5 pares de pedido e prévia.
+- 11:59:21 Lote 6 · ciclos 6 · repetições 9 · leituras 21
+- 12:02:20 Prazo real vencido em 6 pares de pedido e prévia.
+- 12:02:51 Lote 7 · ciclos 7 · repetições 11 · leituras 28
+- 12:15:00 · Restauração conferida em 56 grupos, com 7 ciclos e 7 originais recuperados.
+- 12:17:21 Prazo real vencido em 7 pares de pedido e prévia.
+- 12:21:22 Lote 8 · ciclos 8 · repetições 12 · leituras 36
+- 12:32:23 Prazo real vencido em 8 pares de pedido e prévia.
+- 12:44:23 Lote 9 · ciclos 9 · repetições 14 · leituras 45
+- 12:47:24 Prazo real vencido em 9 pares de pedido e prévia.
+- 12:47:56 Lote 10 · ciclos 10 · repetições 15 · leituras 55
+- 13:02:25 Prazo real vencido em 10 pares de pedido e prévia.
+- 13:06:26 Lote 11 · ciclos 11 · repetições 17 · leituras 66
+- 13:17:27 Prazo real vencido em 11 pares de pedido e prévia.
+- 13:29:27 Lote 12 · ciclos 12 · repetições 18 · leituras 78
+- 13:32:28 Prazo real vencido em 12 pares de pedido e prévia.
+- 13:32:58 Lote 13 · ciclos 13 · repetições 20 · leituras 91
+- 13:47:29 Prazo real vencido em 13 pares de pedido e prévia.
+- 13:51:29 Lote 14 · ciclos 14 · repetições 21 · leituras 105
+- 14:02:30 Prazo real vencido em 14 pares de pedido e prévia.
+- 14:14:30 Lote 15 · ciclos 15 · repetições 23 · leituras 120
+- 14:17:31 Prazo real vencido em 15 pares de pedido e prévia.
+- 14:18:01 Lote 16 · ciclos 16 · repetições 24 · leituras 136
+- 14:32:32 Prazo real vencido em 16 pares de pedido e prévia.
+- 14:36:33 Lote 17 · ciclos 17 · repetições 26 · leituras 153
+- 14:45:01 · Restauração conferida em 56 grupos, com 17 ciclos e 17 originais recuperados.
+- 14:47:33 Prazo real vencido em 17 pares de pedido e prévia.
+- 14:59:34 Lote 18 · ciclos 18 · repetições 27 · leituras 171
+- 15:02:34 Prazo real vencido em 18 pares de pedido e prévia.
+- 15:03:05 Lote 19 · ciclos 19 · repetições 29 · leituras 190
+- 15:17:36 Prazo real vencido em 19 pares de pedido e prévia.
+- 15:21:36 Lote 20 · ciclos 20 · repetições 30 · leituras 210
+- 15:32:37 Prazo real vencido em 20 pares de pedido e prévia.
+- 15:44:37 Lote 21 · ciclos 21 · repetições 32 · leituras 231
+- 15:47:38 Prazo real vencido em 21 pares de pedido e prévia.
+- 15:48:08 Lote 22 · ciclos 22 · repetições 33 · leituras 253
+- 16:02:39 Prazo real vencido em 22 pares de pedido e prévia.
+- 16:06:39 Lote 23 · ciclos 23 · repetições 35 · leituras 276
+- 16:17:40 Prazo real vencido em 23 pares de pedido e prévia.
+- 16:29:40 Lote 24 · ciclos 24 · repetições 36 · leituras 300
+- 16:32:41 Prazo real vencido em 24 pares de pedido e prévia.
+- 16:33:12 Lote 25 · ciclos 25 · repetições 38 · leituras 325
+- 16:47:42 Prazo real vencido em 25 pares de pedido e prévia.
+- 16:51:43 Lote 26 · ciclos 26 · repetições 39 · leituras 351
+- 17:02:43 Prazo real vencido em 26 pares de pedido e prévia.
+- 17:04:01 · Restauração conferida em 56 grupos, com 27 ciclos e 27 originais recuperados.
+- 17:10:10 Lote 27 · ciclos 27 · repetições 41 · leituras 378
+- 17:11:00 Fechamento · lotes 27 · repetições 41 · leituras 378 · pares vencidos 26.
+- 17:11:01 Instalações temporárias encerradas.
