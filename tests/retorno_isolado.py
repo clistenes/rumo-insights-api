@@ -33,7 +33,7 @@ def docker(*args,**kwargs):
     return subprocess.check_output(["docker",*map(str,args)],**kwargs)
 
 @contextmanager
-def isolated_installation(*, frontend_origin="", seed_count=1, api_root=ROOT, db_root=BD, backup=None, fieldwork_model="", fieldwork_method="generate"):
+def isolated_installation(*, frontend_origin="", seed_count=1, api_root=ROOT, db_root=BD, backup=None, fieldwork_model="", fieldwork_method="generate", method_model=""):
     """Inicia um banco temporário e uma API de demonstração acessível só pela máquina local."""
     with tempfile.TemporaryDirectory() as trust, ExitStack() as cleanup:
         db=docker("run","--rm","-d","--tmpfs","/var/lib/postgresql","-p","127.0.0.1::8080",
@@ -57,6 +57,7 @@ def isolated_installation(*, frontend_origin="", seed_count=1, api_root=ROOT, db
             "-e","FRONTEND_ORIGIN="+frontend_origin,
             "-e","RUMO_ESCUTA_MODELO_LOCAL="+fieldwork_model,
             "-e","RUMO_ESCUTA_METODO_LOCAL="+fieldwork_method,
+            "-e","RUMO_INSTRUMENTO_MODELO_LOCAL="+method_model,
             "-e","PGHOST=127.0.0.1","-e","PGUSER=rumo_dev","-e","PGDATABASE=rumo","-e","PGSSLMODE=disable",
             "-v",trust+":/trust:ro","-v",str(api_root/"cmd")+":/app/cmd:ro",
             "-v",str(api_root/"go.mod")+":/app/go.mod:ro","-v",str(api_root/"go.sum")+":/app/go.sum:ro",
@@ -72,10 +73,10 @@ def isolated_installation(*, frontend_origin="", seed_count=1, api_root=ROOT, db
 
 
 @contextmanager
-def isolated_source(*, frontend_origin="", api_root=ROOT, db_root=BD, fieldwork_model="", fieldwork_method="generate"):
+def isolated_source(*, frontend_origin="", api_root=ROOT, db_root=BD, fieldwork_model="", fieldwork_method="generate", method_model=""):
     """Direciona os aceites e downloads à origem temporária durante o teste."""
     with isolated_installation(seed_count=6, frontend_origin=frontend_origin,
-                               api_root=api_root, db_root=db_root, fieldwork_model=fieldwork_model, fieldwork_method=fieldwork_method) as (addr, _, psql):
+                               api_root=api_root, db_root=db_root, fieldwork_model=fieldwork_model, fieldwork_method=fieldwork_method, method_model=method_model) as (addr, _, psql):
         base = addr + "/v1"
         with patch.object(coleta_demo, "API", base), patch.object(apuracao_demo, "API", base):
             yield addr, psql
@@ -95,7 +96,7 @@ def restoration_request(addr, status, path, body=None, auth=ADMIN, binary=False,
     return data if binary or code != 200 else json.loads(data)
 
 
-def run_acceptance():
+def run_acceptance(check_backup=False):
     f=relatorios_demo.Relatorios()
     live=f.cycle(3)
     doc=f.issue(live,"technical_report",True)
@@ -199,14 +200,21 @@ def run_acceptance():
         f.assertEqual(events.strip(),"5")
         f.assertEqual(docker(*psql,"-c","SELECT count(*) FROM rumo_survey.submissions",text=True).strip(),"0")
         print("Retorno isolado conferido. Assinatura, adulteração, empresa, rollback, confirmações simultâneas, duplicatas, apuração e PDF originais validados.")
+        if check_backup:
+            import sys
+            for script, options in [(BD/"tests/restauracao_documental.py", ["--historicos-recuperados"]),
+                                    (ROOT/"tests/retorno_apos_copia.py", [])]:
+                subprocess.run([sys.executable, "-B", script, "--container-origem", psql[2], *options], check=True)
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--conferir-copia",action="store_true",
+                        help="restaurar o destino antes do descarte e conferir os originais recuperados")
     parser.add_argument("--origem-isolada",action="store_true",
                         help="criar também a origem em um banco temporário com os seis seeds de demonstração")
     args=parser.parse_args()
     if args.origem_isolada:
         with isolated_source():
-            run_acceptance()
+            run_acceptance(args.conferir_copia)
     else:
-        run_acceptance()
+        run_acceptance(args.conferir_copia)

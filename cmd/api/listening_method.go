@@ -85,6 +85,7 @@ func topics(open map[string]string) map[string]bool {
 }
 
 type listeningTheme struct {
+	CanDraft          bool     `json:"canDraft,omitempty"`
 	Basis             string   `json:"basis"`
 	FieldVersion      int      `json:"fieldVersion,omitempty"`
 	NeedsReview       bool     `json:"needsReview,omitempty"`

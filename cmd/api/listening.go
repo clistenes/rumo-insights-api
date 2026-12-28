@@ -86,6 +86,7 @@ func (api assessmentHTTP) listening(w http.ResponseWriter, r *http.Request) {
 		}
 		for _, t := range themes {
 			if ac.reviewer || t.Released {
+				t.CanDraft = ac.reviewer && api.draftListening != nil && t.Sector == ""
 				if !ac.reviewer && t.Basis == "fieldwork" {
 					t.FieldVersion, t.People, t.FieldParticipants = 0, 0, 0
 				}
@@ -193,6 +194,9 @@ func (api assessmentHTTP) changeListening(w http.ResponseWriter, r *http.Request
 func (api assessmentHTTP) listeningRoutes(r chi.Router) {
 	const path = "/organizations/{id}/cycles/{cycleID}/assessment/listening"
 	r.Get(path, api.listening)
+	if api.draftListening != nil {
+		r.Post(path+"/draft", api.draftListening)
+	}
 	r.Post(path, api.changeListening)
 	r.Get(path+"/fieldwork", api.fieldwork)
 	r.Post(path+"/fieldwork", api.addFieldwork)

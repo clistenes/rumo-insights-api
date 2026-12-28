@@ -14,6 +14,7 @@ type assessmentHTTP struct {
 	authorize         func(http.ResponseWriter, *http.Request, bool, func(pgx.Tx, assessmentAccess) error) error
 	demo              bool
 	suggestFieldTheme http.HandlerFunc
+	draftListening    http.HandlerFunc
 }
 
 func (api assessmentHTTP) routes(r chi.Router) {

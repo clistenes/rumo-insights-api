@@ -23,6 +23,7 @@ type methodRoles struct {
 }
 
 type methodDesk struct {
+	suggest   http.HandlerFunc
 	authorize func(*http.Request, func(pgx.Tx, methodRoles) error) error
 }
 
@@ -41,6 +42,9 @@ func authorizeMethodRole(ctx context.Context, tx pgx.Tx, actor pgtype.UUID, issu
 func (d methodDesk) routes(r chi.Router) {
 	r.Get("/methods", d.methodRegistry)
 	r.Post("/methods", d.importMethod)
+	if d.suggest != nil {
+		r.Post("/methods/{proposalID}/suggest", d.suggest)
+	}
 	r.Post("/methods/{proposalID}", d.editMethod)
 	r.Get("/methods/{proposalID}/sources/{kind}", d.methodSource)
 }
@@ -77,11 +81,13 @@ func (a individualLogin) authorizeMethod(r *http.Request, fn func(pgx.Tx, method
 
 func (api methodDesk) methodRegistry(w http.ResponseWriter, r *http.Request) {
 	var result struct {
-		Roles     methodRoles     `json:"roles"`
-		Proposals json.RawMessage `json:"proposals"`
+		CanSuggest bool            `json:"canSuggest,omitempty"`
+		Roles      methodRoles     `json:"roles"`
+		Proposals  json.RawMessage `json:"proposals"`
 	}
 	err := api.authorize(r, func(tx pgx.Tx, roles methodRoles) error {
 		result.Roles = roles
+		result.CanSuggest = roles.Edit && api.suggest != nil
 		return tx.QueryRow(r.Context(), `SELECT COALESCE(jsonb_agg(jsonb_build_object('id',p.id,'name',p.name,'revision',v.revision,'state',v.state,'definition',v.definition,
             'rights',v.rights,'published',v.published_version,'sources',(SELECT jsonb_agg(jsonb_build_object('kind',f.kind,'name',f.name,'sha256',f.sha256) ORDER BY f.kind)
                 FROM rumo.method_source_files f WHERE f.proposal_id=p.id),'history',(SELECT jsonb_agg(jsonb_build_object('revision',h.revision,'state',h.state,
