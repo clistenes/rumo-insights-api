@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"mime"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
@@ -18,12 +19,14 @@ func (a individualLogin) participation(page string) http.HandlerFunc {
 			authFailure(w)
 			return
 		}
-		var org, cycle pgtype.UUID
-		if org.Scan(chi.URLParam(r, "id")) != nil || page != "list" && cycle.Scan(chi.URLParam(r, "cycleID")) != nil {
+		var org, cycle, doc pgtype.UUID
+		if org.Scan(chi.URLParam(r, "id")) != nil || page != "list" && cycle.Scan(chi.URLParam(r, "cycleID")) != nil ||
+			page == "report" && doc.Scan(chi.URLParam(r, "docID")) != nil {
 			http.Error(w, "Identificador inválido.", 400)
 			return
 		}
-		var view participationDashboard
+		var view individualParticipationView
+		var file documentFormat
 		var data json.RawMessage
 		var change monitorChange
 		writing := r.Method == http.MethodPost
@@ -66,7 +69,8 @@ func (a individualLogin) participation(page string) http.HandlerFunc {
 			}
 			switch page {
 			case "list":
-				return tx.QueryRow(ctx, accessSQL+` SELECT COALESCE(jsonb_agg(jsonb_build_object('id',c.id,'name',c.name) ORDER BY c.created_at DESC,c.id),'[]')
+				return tx.QueryRow(ctx, accessSQL+` SELECT COALESCE(jsonb_agg(jsonb_build_object('id',c.id,'name',c.name,
+                    'status',`+participationStatus+`,'closed',c.closed_at) ORDER BY c.created_at DESC,c.id),'[]')
                 FROM rumo.cycles c WHERE c.organization_id=$2 AND c.mode='official' AND c.opened_at IS NOT NULL
                 AND (EXISTS(`+clientScope+`) OR EXISTS(SELECT FROM rumo.cycle_monitors m JOIN grants g ON g.organization_id=m.organization_id AND g.role_code='client_monitor'
                     WHERE m.cycle_id=c.id AND m.account_id=$1 AND m.revoked_at IS NULL))`, ac.actor, org).Scan(&data)
@@ -78,7 +82,12 @@ func (a individualLogin) participation(page string) http.HandlerFunc {
                     'authorized',EXISTS(SELECT FROM rumo.cycle_monitors m WHERE m.cycle_id=c.id AND m.account_id=p.id AND m.revoked_at IS NULL)) ORDER BY p.name,p.id)
                     FROM candidates p),'[]') FROM rumo.cycles c WHERE c.id=$3 AND c.mode='official' AND c.opened_at IS NOT NULL AND c.organization_id IN (`+clientScope+`)`, ac.actor, org, cycle).Scan(&data)
 			case "view", "export":
-				return loadParticipation(ctx, tx, ac, page == "export", &view)
+				if err := loadParticipation(ctx, tx, ac, page == "export", &view.participationDashboard); err != nil || page == "export" || view.Status != "closed" {
+					return err
+				}
+				return loadMonitorPublications(ctx, tx, ac, a.config.Issuer, &view)
+			case "report":
+				return loadMonitorReport(ctx, tx, ac, a.config.Issuer, doc, &file)
 			}
 			return pgx.ErrNoRows
 		})
@@ -98,7 +107,11 @@ func (a individualLogin) participation(page string) http.HandlerFunc {
 		case writing:
 			w.WriteHeader(http.StatusNoContent)
 		case page == "export":
-			_ = writeParticipationCSV(w, view)
+			_ = writeParticipationCSV(w, view.participationDashboard)
+		case page == "report":
+			w.Header().Set("Content-Type", "application/pdf")
+			w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": file.Name}))
+			_, _ = w.Write(file.Bytes)
 		default:
 			w.Header().Set("Content-Type", "application/json")
 			if page == "view" {

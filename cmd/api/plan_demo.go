@@ -39,7 +39,7 @@ func (api demoAPI) plans(w http.ResponseWriter, r *http.Request) {
 }
 
 var planExtract = template.Must(template.New("plan").Funcs(template.FuncMap{"status": func(s string) string {
-	return map[string]string{"planned": "Planejada", "underway": "Em andamento", "completed": "Concluída"}[s]
+	return planStatusLabels[s]
 }}).Parse(`<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Extrato do Plano</title>
 <h1>Plano de ação · {{.Cycle}}</h1><p>Extrato de desenvolvimento</p>{{with .Summary}}<p>{{.Measures}} medidas · {{.Executions}} execuções · {{.Completed}} concluídas · {{.Overdue}} atrasadas · {{.PendingProof}} com evidência pendente</p>{{end}}
 {{range .Groups}}<section><h2>{{.Title}}</h2>{{range .Rows}}<p>{{.Scope}} · {{status .Status}} · prazo {{.Due}}{{if .Overdue}} · Atrasada{{end}}</p>

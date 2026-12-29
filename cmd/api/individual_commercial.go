@@ -9,6 +9,41 @@ import (
 	"strings"
 )
 
+// Partners are also tutorial targets. Return only aggregate information about
+// the portfolio and staff. Contract data belongs to the partner itself.
+func (api accountDesk) helpPartners(w http.ResponseWriter, r *http.Request) {
+	var rows json.RawMessage
+	err := api.run(r, func(tx pgx.Tx, actor pgtype.UUID) error {
+		return tx.QueryRow(r.Context(), accessSQL+`, partners AS (
+            SELECT o.id,o.name,o.kind,o.document_number FROM rumo.organizations o
+            WHERE EXISTS(SELECT FROM administrator) AND o.kind='partner' AND o.archived_at IS NULL AND rumo.organization_in_issuer(o.id,$2)
+          ), portfolio AS (
+            SELECT a.id,a.partner_id,a.white_label FROM partners p JOIN rumo.portfolio_assignments a ON a.partner_id=p.id
+            JOIN rumo.organizations c ON c.id=a.client_id AND c.kind='client' AND c.archived_at IS NULL
+            WHERE a.revoked_at IS NULL AND rumo.organization_in_issuer(c.id,$2)
+          ), staff AS (`+partnerStaff+`), team AS (
+            SELECT s.organization_id,s.id,EXISTS(SELECT FROM portfolio p JOIN rumo.current_portfolio_seats seat ON seat.assignment_id=p.id
+                WHERE p.partner_id=s.organization_id AND seat.account_id=s.id AND seat.access_mode<>'revoked') AS assigned
+            FROM staff s JOIN partners p ON p.id=s.organization_id WHERE s.identity_issuer=$2
+          )
+          SELECT COALESCE(jsonb_agg(jsonb_build_object('id',o.id,'kind',o.kind,'name',o.name,'document',o.document_number,
+            'portfolio',(SELECT jsonb_build_object('clients',count(*),'private',count(*) FILTER (WHERE white_label))
+                         FROM portfolio WHERE partner_id=o.id),
+            'team',(SELECT jsonb_build_object('consultants',count(*),'assigned',count(*) FILTER (WHERE assigned))
+                    FROM team WHERE organization_id=o.id),
+            'brand',(SELECT jsonb_build_object('reference',b.reference,'starts',b.starts_on,'ends',b.ends_on,
+                     'showRumo',b.show_rumo,'showPrivate',b.show_private,'revision',b.revision)
+                     FROM rumo.method_brand_terms b WHERE b.contracting_party=o.id ORDER BY b.revision DESC LIMIT 1),
+            'contracts',ARRAY(SELECT jsonb_build_object('reference',c.reference,'starts',t.starts_on,'ends',t.ends_on,'plan',p.label)
+                     FROM rumo.capacity_contracts c LEFT JOIN rumo.current_capacity_terms t ON t.contract_id=c.id
+                     LEFT JOIN rumo.commercial_plans p ON p.id=t.plan_id
+                     WHERE c.organization_id=o.id ORDER BY c.reference,c.id)
+          ) ORDER BY o.name,o.id),'[]') FROM partners o
+          HAVING EXISTS(SELECT FROM administrator)`, actor, api.issuer).Scan(&rows)
+	})
+	writeOne(w, 200, rows, err)
+}
+
 func (api accountDesk) directCompanies(w http.ResponseWriter, r *http.Request) {
 	var rows json.RawMessage
 	err := api.run(r, func(tx pgx.Tx, actor pgtype.UUID) error {

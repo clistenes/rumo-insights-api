@@ -58,6 +58,30 @@ func slideLines(paragraphs []string) []string {
 	}
 	return lines
 }
+
+// Keep each paragraph on one slide whenever it fits, including protection notices.
+func slidePages(paragraphs []string) [][]string {
+	const limit = 7
+	var pages [][]string
+	var current []string
+	for _, paragraph := range paragraphs {
+		lines := slideLines([]string{paragraph})
+		if len(current) > 0 && len(current)+len(lines) > limit {
+			pages = append(pages, current)
+			current = nil
+		}
+		for len(lines) > limit {
+			pages = append(pages, lines[:limit])
+			lines = lines[limit:]
+		}
+		current = append(current, lines...)
+	}
+	if len(current) > 0 {
+		pages = append(pages, current)
+	}
+	return pages
+}
+
 func feedbackSlides(title, caption string, sections []reportSection) ([]byte, error) {
 	blank := `<p:cSld><p:spTree>` + groupProperties + `</p:spTree></p:cSld>`
 	master := "ppt/slideMasters/slideMaster1.xml"
@@ -77,10 +101,8 @@ func feedbackSlides(title, caption string, sections []reportSection) ([]byte, er
 	rels.WriteString(officeRelTag("rMaster", "slideMaster", "slideMasters/slideMaster1.xml") + officeRelTag("rProps", "presProps", "presProps.xml"))
 	page := 0
 	for _, section := range append([]reportSection{{Title: title, Lines: []string{caption}}}, sections...) {
-		lines := slideLines(section.Lines)
-		for len(lines) > 0 {
+		for _, lines := range slidePages(section.Lines) {
 			page++
-			count := min(7, len(lines))
 			file := "slide" + strconv.Itoa(page) + ".xml"
 			rid := "rSlide" + strconv.Itoa(page)
 			fmt.Fprintf(&ids, `<p:sldId id="%d" r:id="%s"/>`, 255+page, rid)
@@ -90,10 +112,10 @@ func feedbackSlides(title, caption string, sections []reportSection) ([]byte, er
 			parts["ppt/slides/_rels/"+file+".rels"] = officeRels(officeRelTag("rId1", "slideLayout", "../slideLayouts/slideLayout1.xml"))
 			parts[path] = `<p:sld ` + slideNS + `><p:cSld><p:bg><p:bgPr><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill><a:effectLst/></p:bgPr></p:bg><p:spTree>` + groupProperties +
 				slideTextBox(2, "Título", 350000, 860000, 32, true, []string{section.Title}) +
-				slideTextBox(3, "Conteúdo", 1530000, 4550000, 21, false, lines[:count]) +
+				slideTextBox(3, "Conteúdo", 1530000, 4550000, 21, false, lines) +
 				slideTextBox(4, "Página", 6250000, 400000, 13, false, []string{"Rumo Insights · " + strconv.Itoa(page)}) +
 				`</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>`
-			lines = lines[count:]
+
 		}
 	}
 	parts[main] = `<p:presentation ` + slideNS + `><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rMaster"/></p:sldMasterIdLst><p:sldIdLst>` + ids.String() + `</p:sldIdLst><p:sldSz cx="12192000" cy="6858000"/><p:notesSz cx="6858000" cy="9144000"/></p:presentation>`

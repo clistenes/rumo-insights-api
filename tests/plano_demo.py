@@ -99,6 +99,8 @@ class Plano(unittest.TestCase):
         self.expect(204,path+"/access",ADMIN,"POST",settings)
         row={**payloads[0],"revision":1,"due":"2028-01-02"}
         self.expect(404,write,carlos,"POST",row)
+        self.expect(409,write,joana,"POST",row)
+        row["reason"]="Ajuste de cronograma solicitado pela equipe"
         self.expect(204,write,joana,"POST",row)
         self.expect(404,write,joana,"POST",{**row,"revision":2,"accounts":[cid]})
         self.expect(204,write,ADMIN,"POST",{**row,"revision":2,"accounts":[cid,jid]})

@@ -14,6 +14,7 @@ from urllib.error import HTTPError
 from urllib.parse import parse_qs, urlsplit
 from urllib.request import Request, urlopen
 from uuid import uuid4
+from zipfile import ZipFile, is_zipfile
 
 from oidc_isolado import isolated_api
 from navegador_interface import (
@@ -22,6 +23,7 @@ from navegador_interface import (
 )
 
 ROOT = Path(__file__).resolve().parents[1]
+COLLECTION = """const c=[...document.querySelectorAll('summary')].find(el=>el.textContent==='Gerenciar coleta')?.parentElement;"""
 
 
 def available_ports(count):
@@ -49,7 +51,7 @@ def build(directory, api):
 
 def add_synthetic_responses(api, front, invitation):
     token = parse_qs(urlsplit(invitation).fragment)["convite"][0]
-    headers = {"Authorization": "Survey " + token, "Origin": front, "Content-Type": "application/json"}
+    headers = {"X-Rumo-Rehearsal": "1", "Authorization": "Survey " + token, "Origin": front, "Content-Type": "application/json"}
     tls = ssl._create_unverified_context()
     with urlopen(Request(api + "/survey", headers=headers), context=tls, timeout=10) as response:
         survey = json.load(response)
@@ -63,6 +65,95 @@ def add_synthetic_responses(api, front, invitation):
             with urlopen(Request(api + "/survey/submissions", data=body, headers=headers), context=tls, timeout=10) as response:
                 if response.status != 204:
                     raise RuntimeError("Falha ao preparar a amostra fictícia para a matriz.")
+
+
+def check_company_profile(front, browser):
+    request,path,js,button=browser
+    def wait(expression):
+        wait_for(lambda:js('return '+expression),'esperava '+expression,25)
+    def section(name):
+        wait_for(lambda:js("const s=[...document.querySelectorAll('summary')].find(s=>s.textContent.trim()===arguments[0]);if(!s)return false;if(!s.parentElement.open)s.click();return true",name),name,25)
+    def field(label):
+        return wait_for(lambda:js("return [...document.querySelectorAll('label')].find(l=>l.textContent.trim()===arguments[0])?.querySelector('input,textarea')",label),label,20)
+    def fill(label,value):
+        element=field(label)
+        request('POST',path+'/element/'+element[ELEMENT]+'/value',{'text':value})
+    request('POST',path+'/window/rect',{'width':390,'height':844})
+    request('POST',path+'/url',{'url':front})
+    button('Entrar com minha conta')
+    section('Empresa e campos')
+    button('Cadastro completo')
+    js("""const select=[...document.querySelectorAll('label')].find(l=>l.textContent.startsWith('Matriz de risco para novos ciclos')).querySelector('select');
+        select.value='5';select.dispatchEvent(new Event('change',{bubbles:true}))""")
+    fill('CNPJ','12345678000190')
+    fill('CNAE principal','1234567')
+    fill('Nome fantasia','Loja fictícia')
+    fill('Número de trabalhadores','37')
+    wait("document.body.innerText.includes('Rascunho guardado')")
+    wait("[...document.querySelectorAll('input[type=number]')].some(i=>i.value==='37')")
+    request('POST',path+'/refresh',{})
+    section('Empresa e campos')
+    wait("document.body.innerText.includes('Rascunho recuperado')")
+    button('Cadastro completo')
+    wait("[...document.querySelectorAll('input')].some(i=>i.value==='Loja fictícia')")
+    button('Salvar cadastro')
+    wait("document.body.innerText.includes('Cadastro salvo.')")
+    wait("[...document.querySelectorAll('input')].some(i=>i.value==='12.345.678/0001-90')")
+    wait("document.documentElement.scrollWidth<=window.innerWidth")
+    section('Usuários e permissões')
+    wait("document.body.innerText.includes('Seu acesso')")
+    fill('Buscar pessoa por nome ou e-mail','não existe')
+    wait("document.body.innerText.includes('Nenhuma pessoa encontrada.')")
+    button('Limpar busca')
+    wait("document.body.innerText.includes('Seu acesso')")
+    section('Preparar novo ciclo')
+    wait("document.querySelector('input[name=eligible]')?.value==='37'")
+    wait("document.querySelector('select[name=matrixSize]')?.value==='5'")
+    print('Firefox empresa e permissões OK',flush=True)
+
+
+def check_rehearsal(browser, api, front, downloads, selector):
+    request, path, js, button = browser
+    button("Iniciar teste do questionário")
+    first = wait_for(lambda: js(selector), "Link de teste ausente.")
+    add_synthetic_responses(api, front, first)
+    request("POST", path + "/refresh", {})
+    wait_for(lambda: js(COLLECTION + """
+        if(!c)return false;c.open=true;return c.innerText.includes('10 questionários de teste concluídos');"""),
+        "As respostas descartáveis não apareceram no teste após atualizar a página.")
+    wait_for(lambda: js(selector) == first, "O convite de teste não foi recuperado.")
+    button("Encerrar e apurar teste")
+    request("POST", path + "/alert/accept", {})
+    result = """const r=document.querySelector('section[aria-label="Apuração do teste"]');"""
+    wait_for(lambda: js(result + """return r?.innerText.includes('10 válidos') &&
+        r.querySelector('h4').innerText.startsWith('TESTE · ') &&
+        [...r.querySelectorAll('summary')].some(s=>s.textContent.includes('Matriz e inventário de riscos'));"""),
+        "O teste não exibiu a apuração, o aviso TESTE e a matriz.")
+    if js(selector):
+        raise RuntimeError("O convite de teste permaneceu na tela após a apuração.")
+    button("Baixar relatório técnico de teste · Word")
+    report = wait_for(lambda: next((p for p in downloads.glob("TESTE-tecnico-*.docx") if is_zipfile(p)), None),
+                      "O relatório de teste não foi baixado.")
+    with ZipFile(report) as archive:
+        if b"TESTE" not in archive.read("word/document.xml"):
+            raise RuntimeError("Faltou identificar o relatório de teste no arquivo.")
+    button("Reiniciar teste")
+    request("POST", path + "/alert/accept", {})
+    current = wait_for(lambda: (value if (value := js(selector)) and value != first else None),
+                       "O reinício não substituiu o convite de teste.")
+    wait_for(lambda: js(result + "return !r && document.body.innerText.includes('Teste aberto · 0 questionários de teste concluídos')"),
+             "O reinício conservou respostas ou resultados do teste anterior.")
+    return current
+
+
+def check_monitor_opening(js):
+    for title in ("Acesso do RH a este ciclo", "Convidar uma pessoa do RH"):
+        wait_for(lambda: js(COLLECTION + """const d=[...c.querySelectorAll('summary')].find(e=>e.textContent===arguments[0]);
+            if(!d)return false;d.parentElement.open=true;return true;""", title), "Acesso ausente: " + title)
+    wait_for(lambda: js(COLLECTION + """const f=[...c.querySelectorAll('form')].find(f=>f.innerText.includes('Convidar para acompanhar este ciclo'));
+        return f && f.querySelector('input[name=email]') && !f.querySelector('select[name=role]');"""),
+        "A abertura não ofereceu o convite exclusivo de acompanhamento do RH.")
+    print("Firefox · convite de acompanhamento do RH disponível na abertura.", flush=True)
 
 
 @contextmanager
@@ -235,11 +326,16 @@ def browse(front, api, browser, downloads, mailbox, check_expiry=False):
         check_journey_evidence(browser, downloads)
         # Use the public invitation in another tab as a worker on a shared device.
         js("const d=[...document.querySelectorAll('summary')].find(e=>e.textContent==='Gerenciar coleta');d.parentElement.open=true")
-        button("Iniciar teste do questionário")
-        selector="return document.querySelector('input[readonly][value*=convite]')?.value"
-        test_link=wait_for(lambda:js(selector),"Link de teste ausente.")
+        selector="""return document.querySelector('input[readonly][value*="/coleta/#convite="]')?.value"""
+        test_link=check_rehearsal(browser, api, front, downloads, selector)
         button("Abrir coleta oficial")
+        request("POST",path+"/alert/accept",{})
         official=wait_for(lambda:(value if (value:=js(selector)) and value!=test_link else None),"Link oficial ausente.")
+        request("POST",path+"/refresh",{})
+        wait_for(lambda:js("const d=[...document.querySelectorAll('summary')].find(e=>e.textContent==='Gerenciar coleta');if(!d)return false;d.parentElement.open=true;return true"), "Gerenciar coleta ausente")
+        wait_for(lambda:js(selector)==official,"O link oficial não foi recuperado nesta aba.")
+        print("Firefox · recuperação do mesmo convite após atualizar a página.",flush=True)
+        check_monitor_opening(js)
         desk=request("GET",path+"/window")
         visitor=request("POST",path+"/window/new",{"type":"tab"})["handle"]
         request("POST",path+"/window",{"handle":visitor})
@@ -266,6 +362,7 @@ def browse(front, api, browser, downloads, mailbox, check_expiry=False):
             raise RuntimeError("O formulário continuou na tela após o encerramento.")
         request("DELETE", path + "/window")
         request("POST", path + "/window", {"handle": desk})
+        wait_for(lambda:js("return document.querySelector('.collective-alert')?.innerText==='Empresa toda · relato sob apuração'"),"Faltou o aviso coletivo no Painel.")
         js("const s=[...document.querySelectorAll('summary')].find(e=>e.textContent==='Resultados e matriz de riscos');s.click()")
         product="const s=[...document.querySelectorAll('select')].find(e=>e.querySelector('option[value=matrix]'));"
         wait_for(lambda: js(product+"if(!s)return false;s.value='matrix';s.dispatchEvent(new Event('change',{bubbles:true}));return true;"), "Produto da apuração ausente.")
@@ -289,6 +386,16 @@ def browse(front, api, browser, downloads, mailbox, check_expiry=False):
         check_portability(browser, cycle, company, downloads, check_expiry)
         width = js("return window.innerWidth")
         check_responsive_layout(front, browser)
+        for label, expected in (("Resultados do questionário", "results"), ("Matriz de risco", "matrix")):
+            wait_for(lambda: js("""
+                const item = [...document.querySelectorAll('nav button')].find(b=>b.textContent.trim()===arguments[0]);
+                if (!item) return false;
+                item.click();
+                return true;
+            """, label), "Destino ausente no menu da empresa · " + label)
+            wait_for(lambda: js(product + "return s?.value===arguments[0] && !!s.closest('[data-current-panel]')", expected),
+                     "O menu não selecionou o produto no ciclo · " + label)
+        button("Voltar à visão geral")
         button("Sair deste dispositivo")
         wait_for(lambda: js("return !document.querySelector('section[aria-label=\"Painel da empresa\"]') && document.body.innerText.includes('Entrar com minha conta')"),
                  "A empresa permaneceu visível após a saída.")
@@ -373,6 +480,7 @@ def check_idle_session(front, browser):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     long_test = parser.add_mutually_exclusive_group()
+    long_test.add_argument("--cadastro", action="store_true", help="testar cadastro, rascunho, permissões e preferências para ciclos")
     long_test.add_argument("--inatividade", action="store_true", help="verificar a expiração real de 30 minutos em dois perfis locais")
     long_test.add_argument("--prazo-portabilidade", action="store_true", help="aguardar os 15 minutos do pedido de exportação e da prévia")
     args = parser.parse_args()
@@ -403,10 +511,12 @@ def main():
 
         with subprocess.Popen(cmd, cwd=ROOT) as backend:
             try:
-                wait_for(ready, "A API de teste não iniciou.", 90)
+                wait_for(ready, "A API de teste não iniciou.", 240)
                 with tempfile.TemporaryDirectory(dir=ROOT, prefix="aceite-download-") as downloads:
                     with gecko_server(driver_port) as driver, firefox_session(driver, downloads) as browser:
-                        if args.inatividade:
+                        if args.cadastro:
+                            check_company_profile(front, browser)
+                        elif args.inatividade:
                             check_idle_session(front, browser)
                         else:
                             browse(front, api, browser, Path(downloads), mailbox, args.prazo_portabilidade)

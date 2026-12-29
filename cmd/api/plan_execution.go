@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"net/http"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -15,6 +16,7 @@ type executionChange struct {
 	ID, Measure                             pgtype.UUID
 	Sector                                  *pgtype.UUID
 	Status, Planned, Due, Started, Finished string
+	Reason, Resources                       string
 	Accounts                                []pgtype.UUID
 	Proof                                   *privateAttachment
 	Revision                                int
@@ -22,7 +24,8 @@ type executionChange struct {
 }
 
 func (in executionChange) valid() bool {
-	if !in.ID.Valid || !in.Measure.Valid || in.Revision < 0 || in.Due == "" || !slices.Contains([]string{"planned", "underway", "completed"}, in.Status) ||
+	if !in.ID.Valid || !in.Measure.Valid || in.Revision < 0 || in.Due == "" || planStatusLabels[in.Status] == "" ||
+		(in.Reason != "" && !validReviewText(in.Reason, 2000)) || (in.Resources != "" && !validReviewText(in.Resources, 2000)) ||
 		(in.Proof != nil && !in.Proof.valid()) || len(in.Accounts) > 100 {
 		return false
 	}
@@ -34,7 +37,7 @@ func (in executionChange) valid() bool {
 		}
 	}
 	return (in.Status == "completed") == (in.Finished != "") && (in.Planned == "" || in.Planned <= in.Due) &&
-		(in.Status == "planned" || in.Started != "") && (in.Finished == "" || in.Started <= in.Finished)
+		((in.Status != "underway" && in.Status != "completed") || in.Started != "") && (in.Finished == "" || in.Started <= in.Finished)
 }
 
 func readExecution(w http.ResponseWriter, r *http.Request) (executionChange, bool) {
@@ -42,6 +45,8 @@ func readExecution(w http.ResponseWriter, r *http.Request) (executionChange, boo
 	if !readLimitedJSON(w, r, &in, 6<<20) {
 		return in, false
 	}
+	in.Reason = strings.TrimSpace(in.Reason)
+	in.Resources = strings.TrimSpace(in.Resources)
 	if !in.valid() {
 		http.Error(w, "Confira a situação, o arquivo e as datas previstas e efetivas da execução.", 400)
 		return in, false
@@ -66,11 +71,11 @@ func savePlanExecution(ctx context.Context, tx pgx.Tx, ac assessmentAccess, in e
 	var previousBytes []byte
 	var author, recordedCycle pgtype.UUID
 	err = tx.QueryRow(ctx, `SELECT e.sector_id,u.revision,u.responsible_ids,u.status,COALESCE(u.planned_start::text,''),u.due_date::text,COALESCE(u.actual_start::text,''),
-            COALESCE(u.actual_finish::text,''),u.proof_name,u.proof,u.author_id,u.cycle_id
+            COALESCE(u.actual_finish::text,''),u.proof_name,u.proof,u.author_id,u.cycle_id,u.reason,u.resources
             FROM rumo.prevention_executions e JOIN rumo.prevention_cycle_executions l ON (e.organization_id,e.measure_id,e.id)=(l.organization_id,l.measure_id,l.execution_id)
             JOIN LATERAL (SELECT * FROM rumo.execution_updates WHERE organization_id=e.organization_id AND measure_id=e.measure_id AND execution_id=e.id
                 ORDER BY revision DESC LIMIT 1) u ON true WHERE e.organization_id=$1 AND l.cycle_id=$2 AND e.measure_id=$3 AND e.id=$4`,
-		ac.org, ac.cycle, in.Measure, in.ID).Scan(&sector, &previous.Revision, &previous.Accounts, &previous.Status, &previous.Planned, &previous.Due, &previous.Started, &previous.Finished, &previousProof, &previousBytes, &author, &recordedCycle)
+		ac.org, ac.cycle, in.Measure, in.ID).Scan(&sector, &previous.Revision, &previous.Accounts, &previous.Status, &previous.Planned, &previous.Due, &previous.Started, &previous.Finished, &previousProof, &previousBytes, &author, &recordedCycle, &previous.Reason, &previous.Resources)
 	creating := errors.Is(err, pgx.ErrNoRows)
 	if err != nil && !creating {
 		return err
@@ -102,10 +107,13 @@ func savePlanExecution(ctx context.Context, tx pgx.Tx, ac assessmentAccess, in e
 	if previous.Revision != in.Revision {
 		sameFile := in.Proof == nil || (previousProof != nil && *previousProof == in.Proof.Name && bytes.Equal(previousBytes, in.Proof.Data))
 		if previous.Revision == in.Revision+1 && author == ac.actor && recordedCycle == ac.cycle && slices.Equal(previous.Accounts, in.Accounts) && previous.Due == in.Due &&
-			previous.Status == in.Status && previous.Planned == in.Planned && previous.Started == in.Started && previous.Finished == in.Finished && sameFile {
+			previous.Status == in.Status && previous.Planned == in.Planned && previous.Started == in.Started && previous.Finished == in.Finished && previous.Reason == in.Reason && previous.Resources == in.Resources && sameFile {
 			return nil
 		}
 		return cycleError("A execução mudou. Consulte a revisão vigente.")
+	}
+	if !creating && (previous.Due != in.Due || previous.Planned != in.Planned) && in.Reason == "" {
+		return cycleError("Informe o motivo da reprogramação do início previsto ou do prazo.")
 	}
 	if creating {
 		if decision == "decline" || decision == "defer" {
@@ -148,18 +156,18 @@ func savePlanExecution(ctx context.Context, tx pgx.Tx, ac assessmentAccess, in e
 		proofName, proof = &in.Proof.Name, in.Proof.Data
 	}
 	_, err = tx.Exec(ctx, `INSERT INTO rumo.execution_updates (organization_id,cycle_id,measure_id,execution_id,revision,status,
-            planned_start,due_date,actual_start,actual_finish,responsible_ids,proof_name,proof,author_id)
+            planned_start,due_date,actual_start,actual_finish,responsible_ids,proof_name,proof,author_id,reason,resources)
             VALUES($1,$2,$3,$4,$5,$6,NULLIF($7::text,'')::date,$8::text::date,NULLIF($9::text,'')::date,NULLIF($10::text,'')::date,
-            COALESCE($11::uuid[],'{}'),$12,$13,$14)`, ac.org, ac.cycle, in.Measure, in.ID, in.Revision+1, in.Status, in.Planned, in.Due, in.Started, in.Finished, in.Accounts, proofName, proof, ac.actor)
+            COALESCE($11::uuid[],'{}'),$12,$13,$14,$15,$16)`, ac.org, ac.cycle, in.Measure, in.ID, in.Revision+1, in.Status, in.Planned, in.Due, in.Started, in.Finished, in.Accounts, proofName, proof, ac.actor, in.Reason, in.Resources)
 	if err != nil {
 		return err
 	}
-	return recordAssessmentEvent(ctx, tx, ac, "plan.execution_updated", map[string]any{"measure": in.Measure, "execution": in.ID, "revision": in.Revision + 1})
+	return recordAssessmentEvent(ctx, tx, ac, "plan.execution_updated", map[string]any{"measure": in.Measure, "execution": in.ID, "revision": in.Revision + 1, "previous": map[string]string{"status": previous.Status, "planned": previous.Planned, "due": previous.Due}, "current": map[string]string{"status": in.Status, "planned": in.Planned, "due": in.Due}, "reason": in.Reason})
 }
-func loadExecutionProof(ctx context.Context, tx pgx.Tx, ac assessmentAccess, m, e pgtype.UUID, name *string, data *[]byte) error {
+func loadExecutionProof(ctx context.Context, tx pgx.Tx, ac assessmentAccess, m, e pgtype.UUID, revision int, name *string, data *[]byte) error {
 	return tx.QueryRow(ctx, `SELECT u.proof_name,u.proof FROM rumo.prevention_cycle_executions l JOIN rumo.current_executions c USING(organization_id,measure_id,execution_id)
             JOIN rumo.execution_updates u USING(organization_id,measure_id,execution_id,revision)
-            WHERE l.organization_id=$1 AND l.cycle_id=$2 AND l.measure_id=$3 AND l.execution_id=$4 AND u.proof_name IS NOT NULL
+            WHERE l.organization_id=$1 AND l.cycle_id=$2 AND l.measure_id=$3 AND l.execution_id=$4 AND u.proof_name IS NOT NULL AND ($7::int=0 OR c.revision=$7)
                 AND ($5 OR $6=ANY(c.responsible_ids) OR EXISTS(SELECT FROM rumo.plan_settings WHERE cycle_id=$2 AND mode='general'))`,
-		ac.org, ac.cycle, m, e, ac.planAdmin, ac.actor).Scan(name, data)
+		ac.org, ac.cycle, m, e, ac.planAdmin, ac.actor, revision).Scan(name, data)
 }

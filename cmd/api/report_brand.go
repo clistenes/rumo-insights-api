@@ -91,6 +91,10 @@ func drawReportImages(pdf *summaryPDF, word *strings.Builder, images []reportIma
 		if err != nil {
 			return err
 		}
+		if bytes.Equal(item.data, rumoReportLogo) {
+			pdf.pdf.SetFillColor(12, 59, 70)
+			pdf.pdf.RectFromUpperLeftWithStyle(38+float64(i)*175, pdf.y-4, width+8, h+8, "F")
+		}
 		if err = pdf.pdf.ImageByHolder(holder, 42+float64(i)*175, pdf.y, &gopdf.Rect{W: width, H: h}); err != nil {
 			return err
 		}

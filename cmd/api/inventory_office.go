@@ -100,7 +100,10 @@ func wordParagraph(text string, bold bool) string {
 }
 
 func wordTableRow(cells []string, header bool) string {
-	widths := []int{3200, 4600, 3300, 3900}
+	return wordTableCells(cells, header, []int{3200, 4600, 3300, 3900})
+}
+
+func wordTableCells(cells []string, header bool, widths []int) string {
 	var b strings.Builder
 	b.WriteString("<w:tr>")
 	if header {

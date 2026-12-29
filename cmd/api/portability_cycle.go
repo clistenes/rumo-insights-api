@@ -22,8 +22,12 @@ const portableCycleSnapshot = `SELECT c.id::text,c.name,extract(year FROM c.crea
     'plan',(SELECT to_jsonb(ps)-'organization_id'-'cycle_id' FROM rumo.plan_summaries ps WHERE ps.cycle_id=c.id),
     'decisions',ARRAY(SELECT jsonb_build_object('measure',measure_id,'revision',revision,'decision',decision,'title',title,'reason',justification,'at',recorded_at)
         FROM rumo.prevention_decisions WHERE recorded_cycle_id=c.id ORDER BY measure_id,revision),
+    'planOpinions',ARRAY(SELECT jsonb_build_object('measure',measure_id,'revision',revision,'stage',stage,'title',title,'reason',rationale,
+        'at',recorded_at,'decisionRevision',decision_revision,'hazards',hazards) FROM rumo.plan_opinions WHERE cycle_id=c.id ORDER BY measure_id,revision),
+    'measureHazards',ARRAY(SELECT jsonb_build_object('measure',measure_id,'preliminary',preliminary_id,'revision',decision_revision)
+        FROM rumo.prevention_hazard_links WHERE cycle_id=c.id ORDER BY measure_id,decision_revision,preliminary_id),
     'executions',ARRAY(SELECT jsonb_build_object('measure',u.measure_id,'execution',u.execution_id,'revision',u.revision,'scope',e.scope_name,'sector',e.sector_id,'status',u.status,
-        'due',u.due_date,'start',u.actual_start,'finish',u.actual_finish,'at',u.updated_at)
+        'planned',u.planned_start,'due',u.due_date,'reason',u.reason,'resources',u.resources,'start',u.actual_start,'finish',u.actual_finish,'at',u.updated_at)
         FROM rumo.execution_updates u JOIN rumo.prevention_executions e ON (e.organization_id,e.measure_id,e.id)=(u.organization_id,u.measure_id,u.execution_id) WHERE u.cycle_id=c.id ORDER BY u.measure_id,u.execution_id,u.revision),
     'targets',ARRAY(SELECT jsonb_build_object('measure',measure_id,'revision',revision,'indicator',indicator,'baseline',baseline,'target',target,'due',due,'at',recorded_at)
         FROM rumo.measure_targets WHERE cycle_id=c.id ORDER BY measure_id,revision),

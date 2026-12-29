@@ -28,6 +28,9 @@ type cycleCommand struct {
 }
 
 func (in cycleCommand) valid() bool {
+	if in.Action == "recover-invite" {
+		return in.ID.Valid && validLoginToken(in.InviteKey) && !in.Sector.Valid && in.Time.IsZero()
+	}
 	if !in.ID.Valid || !slices.Contains([]string{"test", "open", "suspend", "resume", "extend", "close", "rotate-invite", "sector-invite", "revoke-invites", "schedule", "cancel-schedule"}, in.Action) {
 		return false
 	}
@@ -90,7 +93,10 @@ func (a individualLogin) cycleCommands(w http.ResponseWriter, r *http.Request) {
 			return tx.QueryRow(ctx, `SELECT jsonb_build_object('status',c.status,'deadline',c.response_deadline_at,'scheduled',c.scheduled_start_at,
     'eligible',c.eligible_count,'draftSettings',CASE WHEN c.status='draft' AND EXISTS(SELECT FROM rumo.company_menu(c.organization_id,`+publishedMenu+`) WHERE code='v7config' AND available) THEN c.settings END,
     'expired',c.response_deadline_at<=clock_timestamp(),'sectors',COALESCE(c.scope_snapshot->'sectors',`+cycleSectorSnapshot+`),
-    'test',(SELECT jsonb_build_object('id',t.id,'completed',(SELECT count(*) FROM rumo_survey.submissions s WHERE s.cycle_id=t.id)) FROM rumo.cycles t WHERE t.test_for_cycle_id=c.id AND t.status='open' LIMIT 1))`+nativeCycle, a.config.Issuer, ac.org, ac.cycle).Scan(&view)
+    'test',(SELECT jsonb_build_object('id',t.id,'status',t.status,'completed',(SELECT count(*) FROM rumo_survey.submissions s WHERE s.cycle_id=t.id))
+        FROM rumo.cycles t WHERE t.test_for_cycle_id=c.id AND t.mode='test' AND c.status IN ('draft','scheduled')
+        AND (t.status='open' OR EXISTS(SELECT FROM rumo.rehearsal_assessments x WHERE x.cycle_id=t.id))
+        ORDER BY t.opened_at DESC,t.id LIMIT 1))`+nativeCycle, a.config.Issuer, ac.org, ac.cycle).Scan(&view)
 		}
 		state := cycleState{Org: ac.org, ID: ac.cycle, Native: true}
 		var digest string
@@ -131,7 +137,12 @@ func executeCycleCommand(ctx context.Context, tx pgx.Tx, c cycleState, actor pgt
 	var requester pgtype.UUID
 	err = tx.QueryRow(ctx, `SELECT actor_id,request_hash,result_cycle::text,invite_salt FROM rumo.cycle_commands WHERE cycle_id=$1 AND id=$2`, c.ID, in.ID).Scan(&requester, &prior, &result.ID, &salt)
 	if err == nil {
-		if requester != actor || !bytes.Equal(hash[:], prior) {
+		// Recovery only reads a previously issued link. Revalidate the issuing account,
+		// the per-command secret, the current grant and the invitation's lifetime.
+		if in.Action == "recover-invite" && (requester != actor || salt == nil) {
+			return cycleResult{}, pgx.ErrNoRows
+		}
+		if requester != actor || (in.Action != "recover-invite" && !bytes.Equal(hash[:], prior)) {
 			return cycleResult{}, cycleError("O identificador já pertence a outra operação.")
 		}
 		if salt != nil {
@@ -148,7 +159,7 @@ func executeCycleCommand(ctx context.Context, tx pgx.Tx, c cycleState, actor pgt
 		}
 		return result, nil
 	}
-	if !errors.Is(err, pgx.ErrNoRows) {
+	if in.Action == "recover-invite" || !errors.Is(err, pgx.ErrNoRows) {
 		return result, err
 	}
 	if !in.Time.IsZero() && !in.Time.After(time.Now()) {

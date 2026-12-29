@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strconv"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
@@ -46,13 +47,24 @@ func (a individualLogin) plan(page string) http.HandlerFunc {
 			http.Error(w, "Identificador inválido.", 400)
 			return
 		}
+		var opinion planOpinionInput
+		var opinions json.RawMessage
 		var execution executionChange
 		var access planAccessChange
 		var measure, execID pgtype.UUID
+		var proofRevision int
 		var in measureDecision
 		var rec *recommendation
 		var link struct{ ID pgtype.UUID }
 		switch page {
+		case "opinions":
+			if r.Method == http.MethodPost {
+				var ok bool
+				opinion, ok = readPlanOpinion(w, r)
+				if !ok {
+					return
+				}
+			}
 		case "execution":
 			var ok bool
 			execution, ok = readExecution(w, r)
@@ -66,6 +78,14 @@ func (a individualLogin) plan(page string) http.HandlerFunc {
 				return
 			}
 		case "proof":
+			if raw := r.URL.Query().Get("revision"); raw != "" {
+				n, err := strconv.Atoi(raw)
+				if err != nil || n < 1 {
+					http.Error(w, "Revisão inválida.", 400)
+					return
+				}
+				proofRevision = n
+			}
 			if measure.Scan(chi.URLParam(r, "measureID")) != nil || execID.Scan(chi.URLParam(r, "executionID")) != nil {
 				http.Error(w, "Identificador inválido.", 400)
 				return
@@ -122,12 +142,17 @@ func (a individualLogin) plan(page string) http.HandlerFunc {
 			case "execution":
 				return savePlanExecution(ctx, tx, ac, execution)
 			case "proof":
-				return loadExecutionProof(ctx, tx, ac, measure, execID, &filename, &file)
+				return loadExecutionProof(ctx, tx, ac, measure, execID, proofRevision, &filename, &file)
 			}
 			if !ac.planAdmin {
 				return pgx.ErrNoRows
 			}
 			switch page {
+			case "opinions":
+				if writing {
+					return savePlanOpinion(ctx, tx, ac, opinion, false)
+				}
+				return readPlanOpinions(ctx, tx, ac, &opinions)
 			case "access":
 				return savePlanAccess(ctx, tx, ac, access)
 			case "measures":
@@ -156,6 +181,8 @@ func (a individualLogin) plan(page string) http.HandlerFunc {
 		default:
 			w.Header().Set("Content-Type", "application/json")
 			switch page {
+			case "opinions":
+				_, _ = w.Write(opinions)
 			case "list":
 				_, _ = w.Write(cycles)
 			case "project":

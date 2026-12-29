@@ -197,6 +197,10 @@ func (api accountDesk) effectivenessFile(w http.ResponseWriter, r *http.Request)
 }
 
 func (api accountDesk) monitoringRoutes(r chi.Router) {
+	const reports = "/organizations/{id}/comparisons/{baseline}/{followup}/reports"
+	r.Get(reports, api.comparisonReports)
+	r.Post(reports, api.comparisonReports)
+	r.Get(reports+"/{reportID}/{format}", api.comparisonReports)
 	r.Get("/organizations/{id}/comparisons", api.comparisonCycles)
 	r.Get("/organizations/{id}/comparisons/{baseline}/{followup}", api.compareCycles)
 	r.Post("/organizations/{id}/comparisons/{baseline}/{followup}", api.compareCycles)

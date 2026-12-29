@@ -70,7 +70,10 @@ func exerciseIndividualMonitoring(t *testing.T, db *pgxpool.Pool, call func(stri
 	if valid := read(pair); len(valid.Metrics) == 0 || len(valid.History) != 1 {
 		t.Fatal("comparação liberada sem indicadores")
 	}
+	download := exerciseComparisonReports(t, db, call, pair, read(pair), owner, effect, technical)
 	call("POST", next+"/release", technical, map[string]any{"kind": "survey_results", "release": false}, 204)
+	call("GET", download, owner, nil, 404)
+	call("GET", pair+"/reports", effect, nil, 404)
 	if len(read(pair).Metrics) > 0 {
 		t.Fatal("indicadores após retirada da liberação")
 	}

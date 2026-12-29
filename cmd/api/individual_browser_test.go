@@ -46,7 +46,9 @@ func TestBrowserInstallation(t *testing.T) {
 	var dropped atomic.Bool
 	dropReceipt := os.Getenv("RUMO_BROWSER_DROP_RECEIPT") == "1"
 	api, backend := server(os.Getenv("RUMO_BROWSER_API_PORT"), http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if dropReceipt && r.Method == http.MethodPost && r.URL.Path == "/survey/submissions" && dropped.CompareAndSwap(false, true) {
+		// Synthetic rehearsal answers must not consume the single lost receipt
+		// intended for the browser's first official submission.
+		if dropReceipt && r.Header.Get("X-Rumo-Rehearsal") != "1" && r.Method == http.MethodPost && r.URL.Path == "/survey/submissions" && dropped.CompareAndSwap(false, true) {
 			receipt := httptest.NewRecorder()
 			router.ServeHTTP(receipt, r)
 			if receipt.Code != http.StatusNoContent {

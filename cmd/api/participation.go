@@ -9,9 +9,12 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 )
 
 const minBase = 5
+
+const participationStatus = `CASE WHEN c.status IN ('open','suspended') AND c.response_deadline_at<=statement_timestamp() THEN 'expired' ELSE c.status END`
 
 type participationBand struct {
 	ID        string   `json:"id,omitempty"`
@@ -24,6 +27,9 @@ type participationBand struct {
 }
 type participationDashboard struct {
 	Cycle            string              `json:"cycle"`
+	Status           string              `json:"status"`
+	Deadline         *time.Time          `json:"deadline,omitempty"`
+	Closed           *time.Time          `json:"closed,omitempty"`
 	Days             int                 `json:"days"`
 	Target           *int                `json:"target,omitempty"`
 	Company          participationBand   `json:"company"`
@@ -74,11 +80,13 @@ func protectParticipation(rows []participationBand, total int, sector bool) ([]p
 func loadParticipation(ctx context.Context, tx pgx.Tx, ac assessmentAccess, export bool, view *participationDashboard) error {
 	err := tx.QueryRow(ctx, accessSQL+` SELECT c.name,greatest(0,(c.response_deadline_at AT TIME ZONE 'America/Fortaleza')::date-(statement_timestamp() AT TIME ZONE 'America/Fortaleza')::date),
             COALESCE((c.scope_snapshot->>'eligible')::int,c.eligible_count),(c.settings->>'participationTarget')::int,
-            (SELECT count(*) FROM rumo_survey.submissions s WHERE s.organization_id=c.organization_id AND s.cycle_id=c.id)
+            (SELECT count(*) FROM rumo_survey.submissions s WHERE s.organization_id=c.organization_id AND s.cycle_id=c.id),
+            `+participationStatus+`,c.response_deadline_at,c.closed_at
             FROM rumo.cycles c JOIN rumo.organizations o ON o.id=c.organization_id WHERE c.id=$3 AND c.organization_id=$2 AND c.mode='official'
             AND c.opened_at IS NOT NULL AND o.archived_at IS NULL AND EXISTS(SELECT FROM grants g WHERE g.organization_id=c.organization_id AND
             (g.role_code='client_admin' OR (g.role_code='client_monitor' AND EXISTS(SELECT FROM rumo.cycle_monitors m WHERE m.cycle_id=c.id AND m.account_id=$1 AND m.revoked_at IS NULL))))`,
-		ac.actor, ac.org, ac.cycle).Scan(&view.Cycle, &view.Days, &view.Company.Eligible, &view.Target, &view.Company.Completed)
+		ac.actor, ac.org, ac.cycle).Scan(&view.Cycle, &view.Days, &view.Company.Eligible, &view.Target, &view.Company.Completed,
+		&view.Status, &view.Deadline, &view.Closed)
 	if err != nil {
 		return err
 	}

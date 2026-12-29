@@ -212,7 +212,7 @@ func TestIndividualIdentityFlow(t *testing.T) {
 	call("GET", "/auth/session", front, first, 401)
 	signIn(subject, false, 401)
 	one, two := signIn(subject, true, 303), signIn(subject, true, 303)
-	t.Run("convite_individual", func(t *testing.T) { exerciseEnrollment(t, pool, router, cfg, provider, org, one) })
+	t.Run("convite_individual", func(t *testing.T) { exerciseEnrollment(t, pool, router, cfg, provider, org, one, signIn) })
 	query(`UPDATE rumo.individual_sessions SET last_seen=statement_timestamp()-interval '20 minutes' WHERE token_hash=$1`, tokenHash(one.Value))
 	call("GET", "/auth/session", front, one, 200)
 	var idle bool

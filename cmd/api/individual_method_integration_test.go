@@ -95,6 +95,23 @@ func exerciseMethods(t *testing.T, db *pgxpool.Pool, router http.Handler, issuer
 	if !strings.Contains(call("GET", "", nil, editor, 200), published) {
 		t.Fatal("versão publicada ausente")
 	}
+	var textID string
+	if err := db.QueryRow(ctx, "SELECT gen_random_uuid()").Scan(&textID); err != nil {
+		t.Fatal(err)
+	}
+	source := privateAttachment{Name: "roteiro.txt", Data: []byte("Há apoio?\nSim = 1\nNão = 0")}
+	call("POST", "", map[string]any{"id": textID, "name": "Texto local", "questionnaire": source}, editor, 204)
+	passage := methodPassage{Kind: "questionnaire", Start: 1, Revision: 1}
+	endpoint := "/" + textID + "/suggest"
+	call("POST", endpoint, passage, reviewer, 404)
+	call("POST", endpoint, passage, client, 404)
+	call("POST", "/"+other+"/suggest", passage, editor, 404)
+	var out methodSuggestion
+	if err := json.Unmarshal([]byte(call("POST", endpoint, passage, editor, 200)), &out); err != nil || len(out.Lines) != 3 || out.Lines[0].Role != "item" || out.Lines[1].Role != "option" || out.Lines[2].Text != "Não = 0" {
+		t.Fatal("extração local divergente", out, err)
+	}
+	passage.Revision++
+	call("POST", endpoint, passage, editor, 409)
 	published = exerciseNativeMethod(t, db, call, editor, reviewer, client)
 	if _, err := db.Exec(ctx, `UPDATE rumo.access_grants SET revoked_at=clock_timestamp() WHERE account_id=$1 AND role_code='method_reviewer'`, peer); err != nil {
 		t.Fatal(err)

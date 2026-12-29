@@ -292,6 +292,17 @@ func matrixRisk(h hazardRule, size int, bad, n int) risk {
 	return risk{Name: h.Name, Probability: p, Severity: s, Level: matrixLevel(size, p, s), Prevalence: round2(100 * float64(bad) / float64(n))}
 }
 
+func matrixLegend(size int) [][]string {
+	rows := make([][]string, size)
+	for prob := range rows {
+		rows[prob] = make([]string, size)
+		for sev := range rows[prob] {
+			rows[prob][sev] = matrixLevel(size, prob+1, sev+1)
+		}
+	}
+	return rows
+}
+
 func matrixLevel(size, p, s int) string {
 	limits := [3]int{3, 6, 9}
 	if size == 5 {

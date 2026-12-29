@@ -67,7 +67,7 @@ func testEnrollmentMail(t *testing.T, p *localProvider) (*enrollmentMailer, <-ch
 	return &enrollmentMailer{address: ln.Addr().String(), from: "contas@example.test", mode: "implicit", roots: roots}, messages
 }
 
-func exerciseEnrollment(t *testing.T, db *pgxpool.Pool, router http.Handler, cfg loginConfig, provider *localProvider, org string, owner *http.Cookie) {
+func exerciseEnrollment(t *testing.T, db *pgxpool.Pool, router http.Handler, cfg loginConfig, provider *localProvider, org string, owner *http.Cookie, signIn func(string, bool, int) *http.Cookie) {
 	t.Helper()
 	ctx := t.Context()
 	addr := loginRandom() + "@example.test"
@@ -197,4 +197,50 @@ func exerciseEnrollment(t *testing.T, db *pgxpool.Pool, router http.Handler, cfg
 	if !strings.Contains(string(data), `"accepted"`) || !strings.Contains(string(data), `"revoked"`) {
 		t.Fatal("histórico dos convites incorreto")
 	}
+	t.Run("alteracao_e_revogacao_apos_aceite", func(t *testing.T) {
+		path := "/auth/organizations/" + org + "/members"
+		type member struct {
+			Account string
+			Grants  []string
+		}
+		read := func() member {
+			var result struct{ Items []member }
+			response := invoke("GET", path, "", "", owner, 200)
+			if err := json.NewDecoder(response.Body).Decode(&result); err != nil {
+				t.Fatal(err)
+			}
+			for _, m := range result.Items {
+				if m.Account == profile.Account.String() {
+					return m
+				}
+			}
+			t.Fatal("a pessoa convidada não aparece na consulta de perfis")
+			return member{}
+		}
+		change := func(m member, actor *http.Cookie, want int, roles ...string) {
+			body, _ := json.Marshal(map[string]any{"account": m.Account, "grants": m.Grants, "roles": append([]string{}, roles...), "reason": "Teste de alteração de atribuição"})
+			invoke("POST", path, "application/json", string(body), actor, want)
+		}
+		before := read()
+		change(before, session, 409, "journey_member")
+		change(before, owner, 400, "rumo_admin")
+		change(before, owner, 400, "cycle_reviewer")
+		change(before, owner, 204, "journey_member", "plan_member")
+		invoke("GET", "/auth/session", "", "", session, 401)
+		team := signIn(subject, false, 303)
+		invoke("GET", path, "", "", team, 404)
+		change(before, owner, 409, "client_admin")
+		now := read()
+		change(now, team, 404, "client_admin")
+		change(now, owner, 204)
+		invoke("GET", "/auth/session", "", "", team, 401)
+		signIn(subject, true, 401)
+		invoke("GET", "/auth/session", "", "", owner, 200)
+		var history int
+		if err := db.QueryRow(ctx, `SELECT count(*) FROM rumo.audit_events WHERE organization_id=$1 AND resource_id=$2
+            AND action='company.roles_changed' AND actor_id IS NOT NULL AND details ? 'previous' AND details ? 'current'`,
+			org, before.Account).Scan(&history); err != nil || history != 2 {
+			t.Fatal("trilha de acesso incorreta", err, history)
+		}
+	})
 }

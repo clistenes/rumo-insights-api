@@ -103,13 +103,13 @@ def check_journey_evidence(browser, downloads):
     request("POST", path + "/element/" + note[ELEMENT] + "/value", {"text": "Anotação ainda em edição"})
     keyboard.activate("summary", "Evidências e atas do ciclo")
     keyboard.activate("button", "Abrir atividade · Levantar perigos evidentes")
-    request("POST", path + "/alert/dismiss", {})
+    keyboard.activate("dialog[open] button", "Continuar editando")
     if not js("return arguments[0].value === 'Anotação ainda em edição' && document.activeElement.textContent === 'Abrir atividade · Levantar perigos evidentes'", note):
         raise RuntimeError("Cancelar a troca de atividade não preservou a anotação e o foco no atalho.")
     keyboard.press(keyboard.ENTER)
-    request("POST", path + "/alert/accept", {})
-    if not js("return document.activeElement.tagName === 'SELECT' && document.activeElement.value === '1.4'"):
-        raise RuntimeError("Abrir a atividade pelo vínculo da ata não levou o foco ao seletor de destino.")
+    keyboard.activate("dialog[open] button", "Descartar alterações")
+    wait_for(lambda: js("return document.activeElement.tagName === 'SELECT' && document.activeElement.value === '1.4'"),
+             "Abrir a atividade pelo vínculo da ata não levou o foco ao seletor de destino.")
     keyboard.activate("button", "Baixar " + upload.name)
     result = downloads / upload.name
     wait_for(lambda: result.is_file() and result.read_bytes() == upload.read_bytes(), "O arquivo da atividade de destino difere do original.")
@@ -202,6 +202,13 @@ def check_document_preview(keyboard, documents):
     post_fixture(js, documents + "/selection", {"revision": 0, "items": [{"id": selected, "download": False}]})
     keyboard.activate("summary", "Documentos do ciclo")
     keyboard.activate("summary", "Documentos compartilhados — acesso externo")
+    wait_for(lambda: js("""const title='Avaliação para apresentação';
+        const list=[...document.querySelectorAll('article h5')].find(h=>h.textContent.startsWith(title))?.closest('article');
+        const choice=[...document.querySelectorAll('label')].find(l=>l.textContent.startsWith(title) && l.querySelector('select'));
+        const status=list?.querySelector('.document-status')?.textContent;
+        return status==='Situação · Original registrado' && choice?.querySelector('.document-status')?.textContent===status &&
+            [...choice.querySelectorAll('span')].some(s=>s.textContent.startsWith('Arquivos · ') && s.textContent.includes('avaliacao.txt'));
+        """), "A situação do documento divergiu entre a lista e o seletor ou o arquivo não foi identificado à parte.")
     check_document_invitations(keyboard, documents)
     keyboard.activate("button", "Apresentar seleção salva", reverse=True)
     wait_for(lambda: js("""const d = document.querySelector('dialog[open]');

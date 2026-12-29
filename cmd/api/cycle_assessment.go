@@ -43,6 +43,13 @@ func calculateAssessment(ctx context.Context, tx pgx.Tx, id pgtype.UUID) (assess
 	if err != nil {
 		return result, err
 	}
+	return scoreSubmissions(ctx, tx, org, id, snapshot)
+}
+
+// Both flows use the frozen instrument and the same disclosure rules. This
+// function does not persist an official assessment or create plan actions.
+func scoreSubmissions(ctx context.Context, tx pgx.Tx, org, id pgtype.UUID, snapshot frozenAssessment) (assessment, error) {
+	var result assessment
 	// The published native edition applies the same V8.1.12 rules as the frozen reference.
 	// Keep the public edition name and package digest in the persistent cycle snapshot.
 	if snapshot.Method == nativeMethodVersion {

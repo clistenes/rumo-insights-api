@@ -36,6 +36,9 @@ func exerciseIndividualCommercial(t *testing.T, db *pgxpool.Pool, call func(stri
 		return signIn(subject, true, 303)
 	}
 	admin, finance := login("rumo_admin"), login("finance")
+	t.Run("cadastro_da_cliente", func(t *testing.T) {
+		exerciseCompanyProfile(t, db, call, issuer, finance, owner, signIn)
+	})
 	t.Run("biblioteca", func(t *testing.T) {
 		exerciseIndividualLibrary(t, db, call, org, foreign, owner, login("library_curator"), finance)
 	})
@@ -100,6 +103,60 @@ func exerciseIndividualCommercial(t *testing.T, db *pgxpool.Pool, call func(stri
 	}
 	t.Run("tutoriais", func(t *testing.T) {
 		exerciseIndividualHelp(t, db, call, org, company, foreign, plan.ID, owner, admin, finance)
+	})
+	t.Run("ficha_da_parceira", func(t *testing.T) {
+		var partner, client, article string
+		if err := db.QueryRow(ctx, `SELECT gen_random_uuid(),gen_random_uuid(),gen_random_uuid()`).Scan(&partner, &client, &article); err != nil {
+			t.Fatal(err)
+		}
+		const partners = "/auth/commercial/help-partners"
+		const name = "Consultoria da ficha"
+		call("POST", directory, admin, map[string]string{"kind": "partner", "name": name, "id": partner}, 201)
+		call("POST", directory, admin, map[string]string{"kind": "client", "name": "Cliente reservada", "id": client}, 201)
+		if _, err := db.Exec(ctx, `WITH p AS (INSERT INTO rumo.people(organization_id,name) VALUES($1,'Consultor reservado') RETURNING id),
+            a AS (INSERT INTO rumo.accounts(person_id,identity_issuer,identity_subject) SELECT id,$3,$4 FROM p RETURNING id),
+            g AS (INSERT INTO rumo.access_grants(account_id,organization_id,role_code) SELECT id,$1,'partner_consultant' FROM a),
+            link AS (INSERT INTO rumo.portfolio_assignments(partner_id,client_id,white_label) VALUES($1,$2,true) RETURNING id)
+            INSERT INTO rumo.portfolio_seats(assignment_id,account_id,revision,access_mode,reason) SELECT link.id,a.id,1,'read','Teste da ficha' FROM link,a`,
+			partner, client, issuer, loginRandom()); err != nil {
+			t.Fatal(err)
+		}
+		call("POST", "/auth/commercial/method-brand/"+partner, admin, map[string]any{"reference": "Condição da parceira", "starts": today, "ends": through, "showPrivate": true}, 204)
+		call("GET", partners, finance, nil, 404)
+		call("GET", partners, owner, nil, 404)
+		rows := call("GET", partners, admin, nil, 200)
+		var cards []struct {
+			ID, Name, Kind string
+			Portfolio      struct{ Clients, Private int }
+			Team           struct{ Consultants, Assigned int }
+			Brand          struct {
+				Starts, Ends string
+				ShowPrivate  bool
+			}
+			Contracts []json.RawMessage
+		}
+		if err := json.Unmarshal([]byte(rows), &cards); err != nil || strings.Contains(rows, client) || strings.Contains(rows, "Cliente reservada") || strings.Contains(rows, "Consultor reservado") {
+			t.Fatal("a ficha identificou uma cliente ou pessoa da equipe", err)
+		}
+		found := false
+		for _, card := range cards {
+			if card.ID == partner {
+				found = card.Name == name && card.Kind == "partner" && card.Portfolio.Clients == 1 && card.Portfolio.Private == 1 &&
+					card.Team.Consultants == 1 && card.Team.Assigned == 1 && card.Brand.Starts == today && card.Brand.Ends == through &&
+					card.Brand.ShowPrivate && card.Contracts != nil && len(card.Contracts) == 0
+			}
+		}
+		if !found || strings.Contains(call("GET", directory, admin, nil, 200), partner) {
+			t.Fatal("ficha, seletor de parceiras ou separação de clientes diretas divergente")
+		}
+		content := helpContent{Title: "Tutorial da parceira", Description: "Exemplo", Transcript: "Comece pela carteira.", Language: "pt-BR", Version: "1"}
+		call("POST", "/auth/commercial/help", admin, map[string]any{"id": article, "operation": "save", "category": "operational", "module": "ciclo", "audience": "all", "content": content, "partner": partner}, 204)
+		if !strings.Contains(call("GET", "/auth/commercial/help", admin, nil, 200), partner) {
+			t.Fatal("o tutorial não preservou a parceira selecionada")
+		}
+	})
+	t.Run("autorizacoes_temporarias", func(t *testing.T) {
+		exerciseTechnicalAccess(t, db, call, org, cyclePath, foreign, owner, admin, finance)
 	})
 	t.Run("avisos_e_destinatarios", func(t *testing.T) {
 		exerciseIndividualNotices(t, db, call, issuer, company, contract, today, finance, signIn)

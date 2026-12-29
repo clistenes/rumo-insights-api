@@ -35,7 +35,7 @@ func (api demoAPI) executionProof(w http.ResponseWriter, r *http.Request) {
 	var name string
 	var data []byte
 	err := api.withWorkingCycle(w, r, planRead, "", func(tx pgx.Tx, ac assessmentAccess) error {
-		return loadExecutionProof(r.Context(), tx, ac, m, e, &name, &data)
+		return loadExecutionProof(r.Context(), tx, ac, m, e, 0, &name, &data)
 	})
 	if err != nil {
 		assessmentFailure(w, err)

@@ -154,6 +154,21 @@ Confira o emissor e a identidade antes de digitar `CRIAR`. O acesso depende da c
 
 Abra [a interface local](https://localhost:3443/), clique em **Entrar com minha conta** e conclua o login no provedor. Se for o primeiro uso do OTP, leia o QR Code com o autenticador, digite o código e guarde o código de recuperação em local seguro. Em **Acessos ativos**, confirme **Administração Rumo** na sua conta e **Administração da cliente** na conta da Rosalina. Use perfis de navegador separados para conferir as duas identidades, pois a sessão do provedor pode continuar ativa após sair da Rumo.
 
+### Preparar o primeiro ciclo e habilitar a equipe
+
+Os passos valem para DEV e produção. O bootstrap configura a identidade inicial da Rumo. Cada profissional usa sua própria conta no mesmo emissor. Execute o [assistente de perfis e credenciais](../bd/README.md#perfis-e-credenciais) no host do banco. Use `--production` no Lightsail em lugar de `--dev`.
+
+1. Use `../bd/create-first-admin.sh --dev --grant-role` para habilitar a autoria com `method_admin` e repita para uma **segunda pessoa** com `method_reviewer`. Entre novamente depois de alterar permissões.
+2. Em **Governança e importação de instrumentos → Revisão do COPSOQ II-Br da plataforma**, a autoria confere o pacote, informa os direitos e envia o manual. A revisora registra o parecer e o gabarito de conferência. Publique a edição revisada com o perfil de autoria. Não publique documentos fictícios no ambiente real.
+3. Configure plano, vigência e capacidade da cliente. Na conta da empresa, confira **Empresa e campos**, cadastre os setores em **Estrutura e população da empresa** e abra **Preparar novo ciclo**. A conta da Rosalina pode permanecer apenas com a administração da cliente.
+4. Para liberação e redação, conceda `cycle_reviewer` à pessoa designada no UUID da cliente. Para assinatura, cadastre também a credencial profissional com `--grant-credential`. Confira com `--list-access`. Use `--revoke-credential` e `--revoke-role` para retirar permissões. Para consultorias use `--partner` e os papéis da parceira.
+5. Em **Gerenciar coleta**, use o teste descartável antes de abrir a coleta oficial. A mesma aba recupera o convite vigente após recarregar a página. Ao sair da conta, fechar a aba ou vencer a recuperação, a empresa pode emitir outro convite. A substituição invalida o anterior. A pessoa convidada para acompanhar a adesão pelo RH não recebe permissão de revisão.
+6. Para uma consulta técnica pela Rumo, solicite acesso à cliente direta com justificativa. A administração da empresa escolhe o ciclo e o prazo, pode recusar ou revogar. A concessão cobre a consulta indicada e não libera o download de anexos.
+
+**Atualização do instrumento.** Esta entrega mudou o texto de participação e o pacote de revisão. Confira o identificador da edição atual, refaça a revisão independente e publique o novo pacote antes de preparar ciclos. Verifique rascunhos e agendamentos da edição anterior antes do deploy. Uma edição de conteúdo diferente não habilita a abertura deles. Os ciclos já abertos conservam o questionário congelado. As propostas avulsas do catálogo aceitam JSON estruturado e classificação assistida por regras locais do texto principal de TXT ou DOCX. Confira cada linha e salve os critérios. A publicação do catálogo é separada da liberação do COPSOQ II-Br.
+
+Consulte o [reteste das pendências do plano e do protótipo](docs/revisao-rosalina/reteste.md) e o [ensaio de restauração do banco](../bd/testes-restauracao.md).
+
 ### Diagnóstico do login em DEV
 
 | Sintoma | O que conferir |
@@ -343,6 +358,23 @@ Para validar infraestrutura antes de ter um provedor, exporte somente `RUMO_API_
 Faça backup e aplique as migrações do BD antes de publicar a API dependente. Com o checkout atualizado e as variáveis exportadas, repita o comando de publicação escolhido, incluindo `--bootstrap` no modo automático. Para usar uma imagem pronta do mesmo Dockerfile, exporte `RUMO_API_IMAGE` com uma tag versionada ou digest. O script usa a imagem local ou faz o download se ausente. Use `unset RUMO_API_IMAGE` para voltar à compilação local.
 
 Para retornar à versão anterior, use a imagem anterior registrada na saída do deploy, desde que seja compatível com as migrações aplicadas. O deploy da API preserva o container e o volume do PostgreSQL. Em caso de falha, confira os logs e a compatibilidade das versões antes de repetir.
+
+## Escuta qualitativa com IA local opcional
+
+Em DEV e em produção com OIDC, a escuta funciona manualmente por padrão. Para ensaiar com dados fictícios, use um servidor Ollama isolado, com modelo local já instalado e saída para a internet bloqueada. Configure as seis variáveis no ambiente da API antes de recriar o container com `compose.oidc.yml`. A configuração de demonstração é independente.
+
+| Variável | Valor a definir |
+|---|---|
+| `RUMO_ESCUTA_PRIVADA_URL` | Origem HTTP ou HTTPS com IP literal privado ou de loopback acessível pelo container. Prefira HTTPS e mantenha o serviço em rede isolada. |
+| `RUMO_ESCUTA_PRIVADA_MODELO` | Nome e tag do modelo local, sem usar modelo de nuvem. |
+| `RUMO_ESCUTA_PRIVADA_SHA256` | Digest do modelo instalado em 64 dígitos hexadecimais, sem prefixo. |
+| `RUMO_ESCUTA_PRIVADA_OPERACOES_MES` | Teto inteiro positivo por contrato e mês, no horário de Fortaleza, somando sugestões e rascunhos. |
+| `RUMO_ESCUTA_PRIVADA_ENTRADA_CENTAVOS_MILHAO` | Estimativa inteira de centavos de real por milhão de tokens de entrada. |
+| `RUMO_ESCUTA_PRIVADA_SAIDA_CENTAVOS_MILHAO` | Estimativa inteira de centavos de real por milhão de tokens de saída. |
+
+Sem configuração completa, as opções de IA ficam ocultas. A pessoa revisora pode pedir uma sugestão de tema no caderno ou um rascunho para a empresa toda. A API envia somente categorias de um vocabulário fixo, sem texto livre, códigos, nomes ou contagens. No rascunho, cada pessoa conta uma vez por assunto e tanto a base mínima quanto o complemento precisam estar protegidos. O modelo escolhe um dos temas detectados e a API compõe uma pergunta para revisão. Cabe à equipe validar o contexto, divergências e sugestões, revisar e liberar a síntese. A IA não modifica os escores.
+
+Cada tentativa de inferência reserva uma operação antes da chamada, mesmo em caso de falha. A auditoria registra `listening.ai_reserved` e `listening.ai_finished` por contrato e função, sem o conteúdo da consulta. A estimativa em milionésimos de centavo usa os tokens informados e as tarifas da reserva. Uma reserva sem conclusão exige conferência. Essa estimativa não substitui a conciliação de faturas. Em caso de indisponibilidade ou limite atingido, continue manualmente. Antes de qualquer uso real, valide a qualidade do modelo, o isolamento do serviço e as condições de privacidade com os responsáveis.
 
 ## Conferir o acesso individual
 

@@ -72,7 +72,8 @@ func exerciseIndividualPlan(t *testing.T, db *pgxpool.Pool, router http.Handler,
 	call("POST", project+"/executions", row, session, 204)
 	call("POST", project+"/executions", row, session, 204)
 	proof := project + "/executions/" + measure + "/" + execution + "/evidence"
-	if call("GET", proof, nil, session, 200) != "Ata" {
+	call("GET", proof+"?revision=1", nil, session, 404)
+	if call("GET", proof+"?revision=2", nil, session, 200) != "Ata" {
 		t.Fatal("original da execução divergente")
 	}
 	var plan executionPlanView
@@ -89,4 +90,43 @@ func exerciseIndividualPlan(t *testing.T, db *pgxpool.Pool, router http.Handler,
 	grant("restricted", 3, false, true)
 	call("GET", project, nil, session, 404)
 	call("GET", proof, nil, session, 404)
+
+	// Pausa e cancelamento podem preceder o início. Somente atividades abertas e ativas vencem.
+	var second string
+	if err := db.QueryRow(t.Context(), "SELECT gen_random_uuid()").Scan(&second); err != nil {
+		t.Fatal(err)
+	}
+	change := map[string]any{"id": second, "measure": measure, "status": "planned", "due": "2020-01-01", "resources": "Sala de apoio", "accounts": []string{ownerID}, "revision": 0}
+	call("POST", project+"/executions", change, owner, 204)
+	change["due"] = "2020-01-02"
+	change["revision"] = 1
+	call("POST", project+"/executions", change, owner, 409)
+	for i, status := range []string{"suspended", "planned", "cancelled"} {
+		change["revision"] = i + 1
+		change["status"] = status
+		change["reason"] = "Reorganização da escala"
+		call("POST", project+"/executions", change, owner, 204)
+		call("POST", project+"/executions", change, owner, 204)
+		var result executionPlanView
+		if err := json.Unmarshal([]byte(call("GET", project, nil, owner, 200)), &result); err != nil {
+			t.Fatal(err)
+		}
+		if (result.Summary.Overdue == 1) != (status == "planned") || result.Summary.Completed != 1 || result.Summary.Executions != 2 {
+			t.Fatal("contagem de atraso incorreta", status, result.Summary)
+		}
+		found := false
+		for _, item := range result.Rows {
+			if item.ID != second {
+				continue
+			}
+			found = true
+			var history []struct{ Reason string }
+			if err := json.Unmarshal(item.History, &history); err != nil || len(history) != i+2 || history[0].Reason != "Reorganização da escala" || item.Resources != "Sala de apoio" || item.Status != status || item.Overdue != (status == "planned") {
+				t.Fatalf("histórico da execução divergente: %+v", item)
+			}
+		}
+		if !found {
+			t.Fatal("execução ausente")
+		}
+	}
 }

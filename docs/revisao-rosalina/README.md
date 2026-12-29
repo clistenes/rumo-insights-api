@@ -1,5 +1,7 @@
 # Rumo Insights · revisão para o teste de Rosalina
 
+> O texto abaixo registra a versão anterior às correções. Consulte o [reteste e as condições atuais de aceite](reteste.md).
+
 **29/12/2026 · Recomendo adiar o aceite integral.** A versão analisada permite ensaiar parte da operação com ambiente preparado e dados fictícios. Com o login configurado, a empresa nova consegue entrar, mas fica bloqueada ao preparar o primeiro ciclo. Há também uma falha de redação entre ciclos e um aviso coletivo que não aparece no Painel. Essas três ocorrências merecem correção antes do ensaio autônomo.
 
 [Planilha filtrável para reteste](revisao-rosalina.xlsx) · [Testes e capturas](execucao.md) · [Comparação das telas](telas.md) · [Troca de ciclos](g1.md)

@@ -30,6 +30,8 @@ type reportContent struct {
 	Cycle        string          `json:"cycle"`
 	Method       string          `json:"method"`
 	Collection   string          `json:"collection"`
+	Measures     [][3]string     `json:"measures,omitempty"`
+	Highlights   []indicator     `json:"highlights,omitempty"`
 	Sections     []reportSection `json:"sections"`
 }
 
@@ -40,6 +42,12 @@ func (doc *reportContent) add(title string, lines []string) {
 			clean = append(clean, s)
 		}
 	}
+	if len(clean) == 0 && len(doc.Measures) > 0 && isMeasureSection(title) {
+		clean = []string{"Acompanhamento das medidas e dos encaminhamentos na data desta versão."}
+	}
+	if len(clean) == 0 && doc.Title == reportTitles["technical_report"] {
+		clean = []string{"Sem informações divulgáveis registradas nesta versão."}
+	}
 	if len(clean) > 0 {
 		doc.Sections = append(doc.Sections, reportSection{title, clean})
 	}
@@ -47,7 +55,7 @@ func (doc *reportContent) add(title string, lines []string) {
 func originLines(scope scoredScope) []string {
 	var lines []string
 	for _, r := range scope.Reports {
-		label := scope.Name + " · " + r.Type + " · sob apuração"
+		label := scope.Name + " · " + reportTypeLabel(r.Type) + " · sob apuração"
 		if r.Protection != "" {
 			label += " · " + r.Protection
 		}
@@ -85,7 +93,7 @@ func makeReportContent(ctx context.Context, tx pgx.Tx, ac assessmentAccess, kind
 	}
 	general := []string{view.Notice}
 	if p := view.Participation; p != nil {
-		general = append(general, fmt.Sprintf("Empresa toda · %d elegíveis · %d concluídos · %d excluídos da pontuação · %d válidos.", p.Eligible, p.Completed, p.Excluded, p.Valid))
+		general = append(general, fmt.Sprintf("Empresa toda · Elegíveis %d · Concluídos %d · Excluídos da pontuação %d · Válidos %d.", p.Eligible, p.Completed, p.Excluded, p.Valid))
 	}
 	if len(view.Scopes) == 0 {
 		general = append(general, "Resultados agregados indisponíveis para esta emissão.")
@@ -97,11 +105,27 @@ func makeReportContent(ctx context.Context, tx pgx.Tx, ac assessmentAccess, kind
 		}
 		for _, v := range scope.Risks {
 			if i == 0 && kind == "executive_report" {
-				riskLines = append(riskLines, fmt.Sprintf("%s · %s · %s · P %d × S %d", scope.Name, v.Name, v.Level, v.Probability, v.Severity))
+				level := v.Level
+				for _, review := range view.Reviews {
+					if review.Sector == scope.ID && review.Hazard == v.Name {
+						level = review.Level + " · Revisão técnica · Original " + v.Level
+						break
+					}
+				}
+				if v.UnderReview {
+					level += " · Sob apuração"
+				}
+				riskLines = append(riskLines, fmt.Sprintf("%s · %s · P %d × S %d", v.Name, level, v.Probability, v.Severity))
 			}
 		}
 		for _, v := range scope.Indicators {
+			if scope.ID == "" && v.Domain != "" && v.Direction != "exposicao" && v.Base > 0 {
+				doc.Highlights = append(doc.Highlights, v)
+			}
 			line := fmt.Sprintf("%s · %s · %s · base %d · desfavoráveis %g%%", scope.Name, v.Name, v.Class, v.Base, v.UnfavorablePercent)
+			if v.Direction == "exposicao" {
+				line = fmt.Sprintf("%s · %s · base %d · exposição %g%%", scope.Name, v.Name, v.Base, v.UnfavorablePercent)
+			}
 			if v.Mean != nil {
 				line += fmt.Sprintf(" · escore %g", *v.Mean)
 			}
@@ -112,13 +136,33 @@ func makeReportContent(ctx context.Context, tx pgx.Tx, ac assessmentAccess, kind
 		}
 		reports = append(reports, originLines(scope)...)
 	}
-	rows, err := tx.Query(ctx, `SELECT d.title FROM rumo.prevention_cycle_measures m JOIN LATERAL
-       (SELECT title,decision FROM rumo.prevention_decisions WHERE organization_id=m.organization_id AND measure_id=m.measure_id ORDER BY revision DESC LIMIT 1) d ON true
-       WHERE m.cycle_id=$1 AND d.decision IN ('accept','adapt','replace','create') ORDER BY d.title,m.measure_id`, ac.cycle)
+	sort.SliceStable(doc.Highlights, func(i, j int) bool {
+		return doc.Highlights[i].UnfavorablePercent > doc.Highlights[j].UnfavorablePercent
+	})
+	doc.Highlights = doc.Highlights[:min(3, len(doc.Highlights))]
+	rows, err := tx.Query(ctx, `SELECT d.title,COALESCE(e.scope_name,''),COALESCE(u.status,''),
+        COALESCE((SELECT string_agg(p.name,', ' ORDER BY p.name) FROM rumo.accounts a JOIN rumo.people p ON p.id=a.person_id WHERE a.id=ANY(u.responsible_ids)),'A definir'),
+        COALESCE(to_char(u.due_date,'DD/MM/YYYY'),'A definir')
+        FROM rumo.prevention_cycle_measures m JOIN LATERAL
+        (SELECT title,decision FROM rumo.prevention_decisions WHERE organization_id=m.organization_id AND measure_id=m.measure_id ORDER BY revision DESC LIMIT 1) d ON true
+        LEFT JOIN rumo.prevention_cycle_executions l USING(organization_id,measure_id,cycle_id)
+        LEFT JOIN rumo.prevention_executions e ON (e.organization_id,e.measure_id,e.id)=(l.organization_id,l.measure_id,l.execution_id)
+        LEFT JOIN rumo.current_executions u ON (u.organization_id,u.measure_id,u.execution_id)=(l.organization_id,l.measure_id,l.execution_id)
+        WHERE m.cycle_id=$1 AND d.decision IN ('accept','adapt','replace','create') ORDER BY d.title,m.measure_id,e.scope_name,e.id`, ac.cycle)
 	if err != nil {
 		return doc, nil, err
 	}
-	measures, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	doc.Measures, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) ([3]string, error) {
+		var title, scope, status, owners, due string
+		err := row.Scan(&title, &scope, &status, &owners, &due)
+		if scope != "" {
+			title += " · " + scope
+		}
+		if status != "" {
+			title += " · " + planStatusLabels[status]
+		}
+		return [3]string{title, owners, due}, err
+	})
 	if err != nil {
 		return doc, nil, err
 	}
@@ -127,13 +171,18 @@ func makeReportContent(ctx context.Context, tx pgx.Tx, ac assessmentAccess, kind
 		if a.Completed {
 			state = "Concluído com evidência"
 		}
-		line := "Encaminhamento obrigatório · " + a.Scope + " · " + state
+		line := "Encaminhamento obrigatório · " + reportTypeLabel(a.Type) + " · " + a.Scope
 		if measure := strings.TrimSpace(a.Measure); measure != "" {
 			line += " · " + measure
 		}
-		measures = append(measures, line)
+		responsible := strings.TrimSpace(a.Responsible)
+		if responsible == "" {
+			responsible = "A definir"
+		}
+		doc.Measures = append(doc.Measures, [3]string{line + " · " + state, responsible, reportDeadline(a.Due)})
 	}
-	if len(measures) == 0 {
+	var measures []string
+	if len(doc.Measures) == 0 {
 		measures = append(measures, "Sem medidas assumidas registradas nesta emissão.")
 	}
 	if kind == "executive_report" {
@@ -237,11 +286,35 @@ func renderNarrativeDocuments(doc reportContent, stem, header string, labels []s
 		pdf.y += 4
 		return nil
 	}
-	if err := paragraph(doc.Title, true, 19); err != nil {
+	technical := doc.Title == reportTitles["technical_report"]
+	if technical {
+		if err := reportCover(&pdf, &word, doc.Title); err != nil {
+			return nil, err
+		}
+	} else if err := paragraph(doc.Title, true, 19); err != nil {
 		return nil, err
 	}
 	for _, s := range append([]string{doc.Organization + " · " + doc.Cycle, "Coleta efetiva · " + doc.Collection, "Método · " + doc.Method}, labels...) {
 		if err := paragraph(s, false, 11); err != nil {
+			return nil, err
+		}
+	}
+	if technical {
+		word.WriteString(wordPageBreak)
+		if err := pdf.newPage(); err != nil {
+			return nil, err
+		}
+		if err := paragraph("Sumário", true, 23); err != nil {
+			return nil, err
+		}
+		for _, section := range doc.Sections {
+			pdf.y += 7
+			if err := paragraph(section.Title, false, 12); err != nil {
+				return nil, err
+			}
+		}
+		word.WriteString(wordPageBreak)
+		if err := pdf.newPage(); err != nil {
 			return nil, err
 		}
 	}
@@ -253,6 +326,16 @@ func renderNarrativeDocuments(doc reportContent, stem, header string, labels []s
 		}
 		if err := paragraph(section.Title, true, 14); err != nil {
 			return nil, err
+		}
+		if len(doc.Highlights) > 0 && (section.Title == "Resultado geral" || section.Title == "2. Resumo executivo") {
+			if err := reportHighlights(&pdf, &word, doc.Highlights); err != nil {
+				return nil, err
+			}
+		}
+		if isMeasureSection(section.Title) && len(doc.Measures) > 0 {
+			if err := reportMeasures(&pdf, &word, doc.Measures); err != nil {
+				return nil, err
+			}
 		}
 		for _, line := range section.Lines {
 			if err := paragraph(line, false, 10); err != nil {

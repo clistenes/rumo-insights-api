@@ -18,6 +18,11 @@ func exerciseIndividualHelp(t *testing.T, db *pgxpool.Pool, call func(string, st
 		t.Fatal(err)
 	}
 	const desk = "/auth/commercial/help"
+	call("GET", desk+"-partners", finance, nil, 404)
+	call("GET", desk+"-partners", owner, nil, 404)
+	if list := call("GET", desk+"-partners", admin, nil, 200); strings.Contains(list, foreign) || strings.Contains(list, company) || strings.Contains(list, org) {
+		t.Fatal("cliente ou empresa externa no seletor de parceiras")
+	}
 	root := "/auth/organizations/" + org + "/help"
 	contracted := "/auth/organizations/" + company + "/help"
 	content := helpContent{Title: "Planejar o ciclo", Description: "Orientação fictícia", Transcript: "Conferir as datas da coleta.", Language: "pt-BR", Version: "1", URL: "https://youtu.be/TESTE000001"}

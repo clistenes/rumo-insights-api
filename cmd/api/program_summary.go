@@ -115,40 +115,21 @@ func renderProgram(doc programSummary) ([]byte, error) {
 			return nil, err
 		}
 	}
-	var previous string
-	for _, a := range doc.Activities {
-		if a.Stage != previous {
-			if d.y > 720 {
-				if err := d.newPage(); err != nil {
+	for _, resolved := range []bool{false, true} {
+		stage := ""
+		for _, activity := range doc.Activities {
+			if resolved != (activity.Status == "completed" || activity.Status == "inapplicable") {
+				continue
+			}
+			if stage != activity.Stage {
+				stage = activity.Stage
+				if err := programTableHeader(&d, stage, resolved); err != nil {
 					return nil, err
 				}
 			}
-			d.y += 8
-			if err := d.paragraph(a.Stage, "bold", 15, 2); err != nil {
+			if err := programTableRow(&d, activity, resolved); err != nil {
 				return nil, err
 			}
-			previous = a.Stage
-		}
-		if d.y > 741 {
-			if err := d.newPage(); err != nil {
-				return nil, err
-			}
-		}
-		if err := d.paragraph(a.Name+" · "+programStatus[a.Status], "bold", 11, 0); err != nil {
-			return nil, err
-		}
-		detail := "Responsável · " + a.Responsible
-		if a.Due != "" {
-			detail += "   |   Prazo · " + a.Due
-		}
-		if a.Started != "" {
-			detail += "   |   Início · " + a.Started
-		}
-		if a.Finished != "" {
-			detail += "   |   Conclusão · " + a.Finished
-		}
-		if err := d.paragraph(detail, "regular", 10, 5); err != nil {
-			return nil, err
 		}
 	}
 	var buf bytes.Buffer

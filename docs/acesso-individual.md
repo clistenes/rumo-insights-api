@@ -34,6 +34,12 @@ Na sessão da administração, escolha a empresa e abra **Convidar pessoas para 
 
 Para enviar o link por e-mail, inclua também `compose.smtp.yml` na configuração da instalação. Configure o endereço e a porta em `RUMO_SMTP_ADDRESS`, o remetente em `RUMO_SMTP_FROM`, o usuário em `RUMO_SMTP_USER` e o caminho protegido da senha em `RUMO_SMTP_PASSWORD_FILE`. O modo `RUMO_SMTP_TLS` admite `starttls` e `implicit`. A fila verifica as condições do convite antes do envio. O estado de entrega registra o aceite pelo servidor SMTP. A Jornada usa o mesmo relay para avisos de designação e resumos em PDF. A administração seleciona os contatos e confirma a versão do resumo. O servidor confere o endereço e a autorização novamente na entrega. O teste automatizado usa um servidor TLS local.
 
+## Perfis depois do aceite
+
+Abra **Usuários e permissões** com a administração da cliente. Busque pelo nome ou e-mail. Cada conta aparece uma vez, mesmo que tenha vários perfis na empresa. Em **Editar perfis**, marque ou desmarque administração, acompanhamento da coleta, equipe da Jornada e equipe do Plano. Para remover os quatro perfis, use **Retirar todos os perfis da lista**. Registre o motivo, salve e confirme. Para alterar os perfis da sua própria conta, peça a outra pessoa administradora que faça a alteração.
+
+O sistema registra a autoria, a justificativa e os perfis anteriores e atuais. Ao efetivar a alteração, encerra as sessões da pessoa, preservando o cadastro e as permissões de outras empresas. A remoção do acompanhamento também revoga os vínculos de RH dos ciclos da empresa. Para voltar a conceder acesso após a retirada de todos os perfis dessa lista, emita um novo convite. Confira as atribuições de atividades e projetos quando houver reingresso. Para habilitação técnica, credencial de assinatura ou administração Rumo, consulte o [assistente de perfis e credenciais](../../bd/README.md#perfis-e-credenciais).
+
 ## Convite para documentos
 
 No Painel da empresa, abra **Documentos do ciclo**, salve a seleção com o acesso permitido em cada versão e informe o e-mail e a validade em **Convites individuais**. A fila usa o mesmo servidor SMTP com TLS configurado para a instalação. O estado de entrega aparece junto ao convite.

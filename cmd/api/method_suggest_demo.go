@@ -9,82 +9,14 @@ import (
 	"fmt"
 	"net/http"
 	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 )
-
-type methodPassage struct {
-	Kind            string
-	Revision, Start int
-}
-
-type methodLine struct {
-	Number int    `json:"number"`
-	Text   string `json:"text"`
-	Role   string `json:"role"`
-}
-
-type methodSuggestion struct {
-	Lines []methodLine `json:"lines"`
-	Next  int          `json:"next,omitempty"`
-}
-
-func (p methodPassage) load(ctx context.Context, tx pgx.Tx, roles methodRoles, id pgtype.UUID) (string, error) {
-	if !roles.Edit {
-		return "", pgx.ErrNoRows
-	}
-	var revision int
-	var state, name string
-	var content []byte
-	// Take the same lock as editMethod before reading the latest revision.
-	if err := tx.QueryRow(ctx, `SELECT id FROM rumo.method_proposals
-        WHERE id=$1 AND issuer IS NOT DISTINCT FROM NULLIF($2,'') FOR UPDATE`, id, roles.issuer).Scan(&id); err != nil {
-		return "", err
-	}
-	err := tx.QueryRow(ctx, `SELECT v.revision,v.state,f.name,f.content FROM rumo.method_revisions v
-        JOIN rumo.method_source_files f ON f.proposal_id=v.proposal_id AND f.kind=$2
-        WHERE v.proposal_id=$1 ORDER BY v.revision DESC LIMIT 1`, id, p.Kind).Scan(&revision, &state, &name, &content)
-	if err != nil {
-		return "", err
-	}
-	if revision != p.Revision || state != "draft" {
-		return "", cycleError("Confira a revisão atual do rascunho antes de analisar o original.")
-	}
-	if !strings.EqualFold(filepath.Ext(name), ".txt") || !utf8.Valid(content) || strings.ContainsRune(string(content), 0) {
-		return "", cycleError("A análise local requer um original TXT em UTF-8.")
-	}
-	return strings.TrimPrefix(strings.ReplaceAll(string(content), "\r\n", "\n"), "\ufeff"), nil
-}
-
-// The model may choose a role for a line. All text and any explicit numeric
-// score come from the original, never from generated prose.
-func (p methodPassage) excerpt(original string) (methodSuggestion, error) {
-	var out methodSuggestion
-	size := 0
-	for index, raw := range strings.Split(original, "\n") {
-		line := strings.TrimSpace(raw)
-		if index+1 < p.Start || line == "" {
-			continue
-		}
-		if len(out.Lines) >= 16 || size+len(line) > 1300 {
-			out.Next = index + 1
-			break
-		}
-		out.Lines = append(out.Lines, methodLine{Number: index + 1, Text: line})
-		size += len(line)
-	}
-	if len(out.Lines) == 0 {
-		return out, cycleError("Trecho vazio ou linha muito longa. Confira o original e preencha os critérios manualmente.")
-	}
-	return out, nil
-}
 
 func suggestMethodPassage(ctx context.Context, model, kind string, out *methodSuggestion) (fieldThemeResult, error) {
 	const base = "http://127.0.0.1:11434"

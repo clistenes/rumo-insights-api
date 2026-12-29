@@ -53,7 +53,7 @@ var auditQuery = `, events AS (
     FROM rumo.audit_timeline e JOIN scopes s ON s.id=e.organization_id
     LEFT JOIN rumo.accounts a ON a.id=e.actor_id LEFT JOIN rumo.people p ON p.id=a.person_id
     WHERE e.organization_id=$2 AND ($8 OR a.identity_issuer=$7 OR e.actor_id IS NULL AND
-        ((e.action IN ('organization.created','account.created','access.granted') AND EXISTS(
+        ((e.action IN ('organization.created','account.created','access.granted','access.revoked','credential.granted','credential.revoked') AND EXISTS(
             SELECT FROM rumo.audit_events item WHERE 'account-'||item.id=e.event_key AND item.organization_id=e.organization_id
                 AND item.details->>'source'='create-first-admin.sh' AND item.details->>'issuer'=$7))
         OR (e.resource_type='notification' AND EXISTS(SELECT FROM rumo.notice_events n WHERE n.id::text=e.resource AND n.issuer=$7))

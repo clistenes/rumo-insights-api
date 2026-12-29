@@ -39,7 +39,7 @@ const dashboardListSQL = accessSQL + ` SELECT COALESCE((SELECT jsonb_agg(jsonb_b
 const dashboardCycleSQL = accessSQL + `, menu AS (SELECT code FROM rumo.company_menu($2,` + publishedMenu + `) WHERE available)
         SELECT jsonb_build_object('id',c.id,'name',c.name,'status',CASE WHEN c.status='open' AND c.response_deadline_at<=statement_timestamp() THEN 'expired' ELSE c.status END,
             'collection',CASE WHEN EXISTS(SELECT FROM menu WHERE code='ciclo') THEN jsonb_build_object(
-                'deadline',c.response_deadline_at,'eligible',c.eligible_count,
+                'deadline',c.response_deadline_at,'closedAt',c.closed_at,'eligible',c.eligible_count,
                 'completed',(SELECT count(*) FROM rumo_survey.submissions s WHERE s.organization_id=c.organization_id AND s.cycle_id=c.id)) END,
             'instrument',CASE WHEN EXISTS(SELECT FROM menu WHERE code='instrumento') THEN
                 (SELECT jsonb_build_object('name',i.name,'version',v.version,'matrix',c.matrix_size,
@@ -52,11 +52,17 @@ const dashboardCycleSQL = accessSQL + `, menu AS (SELECT code FROM rumo.company_
                      OR EXISTS(SELECT FROM rumo.native_method_editions e WHERE e.published_version=v.id AND e.issuer=current_setting('rumo.identity_issuer',true)))) END,
             'cycleHistoryAvailable',EXISTS(SELECT FROM menu WHERE code='auditoria') AND EXISTS(SELECT FROM rumo.native_method_editions e WHERE e.published_version=c.instrument_version_id AND e.issuer=current_setting('rumo.identity_issuer',true)),'documentsAvailable',EXISTS(SELECT FROM menu WHERE code='fiscal'),'preliminaryAvailable',EXISTS(SELECT FROM menu WHERE code='inventario'),'canWrite',rumo.contract_access(c.organization_id) IN ('active','warning'),
             'journeyAvailable',EXISTS(SELECT FROM menu WHERE code='v7journey'),
+            'evidenceAvailable',EXISTS(SELECT FROM menu WHERE code='evidencias'),
             'journey',CASE WHEN EXISTS(SELECT FROM menu WHERE code='v7journey') THEN
                 (SELECT jsonb_build_object('done',j.done,'total',j.total,'next',j.next,'coordinator',r.coordinator,'coordinationRevision',r.coordination_revision,
                      'assignedToMe',EXISTS(SELECT FROM rumo.journey_assignments a WHERE a.cycle_id=j.cycle_id AND a.activity=j.next->>'id' AND a.account_id=$1))
                  FROM rumo.journey_summaries j JOIN rumo.journeys r ON r.cycle_id=j.cycle_id WHERE j.cycle_id=c.id) END,
             'plan',(SELECT ` + planSummaryJSON + ` FROM rumo.plan_summaries ps WHERE ps.cycle_id=c.id AND EXISTS(SELECT FROM menu WHERE code='plano')),
+            'hasReport',c.status='closed' AND EXISTS(
+                SELECT 1 FROM rumo.cycle_assessments ca JOIN rumo.native_method_editions e ON e.published_version=c.instrument_version_id
+                WHERE ca.organization_id=c.organization_id AND ca.cycle_id=c.id AND ca.result->>'notice'='` + companyAlert + `'
+                AND e.issuer=current_setting('rumo.identity_issuer',true) AND e.package_digest=c.scope_snapshot->'instrument'->>'packageDigest'),
+            'resultsReleased',EXISTS(SELECT FROM rumo.cycle_releases rel WHERE rel.cycle_id=c.id AND rel.kind='survey_results' AND rel.revoked_at IS NULL),
             'matrixLinkAvailable',(SELECT count(*)=2 FROM menu WHERE code IN ('resultados','inventario'))
                 AND c.status='closed' AND c.scope_snapshot->>'method'='` + nativeMethodVersion + `'
                 AND EXISTS(SELECT FROM rumo.native_method_editions e WHERE e.published_version=c.instrument_version_id

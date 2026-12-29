@@ -86,8 +86,8 @@ func (api accountDesk) directory(w http.ResponseWriter, r *http.Request) {
     ), filtered AS MATERIALIZED (
         SELECT * FROM cards WHERE
             ($2='' OR strpos(rumo.directory_search_key(name),rumo.directory_search_key($2))>0 OR
-                strpos(id::text,lower($2))>0 OR (regexp_replace($2,'[ ./-]','','g') ~ '^[0-9]+$'
-                 AND strpos(regexp_replace(COALESCE(document_number,''),'[^0-9]','','g'),regexp_replace($2,'[ ./-]','','g'))>0))
+                strpos(id::text,lower($2))>0 OR (regexp_replace(upper($2),'[ ./-]','','g') ~ '^[A-Z0-9]+$'
+                 AND strpos(regexp_replace(upper(COALESCE(document_number,'')),'[ ./-]','','g'),regexp_replace(upper($2),'[ ./-]','','g'))>0))
             AND ($3='' OR partner=($3='partner')) AND ($4='' OR cycle_status=$4)
     ), numbered AS (
         SELECT f.*,row_number() OVER(ORDER BY CASE WHEN $5='recent' THEN last_cycle END DESC NULLS LAST,

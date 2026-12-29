@@ -19,7 +19,7 @@ const individualJourneySQL = accessSQL + `
         'coordinator',j.coordinator,'coordinationRevision',j.coordination_revision,'structureRevision',j.structure_revision,'stages',COALESCE((SELECT jsonb_agg(stage-'activities' ORDER BY n)
             FROM jsonb_array_elements(COALESCE(j.custom_stages,j.stages)) WITH ORDINALITY stages(stage,n)),'[]'),
         'accessRevision',j.access_revision,'canWrite',rumo.contract_access(c.organization_id) IN ('active','warning'),'next',s.next,'done',s.done,'total',s.total,'activities',COALESCE((SELECT jsonb_agg(jsonb_build_object(
-            'editable',($4 OR rumo.journey_member_can_edit(c.id,$1,a->>'id')),'stage',stage->>'name','complementary',COALESCE((a->>'complementary')::boolean,false),'id',a->>'id','name',a->>'name','guide',a->>'guide','evidence',a->>'evidence','status',COALESCE(u.status,'pending'),
+            'editable',($4 OR rumo.journey_member_can_edit(c.id,$1,a->>'id')),'stage',stage->>'name','complementary',COALESCE((a->>'complementary')::boolean,false),'id',a->>'id','name',a->>'name','guide',a->>'guide','area',a->>'area','evidence',a->>'evidence','status',COALESCE(u.status,'pending'),
             'responsible',u.responsible,'due',u.due_date,'revision',COALESCE(u.revision,0),'started',u.started_on,'finished',u.finished_on,'note',u.note,
             'history',(SELECT COALESCE(jsonb_agg(jsonb_build_object('revision',h.revision,'status',h.status,'note',h.note,'responsible',h.responsible,'due',h.due_date,
                 'started',h.started_on,'finished',h.finished_on,'author',p.name,'at',h.saved_at) ORDER BY h.revision DESC),'[]') FROM rumo.journey_updates h

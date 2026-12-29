@@ -13,6 +13,7 @@ for(const key of ['react','react/jsx-runtime','react-dom','react-dom/client','sc
 // Only the unrelated neighboring panels and fallback demonstration client are stubbed.
 sources['./assessment-panel']='exports.Assessment=()=>null'
 sources['./journey-editions']='exports.EditionReviews=()=>null'
+sources['./plan-opinions']='module.exports=()=>null'
 sources['./reevaluation-panel']='module.exports=()=>null'
 sources['./demo-request']='exports.request=()=>{throw Error("demo")}'
 async function test(){
@@ -45,6 +46,8 @@ async function test(){
     const until=async (probe,desc)=>{for(let i=0;i<40;i++){if(probe())return;await sleep()}throw Error('Tempo excedido em '+desc+' '+document.getElementById('root').innerText)}
     const edit=(node,v)=>{Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(node,v);node.dispatchEvent(new Event('input',{bubbles:true}))}
     const data={react:React.version,chromium:navigator.userAgent,cases:[]}
+    let allowSwitch=false
+    window.confirm=()=>allowSwitch
     for(mode of [1,0,2]){
       calls=[]
       const root=createRoot(document.getElementById('root'))
@@ -60,6 +63,11 @@ async function test(){
       txt('Conferir prévia','button').click()
       await until(()=>document.body.textContent.includes('PREVIA-A DEVOLUTIVA-EXCLUSIVA-A'),'prévia de A')
       const select=document.querySelector('.cycle-picker select')
+      allowSwitch=false
+      select.value='B';select.dispatchEvent(new Event('change',{bubbles:true}))
+      await sleep()
+      if(select.value!=='A'||field('analysis')?.value!=='RELATORIO-EXCLUSIVO-A')throw Error('Cancelamento perdeu a edição')
+      allowSwitch=true
       select.value='B';select.dispatchEvent(new Event('change',{bubbles:true}))
       await until(()=>txt('Medida B','label')&&calls.some(c=>c.path.endsWith('/cycles/B/reports')),'respostas de B')
       await sleep();await sleep()

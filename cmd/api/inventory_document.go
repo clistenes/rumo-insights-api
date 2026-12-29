@@ -45,9 +45,9 @@ func annexTables(v assessmentView) []annexTable {
 			if reviewText != "" {
 				evidence = strings.TrimSpace(evidence + "\n" + reviewText)
 			}
-			names := map[string]string{"D20": "Assédio sexual", "D21": "Ameaças de violência", "D22": "Violência física", "D23": "Assédio moral"}
+
 			for _, report := range scope.Reports {
-				if names[report.Type] != r.Name {
+				if reportTypeLabel(report.Type) != r.Name {
 					continue
 				}
 				if report.Protection != "" {
@@ -63,7 +63,7 @@ func annexTables(v assessmentView) []annexTable {
 				}
 			}
 			for _, a := range v.Actions {
-				if a.Sector == scope.ID && names[a.Type] == r.Name {
+				if a.Sector == scope.ID && reportTypeLabel(a.Type) == r.Name {
 					state := "Pendente"
 					if a.Completed {
 						state = "Concluída"

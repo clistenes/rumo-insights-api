@@ -89,6 +89,8 @@ func exerciseIndividualPartner(t *testing.T, db *pgxpool.Pool, call func(string,
 	call("GET", list, staff, nil, 404)
 	call("GET", path, staff, nil, 404)
 	seat("read", 1)
+	opinions := strings.TrimSuffix(path, "/assessment") + "/plan-opinions"
+	call("GET", opinions, staff, nil, 404)
 	checkHelp(staff, true)
 	if !strings.Contains(call("GET", list, staff, nil, 200), cycle) {
 		t.Fatal("ciclo atribuído ausente")
@@ -103,6 +105,7 @@ func exerciseIndividualPartner(t *testing.T, db *pgxpool.Pool, call func(string,
 	requests := "/auth/organizations/" + org + "/cycle-requests"
 	call("GET", requests, staff, nil, 404)
 	seat("edit", 2)
+	t.Run("parecer_plano", func(t *testing.T) { exercisePlanOpinions(t, db, call, "/auth/organizations/"+org, cycle, owner, staff) })
 	checkHelp(staff, true)
 	form := map[string]any{"id": other, "assignment": assignment}
 	call("POST", requests, staff, form, 202)
@@ -121,6 +124,7 @@ func exerciseIndividualPartner(t *testing.T, db *pgxpool.Pool, call func(string,
 	call("GET", path+"/listening/fieldwork", staff, nil, 404)
 	call("GET", strings.TrimSuffix(path, "/assessment")+"/reports", staff, nil, 404)
 	seat("revoked", 3)
+	call("GET", opinions, staff, nil, 404)
 	call("GET", help, staff, nil, 404)
 	if strings.Contains(call("GET", "/auth/directory?q="+org, staff, nil, 200), org) {
 		t.Fatal("a revogação manteve a empresa no diretório")

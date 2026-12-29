@@ -16,6 +16,7 @@ type pairCycle struct {
 	Name, Method, Instrument, Structure, Population, Purpose string
 	Eligible, Matrix                                         int
 	Results, Risks                                           bool
+	ReleasedIDs, Collection                                  string
 	Assessment                                               assessment
 }
 type comparisonReview struct {
@@ -35,13 +36,15 @@ type comparisonMetric struct {
 	Change    float64 `json:"change"`
 }
 type pairedComparison struct {
-	Baseline  string             `json:"baseline"`
-	Followup  string             `json:"followup"`
-	Reasons   []string           `json:"reasons"`
-	Changes   []string           `json:"changes"`
-	History   []comparisonReview `json:"history"`
-	Metrics   []comparisonMetric `json:"metrics"`
-	CanReview bool               `json:"canReview"`
+	Baseline   string             `json:"baseline"`
+	Followup   string             `json:"followup"`
+	Reasons    []string           `json:"reasons"`
+	Changes    []string           `json:"changes"`
+	History    []comparisonReview `json:"history"`
+	Metrics    []comparisonMetric `json:"metrics"`
+	CanReview  bool               `json:"canReview"`
+	CanPublish bool               `json:"canPublish"`
+	Basis      string             `json:"basis,omitempty"`
 }
 
 func (api accountDesk) comparisonCycles(w http.ResponseWriter, r *http.Request) {
@@ -90,6 +93,10 @@ func (api accountDesk) comparisonPair(ctx context.Context, tx pgx.Tx, org, left,
         c.purpose,(c.scope_snapshot->>'eligible')::int,(c.scope_snapshot->>'matrixSize')::int,
         EXISTS(SELECT FROM rumo.cycle_releases WHERE cycle_id=c.id AND kind='survey_results' AND revoked_at IS NULL) AND ($3 OR EXISTS(SELECT FROM rumo.company_menu(c.organization_id,`+publishedMenu+`) WHERE code='resultados' AND available)),
         EXISTS(SELECT FROM rumo.cycle_releases WHERE cycle_id=c.id AND kind='risk_matrix' AND revoked_at IS NULL) AND ($3 OR EXISTS(SELECT FROM rumo.company_menu(c.organization_id,`+publishedMenu+`) WHERE code='inventario' AND available)),
+        COALESCE((SELECT string_agg(id::text,',' ORDER BY id) FROM rumo.cycle_releases
+            WHERE cycle_id=c.id AND kind IN ('survey_results','risk_matrix') AND revoked_at IS NULL),''),
+        to_char(c.opened_at AT TIME ZONE 'America/Fortaleza','DD/MM/YYYY') || ' a ' ||
+            to_char(c.closed_at AT TIME ZONE 'America/Fortaleza','DD/MM/YYYY'),
         COALESCE(a.result,'{}') FROM rumo.cycles c LEFT JOIN rumo.cycle_assessments a ON a.cycle_id=c.id
         WHERE c.organization_id=$1 AND c.id=ANY($2::uuid[]) ORDER BY c.opened_at,c.id`, org, ids, api.demo)
 	if err != nil {
@@ -161,38 +168,7 @@ func (api accountDesk) compareCycles(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return err
 		}
-		a, b := pair[0], pair[1]
-		view.Baseline, view.Followup = a.Name, b.Name
-		if ac.reviewer {
-			if err = tx.QueryRow(ctx, `SELECT rumo.contract_access($1) IN ('active','warning')`, ac.org).Scan(&view.CanReview); err != nil {
-				return err
-			}
-		}
-		if a.Method != b.Method || a.Instrument != b.Instrument {
-			view.Reasons = append(view.Reasons, "O instrumento ou as regras de cálculo são diferentes.")
-		}
-		if a.Structure != b.Structure {
-			view.Reasons = append(view.Reasons, "As abrangências ou a estrutura de setores congeladas diferem.")
-		}
-		if a.Purpose != b.Purpose {
-			view.Changes = append(view.Changes, "A finalidade registrada mudou entre os ciclos.")
-		}
-		if a.Population != b.Population || a.Eligible != b.Eligible {
-			view.Reasons = append(view.Reasons, "As populações de elegíveis congeladas são diferentes.")
-		}
-		if a.Matrix != b.Matrix {
-			view.Reasons = append(view.Reasons, "Os ciclos usam matrizes diferentes.")
-		}
-		if !(a.Results && b.Results) && !(a.Risks && b.Risks && a.Matrix == b.Matrix) {
-			view.Reasons = append(view.Reasons, "Nenhum produto comparável está liberado nos dois ciclos.")
-		}
-		rows, err := tx.Query(ctx, `SELECT r.revision,r.compatible,r.rationale,p.name FROM rumo.comparison_reviews r JOIN rumo.accounts a ON a.id=r.author_id JOIN rumo.people p ON p.id=a.person_id
-            WHERE r.organization_id=$1 AND r.baseline_id=$2 AND r.followup_id=$3 ORDER BY revision DESC`, ac.org, left, right)
-		if err != nil {
-			return err
-		}
-		view.History, err = pgx.CollectRows(rows, pgx.RowToStructByPos[comparisonReview])
-		if err != nil {
+		if err = describeComparison(ctx, tx, ac, pair, &view); err != nil {
 			return err
 		}
 		if write {
@@ -213,19 +189,7 @@ func (api accountDesk) compareCycles(w http.ResponseWriter, r *http.Request) {
 			ac.cycle = right
 			return recordAssessmentEvent(ctx, tx, ac, "comparison.context_reviewed", map[string]any{"baseline": left, "revision": revision + 1})
 		}
-		if len(view.History) == 0 {
-			view.Reasons = append(view.Reasons, "Contexto e população aguardam avaliação técnica.")
-		}
-		if len(view.History) > 0 && !view.History[0].Comparable {
-			view.Reasons = append(view.Reasons, view.History[0].Rationale)
-		}
-		if len(view.Reasons) == 0 {
-			view.Metrics = metricsBetween(a, b)
-			if len(view.Metrics) == 0 {
-				view.Reasons = append(view.Reasons, "Os ciclos não compartilham indicadores divulgáveis neste recorte.")
-			}
-		}
-		return nil
+		return completeComparison(pair, &view)
 	})
 	if err != nil {
 		assessmentFailure(w, err)
@@ -236,4 +200,71 @@ func (api accountDesk) compareCycles(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeOne(w, 200, view, nil)
+}
+
+// Build reports and the interactive view from the same method, publication,
+// population and human-review checks. The caller already locked both cycles.
+func describeComparison(ctx context.Context, tx pgx.Tx, ac assessmentAccess, pair []pairCycle, view *pairedComparison) error {
+	var err error
+	a, b := pair[0], pair[1]
+	view.Baseline, view.Followup = a.Name, b.Name
+	{
+		if err = tx.QueryRow(ctx, `SELECT rumo.contract_access($1) IN ('active','warning')`, ac.org).Scan(&view.CanPublish); err != nil {
+			return err
+		}
+	}
+	view.CanReview = ac.reviewer && view.CanPublish
+	if a.Method != b.Method || a.Instrument != b.Instrument {
+		view.Reasons = append(view.Reasons, "O instrumento ou as regras de cálculo são diferentes.")
+	}
+	if a.Structure != b.Structure {
+		view.Reasons = append(view.Reasons, "As abrangências ou a estrutura de setores congeladas diferem.")
+	}
+	if a.Purpose != b.Purpose {
+		view.Changes = append(view.Changes, "A finalidade registrada mudou entre os ciclos.")
+	}
+	if a.Population != b.Population || a.Eligible != b.Eligible {
+		view.Reasons = append(view.Reasons, "As populações de elegíveis congeladas são diferentes.")
+	}
+	if a.Matrix != b.Matrix {
+		view.Reasons = append(view.Reasons, "Os ciclos usam matrizes diferentes.")
+	}
+	if !(a.Results && b.Results) && !(a.Risks && b.Risks && a.Matrix == b.Matrix) {
+		view.Reasons = append(view.Reasons, "Nenhum produto comparável está liberado nos dois ciclos.")
+	}
+	rows, err := tx.Query(ctx, `SELECT r.revision,r.compatible,r.rationale,p.name FROM rumo.comparison_reviews r JOIN rumo.accounts a ON a.id=r.author_id JOIN rumo.people p ON p.id=a.person_id
+            WHERE r.organization_id=$1 AND r.baseline_id=$2 AND r.followup_id=$3 ORDER BY revision DESC`, ac.org, a.ID, b.ID)
+	if err != nil {
+		return err
+	}
+	view.History, err = pgx.CollectRows(rows, pgx.RowToStructByPos[comparisonReview])
+	if err != nil {
+		return err
+	}
+
+	return nil
+}
+func completeComparison(pair []pairCycle, view *pairedComparison) error {
+	a, b := pair[0], pair[1]
+	if len(view.History) == 0 {
+		view.Reasons = append(view.Reasons, "Contexto e população aguardam avaliação técnica.")
+	}
+	if len(view.History) > 0 && !view.History[0].Comparable {
+		view.Reasons = append(view.Reasons, view.History[0].Rationale)
+	}
+	if len(view.Reasons) == 0 {
+		view.Metrics = metricsBetween(a, b)
+		if len(view.Metrics) == 0 {
+			view.Reasons = append(view.Reasons, "Os ciclos não compartilham indicadores divulgáveis neste recorte.")
+		}
+	}
+
+	if len(view.Metrics) > 0 {
+		basis, err := comparisonBasis(pair, view.Metrics)
+		if err != nil {
+			return err
+		}
+		view.Basis = basis
+	}
+	return nil
 }

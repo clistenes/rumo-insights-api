@@ -64,6 +64,10 @@ func exerciseIndividualAssessment(t *testing.T, db *pgxpool.Pool, router http.Ha
 		t.Fatal("base pequena revelou quantitativos ou tipo de relato")
 	}
 	call("POST", smallPath+"/release", reviewer, map[string]any{"kind": "survey_results", "release": true}, 409)
+	var dashboard struct{ HasReport bool }
+	if err := json.Unmarshal([]byte(call("GET", root+"/dashboard/"+cycle, owner, nil, 200)), &dashboard); err != nil || !dashboard.HasReport {
+		t.Fatal("o aviso geral não chegou ao painel antes da liberação da matriz")
+	}
 	initial := view(owner)
 	if len(initial.Scopes) != 0 || initial.Participation != nil || len(initial.Actions) != 4 || initial.Version != nativeMethodVersion {
 		t.Fatalf("liberação inicial indevida ou encaminhamentos ausentes: escopos=%d ações=%d versão=%q", len(initial.Scopes), len(initial.Actions), initial.Version)
@@ -72,10 +76,14 @@ func exerciseIndividualAssessment(t *testing.T, db *pgxpool.Pool, router http.Ha
 	if technical.Participation == nil || technical.Participation.Valid != 6 || technical.Participation.Excluded != 1 || len(technical.Scopes) == 0 || len(technical.Scopes[0].Risks) == 0 {
 		t.Fatal("apuração técnica divergente")
 	}
+	rh, rhID := inviteCycleMonitor(t, db, call, issuer, root, cycle, protected, owner, signIn)
+	monitor := root + "/participation/" + cycle
+	checkMonitorView(t, call("GET", monitor, rh, nil, 200), false, 0)
 	release(owner, "survey_results", true, 404)
 	release(reviewer, "survey_results", true, 204)
 	release(reviewer, "survey_results", true, 204)
 	partial := view(owner)
+	checkMonitorView(t, call("GET", monitor, rh, nil, 200), true, 0)
 	if !partial.Release["survey_results"] || partial.Release["risk_matrix"] || len(partial.Scopes[0].Risks) != 0 || len(partial.Scopes[0].Indicators) == 0 {
 		t.Fatal("produtos não foram liberados separadamente")
 	}
@@ -155,6 +163,31 @@ func exerciseIndividualAssessment(t *testing.T, db *pgxpool.Pool, router http.Ha
 	t.Run("relatorios_e_devolutiva", func(t *testing.T) {
 		derived = exerciseIndividualReports(t, db, call, issuer, org, strings.TrimSuffix(path, "/assessment"), docs, reviewer, owner, signIn, act.ID)
 	})
+	checkMonitorView(t, call("GET", monitor, rh, nil, 200), true, 2)
+	pdf := func(id string) string { return monitor + "/reports/" + id + "/pdf" }
+	call("GET", pdf(annex), rh, nil, 404)
+	call("GET", pdf(aep), rh, nil, 404)
+	if len(derived) != 3 {
+		t.Fatal("faltaram os dois relatórios e a devolutiva no teste de RH")
+	}
+	call("GET", pdf(derived[2]), rh, nil, 404) // Worker feedback is not a signed report.
+	for _, id := range derived[:2] {
+		if call("GET", pdf(id), rh, nil, 200) != call("GET", docs+"/"+id+"/pdf", owner, nil, 200) {
+			t.Fatal("PDF do RH divergiu do original assinado")
+		}
+		call("GET", root+"/participation/"+protected+"/reports/"+id+"/pdf", rh, nil, 404)
+		call("GET", docs+"/"+id+"/pdf", rh, nil, 404)
+	}
+	pubPath := strings.TrimSuffix(path, "/assessment") + "/reports/publication"
+	call("POST", pubPath, reviewer, map[string]any{"document": derived[0], "revision": 1, "publish": false}, 204)
+	checkMonitorView(t, call("GET", monitor, rh, nil, 200), true, 1)
+	call("GET", pdf(derived[0]), rh, nil, 404)
+	call("POST", pubPath, reviewer, map[string]any{"document": derived[0], "revision": 2, "publish": true}, 204)
+	call("POST", monitor+"/monitors", owner, map[string]any{"accountId": rhID, "revoke": true}, 204)
+	call("GET", monitor, rh, nil, 404)
+	call("GET", pdf(derived[0]), rh, nil, 404)
+	call("POST", monitor+"/monitors", owner, map[string]any{"accountId": rhID}, 204)
+	checkMonitorView(t, call("GET", monitor, rh, nil, 200), true, 2)
 	var historical string
 	if err := db.QueryRow(ctx, `SELECT gen_random_uuid()`).Scan(&historical); err != nil {
 		t.Fatal(err)
@@ -162,6 +195,8 @@ func exerciseIndividualAssessment(t *testing.T, db *pgxpool.Pool, router http.Ha
 	verifyWithdrawn := exerciseIndividualPortability(t, router, call, front, root, cycle, derived[0], historical, owner, reviewer)
 
 	release(reviewer, "risk_matrix", false, 204)
+	checkMonitorView(t, call("GET", monitor, rh, nil, 200), true, 0)
+	call("GET", pdf(derived[0]), rh, nil, 404)
 	verifyWithdrawn()
 	for _, id := range derived {
 		call("GET", docs+"/"+id+"/pdf", owner, nil, 404)
@@ -171,6 +206,7 @@ func exerciseIndividualAssessment(t *testing.T, db *pgxpool.Pool, router http.Ha
 		t.Fatal("pasta ofereceu inventário retirado")
 	}
 	release(reviewer, "survey_results", false, 204)
+	checkMonitorView(t, call("GET", monitor, rh, nil, 200), false, 0)
 	if withhold := view(owner); len(withhold.Scopes) > 0 || withhold.Participation != nil || len(withhold.Inventory) > 0 {
 		t.Fatal("retirada manteve produção técnica acessível")
 	}
@@ -180,6 +216,7 @@ func exerciseIndividualAssessment(t *testing.T, db *pgxpool.Pool, router http.Ha
 	t.Run("carteira_e_acesso_entre_empresas", func(t *testing.T) {
 		exerciseIndividualPartner(t, db, call, issuer, org, cycle, path, owner, signIn, risk.Name, fields)
 	})
+	t.Run("escuta_privada", func(t *testing.T) { exercisePrivateListening(t, db, issuer, front, cycle, path, reviewer, owner) })
 	t.Run("escuta_reservada", func(t *testing.T) { exerciseIndividualListening(t, call, path, reviewer, owner) })
 	if _, err := db.Exec(ctx, `UPDATE rumo.access_grants SET revoked_at=now() WHERE account_id=$1`, reviewerID); err != nil {
 		t.Fatal(err)

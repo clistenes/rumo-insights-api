@@ -19,8 +19,8 @@ func (api accountDesk) effectiveMenu(w http.ResponseWriter, r *http.Request) {
 	}
 	var out json.RawMessage
 	err := api.clientOperation(r, org, func(tx pgx.Tx, actor pgtype.UUID) error {
-		return tx.QueryRow(r.Context(), accessSQL+` SELECT COALESCE(jsonb_agg(jsonb_build_object('code',m.code,'section',m.section,'label',m.label)
-        ORDER BY m.ordinality),'[]') FROM rumo.company_menu($2,`+publishedMenu+`) WITH ORDINALITY m
+		return tx.QueryRow(r.Context(), accessSQL+` SELECT COALESCE(jsonb_agg(jsonb_build_object('code',m.code,'section',m.section,'label',m.label,'renamed',m.label<>catalog.label)
+        ORDER BY m.ordinality),'[]') FROM rumo.company_menu($2,`+publishedMenu+`) WITH ORDINALITY m JOIN rumo.menu_modules catalog ON catalog.code=m.code
         WHERE m.available HAVING EXISTS(`+visibleClient+`) OR EXISTS(SELECT FROM grants WHERE organization_id=$2 AND role_code='effect_reviewer')`, actor, org).Scan(&out)
 	})
 	writeOne(w, 200, out, err)

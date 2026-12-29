@@ -41,7 +41,7 @@ type planDocument struct {
 	Measures  []planDocMeasure `json:"measures"`
 }
 
-var planStatusLabels = map[string]string{"planned": "Planejada", "underway": "Em andamento", "completed": "Concluída"}
+var planStatusLabels = map[string]string{"planned": "Planejada", "underway": "Em andamento", "completed": "Concluída", "suspended": "Suspensa", "cancelled": "Cancelada"}
 var decisionLabels = map[string]string{"accept": "Aceita", "adapt": "Adaptada", "replace": "Substituída", "create": "Criada pela empresa", "defer": "Adiada", "decline": "Recusada"}
 
 func documentDate(s string) string {
@@ -96,6 +96,9 @@ func renderPlanDocument(doc planDocument) ([]byte, error) {
 				return nil, err
 			}
 			proof := "Pendente"
+			if ex.Status == planStatusLabels["cancelled"] {
+				proof = "Não se aplica"
+			}
 			if ex.Proof {
 				proof = "Registrada"
 			}
@@ -179,7 +182,7 @@ func emitPlanDocument(ctx context.Context, tx pgx.Tx, ac assessmentAccess, id pg
 		m.Rows = append(m.Rows, planDocExecution{ID: r.ID, Revision: r.Revision, Scope: r.Scope, Status: planStatusLabels[r.Status], Owners: owners, Planned: r.Planned, Due: r.Due, Started: r.Started, Finished: r.Finished,
 			Proof: r.Proof != "", Overdue: r.Overdue})
 	}
-	rows, err := tx.Query(ctx, `SELECT id::text,revision,scope_name,COALESCE(measure,'Encaminhamento obrigatório'),COALESCE(responsible,'A definir'),
+	rows, err := tx.Query(ctx, `SELECT id::text,revision,scope_name,report_type,COALESCE(measure,''),COALESCE(responsible,'A definir'),
         to_char(due_at AT TIME ZONE 'America/Fortaleza','YYYY-MM-DD'),COALESCE(to_char(completed_at AT TIME ZONE 'America/Fortaleza','YYYY-MM-DD'),''),
         completed_at IS NULL AND due_at<statement_timestamp() FROM rumo.report_actions WHERE organization_id=$1 AND cycle_id=$2 ORDER BY due_at,id`, ac.org, ac.cycle)
 	if err != nil {
@@ -189,9 +192,11 @@ func emitPlanDocument(ctx context.Context, tx pgx.Tx, ac assessmentAccess, id pg
 	for rows.Next() {
 		var m planDocMeasure
 		var ex planDocExecution
-		if err = rows.Scan(&m.ID, &ex.Revision, &ex.Scope, &m.Title, &ex.Owners, &ex.Due, &ex.Finished, &ex.Overdue); err != nil {
+		var category string
+		if err = rows.Scan(&m.ID, &ex.Revision, &ex.Scope, &category, &m.Title, &ex.Owners, &ex.Due, &ex.Finished, &ex.Overdue); err != nil {
 			return err
 		}
+		m.Title = strings.TrimSpace("Encaminhamento obrigatório · " + reportTypeLabel(category) + " " + m.Title)
 		ex.ID = m.ID
 		ex.Status = "Pendente"
 		if ex.Finished != "" {

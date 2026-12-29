@@ -19,4 +19,9 @@ if not m:raise RuntimeError("Saída ausente")
 data=json.loads(html.unescape(m[1]))
 print(json.dumps(data,ensure_ascii=False,indent=2))
 assert 'cases' in data and len(data['cases'])==3
+for case in data['cases']:
+    assert case['ciclo']=='B' and not case['previaAnterior']
+    assert case['relatorioAtual']==('' if case['revisoes']=='0/0' else 'Original B')
+    assert len(case['requisicoesInterceptadas'])==2
+    assert 'EXCLUSIVO-A' not in json.dumps(case)
 PY

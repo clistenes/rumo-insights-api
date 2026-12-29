@@ -44,6 +44,15 @@ func (d *summaryPDF) paragraph(text, font string, size float64, gap float64) err
 	if err != nil {
 		return err
 	}
+	// Avoid splitting a short notice across a page header and footer.
+	if len(lines) <= 6 && d.y+float64(len(lines))*(size+4) > 782 {
+		if err := d.newPage(); err != nil {
+			return err
+		}
+		if err := d.pdf.SetFont(font, "", size); err != nil {
+			return err
+		}
+	}
 	for _, line := range lines {
 		if d.y+size+4 > 782 {
 			if err := d.newPage(); err != nil {

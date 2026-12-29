@@ -1,0 +1,71 @@
+{
+  "react": "19.3.1",
+  "chromium": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/161.0.8219.4 Safari/537.36",
+  "cases": [
+    {
+      "revisoes": "1/1",
+      "ciclo": "B",
+      "medidaB": true,
+      "autorB": true,
+      "relatorioAtual": "Original B",
+      "devolutivaAtual": "Apresentamos os riscos identificados, os pontos fortes e as medidas assumidas neste ciclo.",
+      "previaAnterior": false,
+      "requisicoesInterceptadas": [
+        {
+          "path": "/auth/organizations/empresa/cycles/B/reports/executive_report",
+          "rev": 1,
+          "acao": "save",
+          "texto": "Original B"
+        },
+        {
+          "path": "/auth/organizations/empresa/cycles/B/feedback",
+          "acao": "prévia",
+          "texto": "Apresentamos os riscos identificados, os pontos fortes e as medidas assumidas neste ciclo."
+        }
+      ]
+    },
+    {
+      "revisoes": "0/0",
+      "ciclo": "B",
+      "medidaB": true,
+      "autorB": false,
+      "relatorioAtual": "",
+      "devolutivaAtual": "Apresentamos os riscos identificados, os pontos fortes e as medidas assumidas neste ciclo.",
+      "previaAnterior": false,
+      "requisicoesInterceptadas": [
+        {
+          "path": "/auth/organizations/empresa/cycles/B/reports/executive_report",
+          "rev": 0,
+          "acao": "save"
+        },
+        {
+          "path": "/auth/organizations/empresa/cycles/B/feedback",
+          "acao": "prévia",
+          "texto": "Apresentamos os riscos identificados, os pontos fortes e as medidas assumidas neste ciclo."
+        }
+      ]
+    },
+    {
+      "revisoes": "1/2",
+      "ciclo": "B",
+      "medidaB": true,
+      "autorB": true,
+      "relatorioAtual": "Original B",
+      "devolutivaAtual": "Apresentamos os riscos identificados, os pontos fortes e as medidas assumidas neste ciclo.",
+      "previaAnterior": false,
+      "requisicoesInterceptadas": [
+        {
+          "path": "/auth/organizations/empresa/cycles/B/reports/executive_report",
+          "rev": 2,
+          "acao": "save",
+          "texto": "Original B"
+        },
+        {
+          "path": "/auth/organizations/empresa/cycles/B/feedback",
+          "acao": "prévia",
+          "texto": "Apresentamos os riscos identificados, os pontos fortes e as medidas assumidas neste ciclo."
+        }
+      ]
+    }
+  ]
+}

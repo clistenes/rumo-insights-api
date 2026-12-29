@@ -35,7 +35,7 @@ const scheduledNotices = `WITH day AS (SELECT (statement_timestamp() AT TIME ZON
         WHERE stage.due
     ), measures AS (
         SELECT u.*,day.today,due_date-day.today AS days FROM rumo.current_executions u JOIN rumo.accounts author ON author.id=u.author_id AND author.identity_issuer=$1 CROSS JOIN day
-        WHERE status<>'completed' AND due_date<=day.today+15 AND rumo.contract_access(u.organization_id) IN ('active','warning')
+        WHERE status IN ('planned','underway') AND due_date<=day.today+15 AND rumo.contract_access(u.organization_id) IN ('active','warning')
     ), deadlines AS (
         SELECT m.organization_id,CASE days WHEN 15 THEN 'prazo15' WHEN 0 THEN 'prazo0' ELSE 'atraso' END,
             m.measure_id||':'||m.execution_id||':'||m.due_date||':'||
@@ -109,7 +109,7 @@ func (api noticeWorker) deliverNotices(ctx context.Context) (bool, error) {
                 AND (cat.essential OR cardinality(COALESCE(pref.recipients,'{}'::uuid[]))=0))
                 OR (e.category IN ('ciclo90','novociclo') AND EXISTS(SELECT FROM rumo.cycle_notice_targets t WHERE t.category=e.category AND t.organization_id=d.organization_id AND t.source=e.source AND d.person_id=ANY(t.people)))
                 OR (e.category IN ('prazo0','prazo15','atraso') AND EXISTS(SELECT FROM rumo.current_executions u JOIN rumo.accounts a ON a.id=ANY(u.responsible_ids)
-                    WHERE a.person_id=p.id AND a.disabled_at IS NULL AND u.organization_id=d.organization_id AND u.status<>'completed'
+                    WHERE a.person_id=p.id AND a.disabled_at IS NULL AND u.organization_id=d.organization_id AND u.status IN ('planned','underway')
                     AND e.source LIKE u.measure_id::text||':'||u.execution_id::text||':'||u.due_date::text||':%')))
             FROM rumo.notice_deliveries d JOIN rumo.notice_events e ON e.id=d.event_id JOIN rumo.notice_categories cat ON cat.code=e.category
             JOIN rumo.people p ON p.id=d.person_id AND p.organization_id=d.organization_id JOIN rumo.organizations o ON o.id=p.organization_id

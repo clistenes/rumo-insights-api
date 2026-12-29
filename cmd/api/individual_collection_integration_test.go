@@ -97,6 +97,14 @@ func exerciseIndividualCollection(t *testing.T, db *pgxpool.Pool, router http.Ha
 	}
 	rehearsal := issue("test")
 	demo := manage("POST", rehearsal, 200)
+	recoverLink := map[string]any{"action": "recover-invite", "id": rehearsal["id"], "inviteKey": rehearsal["inviteKey"]}
+	if restored := manage("POST", recoverLink, 200); restored.Token != demo.Token {
+		t.Fatal("recuperação trocou o link de teste")
+	}
+	manage("POST", map[string]any{"action": "recover-invite", "id": uuid(), "inviteKey": loginRandom()}, 404)
+	if restored := manage("POST", map[string]any{"action": "recover-invite", "id": rehearsal["id"], "inviteKey": loginRandom()}, 200); restored.Token != "" {
+		t.Fatal("recuperação sem chave da emissão")
+	}
 	if demo.ID == cycle || !validLoginToken(demo.Token) || manage("POST", rehearsal, 200) != demo {
 		t.Fatal("repetição do ensaio alterou ciclo ou convite")
 	}
@@ -118,6 +126,25 @@ func exerciseIndividualCollection(t *testing.T, db *pgxpool.Pool, router http.Ha
 	open := issue("open")
 	manage("POST", open, 409)
 	survey(demo.Token, "", nil, 200)
+	var rehearsalPath string
+	t.Run("T03_apuracao_isolada", func(t *testing.T) {
+		rehearsalPath = exerciseRehearsal(t, db, router, front, desk, owner, demo, func() cycleResult {
+			return manage("POST", issue("test"), 200)
+		}, func(token string) {
+			for range 5 {
+				form["key"] = uuid()
+				survey(token, "/submissions", form, 204)
+			}
+			answers["1A"] = 0
+			form["key"] = uuid()
+			survey(token, "/submissions", form, 204)
+			answers["1A"] = 1
+		}, func(token string) { survey(token, "", nil, 404) })
+		manage("POST", open, 409)
+		if w := individualRequest(router, "GET", rehearsalPath, front, "", owner); w.Code != 200 {
+			t.Fatal("abertura recusada perdeu a apuração do teste")
+		}
+	})
 	if _, err := db.Exec(ctx, `WITH p AS (INSERT INTO rumo.commercial_plans(label) VALUES($1) RETURNING id),
  c AS (INSERT INTO rumo.capacity_contracts(id,organization_id,reference,basis,created_by) VALUES(gen_random_uuid(),$2,'Contrato fictício','per_opening',$3) RETURNING id)
  INSERT INTO rumo.capacity_terms(contract_id,revision,plan_id,starts_on,ends_on,eligible_limit,registered,overage,reason,author_id)
@@ -125,10 +152,17 @@ func exerciseIndividualCollection(t *testing.T, db *pgxpool.Pool, router http.Ha
 		t.Fatal(err)
 	}
 	real := manage("POST", open, 200)
+	if w := individualRequest(router, "GET", rehearsalPath, front, "", owner); w.Code != 404 {
+		t.Fatal("resultado de teste continuou disponível após abertura")
+	}
+	checkClearedRehearsal(t, db, cycle)
 	if real.ID != cycle || manage("POST", open, 200) != real {
 		t.Fatal("abertura repetida alterou a identidade do convite")
 	}
 	survey(demo.Token, "", nil, 404)
+	if restored := manage("POST", recoverLink, 200); restored.Token != "" {
+		t.Fatal("convite de teste revogado reapareceu")
+	}
 	if err := json.Unmarshal([]byte(survey(real.Token, "", nil, 200)), &info); err != nil || info.Mode != "official" || len(info.Instrument.Additional) != 1 {
 		t.Fatal("questionário oficial não congelado")
 	}

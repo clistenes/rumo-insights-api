@@ -16,23 +16,25 @@ type planSummary struct {
 	PendingProof int `json:"pendingProof"`
 }
 type executionRow struct {
-	ID       string   `json:"id"`
-	Measure  string   `json:"measure"`
-	Title    string   `json:"title"`
-	Sector   string   `json:"sector"`
-	Scope    string   `json:"scope"`
-	Revision int      `json:"revision"`
-	Status   string   `json:"status"`
-	Planned  string   `json:"planned"`
-	Due      string   `json:"due"`
-	Started  string   `json:"started"`
-	Finished string   `json:"finished"`
-	Accounts []string `json:"accounts"`
-	Names    []string `json:"names"`
-	Proof    string   `json:"proof"`
-	Author   string   `json:"author"`
-	Mine     bool     `json:"mine"`
-	Overdue  bool     `json:"overdue"`
+	ID        string          `json:"id"`
+	Measure   string          `json:"measure"`
+	Title     string          `json:"title"`
+	Sector    string          `json:"sector"`
+	Scope     string          `json:"scope"`
+	Revision  int             `json:"revision"`
+	Status    string          `json:"status"`
+	Planned   string          `json:"planned"`
+	Due       string          `json:"due"`
+	Started   string          `json:"started"`
+	Finished  string          `json:"finished"`
+	Accounts  []string        `json:"accounts"`
+	Names     []string        `json:"names"`
+	Proof     string          `json:"proof"`
+	Author    string          `json:"author"`
+	Mine      bool            `json:"mine"`
+	Overdue   bool            `json:"overdue"`
+	Resources string          `json:"resources"`
+	History   json.RawMessage `json:"history"`
 }
 
 type executionPlanView struct {
@@ -80,7 +82,15 @@ func loadExecutionPlan(ctx context.Context, tx pgx.Tx, ac assessmentAccess) (exe
         u.responsible_ids::text[],ARRAY(SELECT p.name FROM rumo.accounts a JOIN rumo.people p ON p.id=a.person_id
             WHERE a.id=ANY(u.responsible_ids) ORDER BY p.name,a.id),CASE WHEN $4 OR $3=ANY(u.responsible_ids) OR EXISTS(SELECT FROM rumo.plan_settings WHERE cycle_id=$2 AND mode='general')
         THEN COALESCE(u.proof_name,'') ELSE '' END,author.name,$3=ANY(u.responsible_ids),
-        u.status<>'completed' AND u.due_date<(statement_timestamp() AT TIME ZONE 'America/Fortaleza')::date
+        u.overdue,u.resources,
+        CASE WHEN $4 OR $3=ANY(u.responsible_ids) OR EXISTS(SELECT FROM rumo.plan_settings WHERE cycle_id=$2 AND mode='general')
+        THEN (SELECT jsonb_agg(jsonb_build_object('revision',h.revision,'status',h.status,'due',h.due_date,'planned',h.planned_start,
+            'started',h.actual_start,'finished',h.actual_finish,'reason',h.reason,'resources',h.resources,'at',h.updated_at,'author',hp.name,
+            'owners',ARRAY(SELECT p.name FROM rumo.accounts a JOIN rumo.people p ON p.id=a.person_id WHERE a.id=ANY(h.responsible_ids) ORDER BY p.name,a.id),
+            'proof',h.proof_name IS NOT NULL) ORDER BY h.revision DESC)
+            FROM rumo.execution_updates h JOIN rumo.accounts ha ON ha.id=h.author_id JOIN rumo.people hp ON hp.id=ha.person_id
+            WHERE (h.organization_id,h.measure_id,h.execution_id)=(u.organization_id,u.measure_id,u.execution_id))
+        ELSE '[]'::jsonb END
         FROM rumo.prevention_cycle_executions l JOIN rumo.prevention_executions e ON (e.organization_id,e.measure_id,e.id)=(l.organization_id,l.measure_id,l.execution_id)
         JOIN rumo.current_executions u ON (u.organization_id,u.measure_id,u.execution_id)=(l.organization_id,l.measure_id,l.execution_id)
         JOIN rumo.accounts aa ON aa.id=u.author_id JOIN rumo.people author ON author.id=aa.person_id
