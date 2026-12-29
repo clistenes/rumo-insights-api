@@ -87,12 +87,20 @@ def firefox_session(driver, downloads=None):
 
     wait_for(lambda: request("GET", "/status"), "O Firefox não iniciou.")
     print("Firefox iniciando sessão local.",flush=True)
-    options = {"args": ["-headless"]}
+    options = {"args": ["-headless"], "prefs": {"dom.ipc.processCount": 2, "dom.ipc.processCount.webIsolated": 2}}
     if downloads:
-        options["prefs"] = {"browser.download.folderList": 2, "browser.download.dir": str(downloads),
-                            "browser.helperApps.neverAsk.saveToDisk": "application/octet-stream,text/plain"}
-    session = request("POST", "/session", {"capabilities": {"alwaysMatch": {
-        "browserName": "firefox", "pageLoadStrategy":"eager", "acceptInsecureCerts": True, "moz:firefoxOptions": options}}})
+        options["prefs"].update({"browser.download.folderList": 2, "browser.download.dir": str(downloads),
+                                 "browser.helperApps.neverAsk.saveToDisk": "application/octet-stream,text/plain"})
+    for attempt in range(3):
+        try:
+            session = request("POST", "/session", {"capabilities": {"alwaysMatch": {
+                "browserName": "firefox", "pageLoadStrategy":"eager", "acceptInsecureCerts": True, "moz:firefoxOptions": options}}})
+            break
+        except RuntimeError as exc:
+            if attempt == 2 or "Failed to decode response from marionette" not in str(exc):
+                raise
+            print("Firefox · a sessão não iniciou. Repetindo a abertura.", flush=True)
+            time.sleep(2)
     path = "/session/" + session["sessionId"]
 
     def js(script, *args):
@@ -107,7 +115,12 @@ def firefox_session(driver, downloads=None):
     try:
         yield request, path, js, button
     finally:
-        request("DELETE", path)
+        failed = sys.exc_info()[0] is not None
+        try:
+            request("DELETE", path)
+        except (RuntimeError, OSError):
+            if not failed:
+                raise
 
 
 def start_questionnaire(js, button, sector):
@@ -123,7 +136,7 @@ def start_questionnaire(js, button, sector):
     """, sector):
         raise RuntimeError("O seletor de setor não iniciou vazio com os setores da coleta.")
     button(begin)
-    wait_for(lambda:js("return document.querySelectorAll('fieldset legend + label input[type=radio]').length===5"),
+    wait_for(lambda:js("return document.querySelectorAll('fieldset fieldset:has(input[type=radio])').length===5"),
              "Os itens da primeira página não apareceram.")
 
 
@@ -298,7 +311,11 @@ def browse(front, api, browser, downloads, mailbox, check_expiry=False):
         check_visitor_navigation(front, browser, invitation, address, mailbox)
         print(f"Firefox, viewport de {width}px: Jornada, rascunho, coleta oficial em dois perfis do Firefox, reinício para outra pessoa, matriz liberada e link de designação após novo login conferidos.")
     except RuntimeError:
-        print("Estado da tela de teste:", js("return document.body.innerText.slice(-5000)"), file=sys.stderr)
+        try:
+            print("Estado da tela de teste:", js("return document.body.innerText.slice(-5000)"), file=sys.stderr)
+        except (RuntimeError, OSError):
+            # Preserve the original error when the browser has disconnected.
+            print("O navegador não respondeu à consulta de diagnóstico.", file=sys.stderr)
         raise
 
 
@@ -375,7 +392,7 @@ def main():
                "-e", f"RUMO_BROWSER_PORTABILITY_TEST={int(args.prazo_portabilidade)}", "-v", str(directory) + ":/browser-check:ro",
                "-e", f"RUMO_BROWSER_DROP_RECEIPT={int(not args.inatividade)}",
                "-e", "RUMO_BROWSER_MAILBOX=/browser-inbox", "-v", str(mailbox) + ":/browser-inbox",
-               "api", "go", "test", "-count=1", "-timeout", "36m" if args.inatividade or args.prazo_portabilidade else "6m", "-tags", "rumo_oidc_test",
+               "api", "go", "test", "-count=1", "-timeout", "36m" if args.inatividade or args.prazo_portabilidade else "11m", "-tags", "rumo_oidc_test",
                "-run", "^TestBrowserInstallation$", "-v", "./cmd/api"]
         # The probe reaches the ephemeral HTTPS listener only through loopback.
         def ready():

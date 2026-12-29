@@ -2,6 +2,20 @@
 
 Base de 30/11/2026. Este plano orienta a construção em um ambiente novo, desde o primeiro ciclo de demonstração até os testes necessários para usar dados reais. Os requisitos vêm do pacote V8.1.12 e das três decisões posteriores sobre relatos, registradas na seção 4. O primeiro resultado a demonstrar é uma empresa fictícia que abre uma coleta, acompanha a adesão, encerra o ciclo, recebe resultados liberados, registra uma medida, comprova uma execução e compartilha a versão autorizada de um documento.
 
+### Retomada de 28 de dezembro de 2026
+
+**Escuta com revisão humana.** A demonstração usa o modelo local para classificar os textos do tema da empresa toda. O rascunho combina os assuntos que passaram pelo limiar e pela proteção do complemento com perguntas de aprofundamento. A equipe vê o tema original e a leitura contextual, decide se quer incorporar o texto e revisa antes de liberar. A contagem considera uma pessoa por assunto em cada base. Documentos ficam disponíveis para conferência no caderno. A auditoria registra a operação e os tokens, sem o corpo das notas. A filtragem de identificadores comuns não garante anonimização de texto livre. Usar dados fictícios. [Configuração da demonstração](../README.md#escuta-qualitativa-em-desenvolvimento)
+
+Com cinco respostas fictícias iguais sobre escolha da ordem das tarefas, o Qwen3-Embedding sugeriu autonomia e uma pergunta sobre a organização do trabalho. A consulta manteve a revisão em zero e a visão da cliente vazia. Com o serviço simulado, o Firefox em 320 pixels preservou o texto já escrito ao inserir a sugestão. A API recusou a entrega quando uma ata entrou durante o processamento e manteve a contagem de análises concluídas. [Percurso de escuta](../tests/navegador_escuta.py)
+
+**Instrumentos.** A análise de originais TXT sugere uma classificação para cada linha do questionário e do manual. A equipe corrige a prévia, confere as referências e completa os critérios no formulário. Na primeira análise de cinco linhas fictícias, o Qwen2.5 identificou a pergunta, uma das opções, a dimensão e o critério. Marcou a segunda opção, “Sempre = 1”, para ignorar. A interface agora também reconhece o valor numérico explícito em linhas ignoradas e apresenta a opção para revisão. O salvamento, a conferência de gabaritos e a publicação seguem o fluxo do catálogo. [Aceite da importação assistida](../tests/navegador_instrumento.py)
+
+**Uso da IA.** A demonstração consulta as análises concluídas por período, função, empresa, contrato e modelo. No [teste de carteira](../tests/uso_ia_parceira.py), a administração da Rumo recebeu um identificador opaco para a empresa atendida por parceira. A API recusou os perfis comercial, consultoria, gestão da parceira, revisão, administração da cliente e RH. A contratação do fornecedor, as tarifas reais, a conciliação de faturas e a homologação da qualidade dos modelos seguem pendentes.
+
+**Verificação local.** No Firefox, a importação preservou os dois valores do questionário e a referência do manual. Com o serviço simulado, as duas análises somaram 108 tokens de entrada e 20 de saída. Com preços fictícios de R$ 10.000 e R$ 1.000 por milhão, respectivamente, a estimativa foi de R$ 1,10. O painel indicou 11% da receita de R$ 10 e 110% do limite de R$ 1. O percurso passou em execução isolada após uma falha na abertura da sessão do Firefox.
+
+Passaram os 66 testes HTTP de demonstração, os testes Go com e sem a opção `rumo_demo`, o login individual com provedor OIDC de teste e o build estático da interface. A restauração em ambiente isolado conferiu 56 grupos de dados, incluindo 45 apurações e 59 originais. O aceite em ambiente privado autenticado, o Safari em iPhone físico e as revisões independentes descritas na seção 9 permanecem pendentes.
+
 ### Aceite local de 28 de dezembro de 2026
 
 **Revisão da escuta qualitativa.** Uma nova fonte escrita como “turnos” fazia a equipe perder de vista a síntese já revisada como “TURNOS”. O caderno agora agrupa as duas grafias, preserva o texto original de cada nota e recupera a revisão anterior. A nova fonte retira a liberação até a equipe rever a síntese. O teste HTTP conferiu as duas ordens de entrada e a publicação da segunda revisão. No Firefox, enquanto a pessoa digitava, uma nova fonte e depois uma revisão feita em outra sessão mantiveram o texto local disponível para comparação. A cliente recebeu apenas a versão escolhida e liberada. [Aceite HTTP da escuta](../tests/escuta_demo.py) · [Teste no Firefox](../tests/navegador_escuta.py)
@@ -450,6 +464,10 @@ Na [configuração individual da coleta](../cmd/api/individual_collection_integr
 A preparação do ciclo avisa quando outro ciclo oficial da empresa abrange o mesmo período e pelo menos um dos setores selecionados. A abrangência de empresa inteira inclui todos os setores. Períodos que apenas se encontram no horário de encerramento podem ser usados em sequência.
 
 No [aceite de navegador](../tests/navegador_individual.py), a revisão liberou a matriz de uma coleta encerrada. O atalho do Painel abriu a matriz 4 × 4 na mesma empresa e no mesmo ciclo e levou o foco à seção de resultados. O [aceite da API](../cmd/api/individual_assessment_integration_test.go) também verificou a retirada do atalho após revisão técnica.
+
+### Verificação local da interface
+
+O [relatório de layout da V8.1.12](aceite-layout-v8.md) relaciona as áreas da empresa, da carteira e da administração com os recursos da aplicação. O [roteiro de comparação](../tests/layout_containers.py) abre o HTML entregue e o frontend com dados fictícios. Mede a largura dos controles, a navegação e os estilos compartilhados. A aprovação dessas verificações não encerra as diferenças funcionais e visuais registradas no relatório.
 
 ## 3. Empresa, pessoas e coleta
 

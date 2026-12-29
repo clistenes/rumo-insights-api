@@ -27,6 +27,14 @@ curl -i http://localhost:8080/readyz
 
 `/healthz` confirma que o processo HTTP está ativo. `/readyz` confirma a conexão com o PostgreSQL. Os dois retornam HTTP 204 quando saudáveis. Se o banco estiver indisponível, `/readyz` retorna HTTP 503.
 
+## Conferir o layout com dados fictícios
+
+O [relatório de conferência da V8.1.12](docs/aceite-layout-v8.md) registra o mapa de telas, as diferenças e as condições de acesso. Prepare as imagens de desenvolvimento da API e do frontend com Docker Compose antes do teste. O roteiro cria sua própria instalação local com banco temporário.
+
+```sh
+python3 -B tests/layout_containers.py --saida /tmp/rumo-layout
+```
+
 ## Acompanhar e atualizar
 
 | Tarefa | Comando |

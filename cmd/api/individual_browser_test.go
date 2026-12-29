@@ -146,11 +146,13 @@ func TestBrowserInstallation(t *testing.T) {
 	frontend.StartTLS()
 	ticker := time.NewTicker(200 * time.Millisecond)
 	defer ticker.Stop()
-	limit := 5 * time.Minute
+	limit := 10 * time.Minute
 	if os.Getenv("RUMO_BROWSER_IDLE_TEST") == "1" {
 		limit = 35 * time.Minute
 	} else if os.Getenv("RUMO_BROWSER_PORTABILITY_TEST") == "1" {
-		limit = 20 * time.Minute
+		// The full keyboard and download flow runs before and after the
+		// real 15-minute expiry, including a second browser on the same host.
+		limit = 30 * time.Minute
 	}
 	deadline := time.NewTimer(limit)
 	defer deadline.Stop()

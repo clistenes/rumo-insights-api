@@ -14,7 +14,7 @@ from uuid import uuid4
 from apuracao_demo import download
 from coleta_demo import ADMIN, ALFA
 from navegador_individual import available_ports, firefox_session, gecko_server
-from navegador_interface import ELEMENT, Keyboard, wait_for
+from navegador_interface import enter_demo, ELEMENT, Keyboard, wait_for
 from plano_demo import Plano
 from retorno_isolado import PORT, ROOT, docker, isolated_installation, isolated_source
 
@@ -58,7 +58,7 @@ def prepare_plan(fixture, path):
                         {"measures": 1, "executions": 10, "completed": 3, "overdue": 7, "pendingProof": 1})
 
 
-def packages(browser, folder):
+def packages(driver, folder):
     port, = available_ports(1)
     with isolated_source(frontend_origin=f"http://localhost:{port}") as (api, psql):
         fixture = Plano()
@@ -74,7 +74,7 @@ def packages(browser, folder):
             })
             if activity == "1.1":
                 prepare_plan(fixture, path)
-        with frontend(api, port) as front:
+        with frontend(api, port) as front, firefox_session(driver, folder) as browser:
             export_packages(browser, front, psql, folder, originals)
         code, public_key = download(PORT + "/issuer", ADMIN)
         fixture.assertEqual((code, len(public_key)), (200, 32))
@@ -92,11 +92,7 @@ def destination(public_key):
 
 def open_panel(browser, label="Recuperar histórico da empresa"):
     request, path, js, _ = browser
-    wait_for(lambda: js("""const profile = document.querySelector('option[value="rumo-demo-alfa"]')?.parentElement;
-        if (!profile || ![...document.querySelectorAll('button')].some(b=>b.textContent==='Atualizar acesso' && !b.disabled)) return false;
-        profile.value='rumo-demo-alfa';
-        profile.dispatchEvent(new Event('change',{bubbles:true}));
-        return true"""), "O perfil da empresa fictícia não apareceu.")
+    enter_demo(browser, "rumo-demo-alfa")
     summary = wait_for(lambda: js("""return [...document.querySelectorAll('summary')]
         .find(s => s.textContent === arguments[0])""", label), "Seção ausente: " + label)
     request("POST", path + "/element/" + summary[ELEMENT] + "/click", {})
@@ -211,8 +207,9 @@ def check_download(browser, folder, originals):
 def check_plan(browser, folder, source):
     _, _, js, button = browser
     select_cycle(js, source)
-    if not js("""return [...historyPanel.querySelectorAll('p')].some(p=>p.textContent.includes(
-        'Medidas · 1 · Execuções · 10 · Concluídas · 3 · Atrasadas · 7 · Evidência pendente · 1'))"""):
+    counts = js("""return [...historyPanel.querySelectorAll('dl.metrics > div')].map(row=>
+        [row.querySelector('dt').textContent, Number(row.querySelector('dd').textContent)])""")
+    if counts != [["Medidas",1],["Execuções",10],["Concluídas",3],["Atrasadas",7],["Evidência pendente",1]]:
         raise RuntimeError("As contagens do histórico divergem do Plano da origem.")
     with zipfile.ZipFile(folder / "completo.zip") as package:
         cycle, = (c for c in json.loads(package.read("manifesto.json"))["cycles"] if c["id"] == source)
@@ -238,9 +235,10 @@ def check_layout(browser, source):
     request("POST", path + "/window/rect", {"width": 1280, "height": 900})
     # A frame allows narrower layouts than the minimum Firefox window size.
     frame = js("""const frame=document.createElement('iframe');
-        frame.style='width:320px;height:844px';
+        frame.style='width:320px;height:844px;border:0';
         frame.src=location.href;
         document.body.append(frame);
+        frame.scrollIntoView({block:'start'});
         return frame""")
     request("POST", path + "/frame", {"id": frame})
     open_panel(browser)
@@ -377,8 +375,7 @@ def main():
     with tempfile.TemporaryDirectory(dir=ROOT, prefix="aceite-retorno-") as tmp:
         folder = Path(tmp)
         with gecko_server(available_ports(1)[0]) as driver:
-            with firefox_session(driver, folder) as browser:
-                originals, public_key = packages(browser, folder)
+            originals, public_key = packages(driver, folder)
             with destination(public_key) as (front, psql), firefox_session(driver, folder) as browser:
                 check_tabs(browser, front, psql, folder, originals, args.prazo)
 

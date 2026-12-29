@@ -15,7 +15,7 @@ from coleta_demo import ADMIN, ALFA, RH
 from escuta_demo import Escuta
 from modulos_demo import DESK, RUMO
 from navegador_individual import available_ports, firefox_session, gecko_server
-from navegador_interface import ELEMENT, Keyboard, wait_for
+from navegador_interface import enter_demo, ELEMENT, Keyboard, wait_for
 from navegador_retorno import frontend
 from retorno_isolado import docker, isolated_source
 
@@ -43,7 +43,15 @@ def model_service(psql, model, volume=None):
               : req.url!='/api/generate' || !input.format || input.stream!==false)){
               res.writeHead(400);return res.end();
             }
+            if(input.format?.type==='array'){
+              const kinds=input.format.items.enum.includes('item')?['item','option','skip']:['dimension','criterion'];
+              return res.end(JSON.stringify({response:JSON.stringify(kinds),done:true,prompt_eval_count:54,eval_count:10}));
+            }
             const note=embedding ? input.input[0].split('Query: ').pop() : input.prompt;
+            if(note==='Aguardar nova fonte.'){
+              fs.writeFileSync('/tmp/rascunho-iniciado','');
+              while(!fs.existsSync('/tmp/devolver-rascunho')) await new Promise(resolve=>setTimeout(resolve,50));
+            }
             if(note==='Aguardar conferência do módulo.'){
               fs.writeFileSync('/tmp/consulta-iniciada','');
               while(!fs.existsSync('/tmp/devolver-tema')) await new Promise(resolve=>setTimeout(resolve,50));
@@ -241,11 +249,12 @@ def check_width(js, width):
         const controls=inputs.flatMap(selector=>[...document.querySelector(selector).form.elements]);
         return controls.filter(el=>el.offsetParent && (el.getBoundingClientRect().left < -1 ||
             el.getBoundingClientRect().right > window.innerWidth+1)).map(el=>el.name || el.textContent.trim());""")
-    assert js("return window.innerWidth") == width
+    actual = js("return window.innerWidth")
+    assert actual == width, f"Área de conteúdo esperada: {width} px. Obtida: {actual} px."
     assert not overflow, f"Controles fora da largura de {width} pixels: {overflow}"
 
 
-def run(browser, front, fixture, width):
+def run(browser, front, fixture, width, check_draft):
     request, session, js, button = browser
     path = fixture.assessment + "/listening"
     document = {"source": "Análise documental", "theme": "turnos", "note": "Contexto adicional.", "participants": []}
@@ -257,12 +266,10 @@ def run(browser, front, fixture, width):
 
     request("POST", session + "/url", {"url": front})
     frame = js("""const frame=document.createElement('iframe');frame.style.width=arguments[0]+'px';
-        frame.style.height='850px';frame.src=location.href;document.body.append(frame);return frame;""", width)
+        frame.style.height='850px';frame.style.border='0';frame.src=location.href;document.body.append(frame);
+        frame.scrollIntoView({block:'start'});return frame;""", width)
     request("POST", session + "/frame", {"id": frame})
-    wait_for(lambda: js("""const option=document.querySelector('option[value="rumo-demo-review-alfa"]');
-        if(!option || ![...document.querySelectorAll('button')].some(b=>b.textContent==='Atualizar acesso' && !b.disabled))return false;
-        option.parentElement.value=option.value;option.parentElement.dispatchEvent(new Event('change',{bubbles:true}));return true;"""),
-        "Perfil de revisão ausente.")
+    enter_demo(browser, "rumo-demo-review-alfa")
     open_details("Resultados")
     cycle = fixture.path.rsplit("/", 1)[-1]
     wait_for(lambda: js("""const option=document.querySelector('option[value="'+arguments[0]+'"]');
@@ -276,6 +283,17 @@ def run(browser, front, fixture, width):
     editor = wait_for(lambda: js("return document.querySelector('textarea[name=synthesis]')"), "Revisão ausente.")
     draft = "Proposta coletiva sobre a troca de turnos."
     request("POST", session + "/element/" + editor[ELEMENT] + "/value", {"text": draft})
+    if check_draft:
+        button("Preparar rascunho com IA local")
+        wait_for(lambda: js("return document.body.innerText.includes('Rascunho para conferência')"),
+                 "A prévia do rascunho não apareceu.")
+        assert js("return arguments[0].value===arguments[1]", editor, draft)
+        assert fixture.expect(200, path, ADMIN) == []
+        button("Inserir no fim da síntese")
+        draft = js("return arguments[0].value", editor)
+        assert draft.startswith("Proposta coletiva sobre a troca de turnos.") and "Autonomia" in draft
+        assert "Contexto fictício da revisão." not in draft
+        assert fixture.expect(200, path, TECH)[0]["revision"] == 0
     fixture.expect(204, path + "/fieldwork", TECH, "POST", {**document, "id": str(uuid.uuid4())})
     def stale():
         return js("""return [...document.querySelectorAll('button')].some(b=>b.textContent==='Salvar revisão' && b.disabled) &&
@@ -327,6 +345,49 @@ def run(browser, front, fixture, width):
     print("Firefox · nova fonte e revisão em outra sessão preservaram o texto em edição. A cliente recebeu a revisão escolhida.")
 
 
+def check_draft_scopes(f, psql, service):
+    f.cycle("Limites da síntese")
+    f.write(5, "Autonomia presente na equipe.", "Autonomia para escolher as tarefas.")
+    f.close()
+    path = f.assessment + "/listening"
+    row = {"basis": "survey", "theme": "Autonomia", "revision": 0}
+    for profile in (ADMIN, RH):
+        f.expect(404, path+"/draft", profile, "POST", row)
+    f.expect(404, path+"/draft", TECH, "POST", {**row, "theme": "Tema inexistente"})
+    f.expect(409, path+"/draft", TECH, "POST", {**row, "revision": 1})
+    draft = f.expect(200, path+"/draft", TECH, "POST", row)["synthesis"]
+    assert "Autonomia" in draft and "escolher as tarefas" not in draft
+    assert f.expect(200, path, ADMIN) == []
+    assert all(r["revision"] == 0 for r in f.expect(200, path, TECH))
+    note = {"theme":"Equipe", "source":"Grupo de discussão", "note":"Aguardar nova fonte.",
+            "participants":[str(uuid.uuid4()) for _ in range(5)], "id":str(uuid.uuid4())}
+    f.expect(204, path+"/fieldwork", TECH, "POST", note)
+    field = {"basis":"fieldwork", "theme":"Equipe", "fieldVersion":1, "revision":0}
+    count = "SELECT count(*) FROM rumo.audit_events WHERE action='listening.draft_requested'"
+    initial = docker(*psql, "-c", count)
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        result = executor.submit(f.expect, 409, path+"/draft", TECH, "POST", field)
+        try:
+            wait_for(lambda: subprocess.run(["docker","exec",service,"test","-f","/tmp/rascunho-iniciado"]).returncode == 0,
+                     "A análise não iniciou.", 6)
+            f.expect(204, path+"/fieldwork", TECH, "POST", {**note, "id":str(uuid.uuid4()), "participants":[],
+                                                          "source":"Análise documental", "note":"Nova ata."})
+        finally:
+            docker("exec",service,"touch","/tmp/devolver-rascunho")
+        result.result()
+    assert docker(*psql,"-c",count) == initial
+    today = date.today()
+    usage = f"/commercial/model-usage?start={today-timedelta(days=1)}&end={today+timedelta(days=1)}"
+    for profile in (TECH, ADMIN, RH):
+        f.expect(404, usage, profile)
+    entries = f.expect(200, usage, RUMO)
+    assert {entry["action"] for entry in entries} == {"listening.theme_suggested", "listening.draft_requested"}
+    assert all(entry["contract"] == "Escuta fictícia" for entry in entries)
+    assert sum(entry["operations"] for entry in entries) == 3
+    assert "Autonomia" not in json.dumps(entries)
+    print("Rascunhos · perfis, revisão, repetição por pessoa e nova fonte conferidos.", flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--modelo-local", help="baixar e executar este modelo no Ollama descartável em vez do serviço de teste")
@@ -364,12 +425,14 @@ def main():
         })
         with model_service(psql, model, options.volume_modelos) as service:
             with frontend(api, port) as front, gecko_server(driver_port) as driver, firefox_session(driver) as browser:
-                run(browser, front, f, options.largura)
+                run(browser, front, f, options.largura, not model)
                 check_suggestion(browser, f, psql, model, options.metodo)
                 check_width(browser[2], options.largura)
                 if not model:
                     check_edit_during_suggestion(browser, psql, service)
                     check_module_withdrawal(browser, f, psql, service)
+            if not model:
+                check_draft_scopes(Escuta(), psql, service)
             if model:
                 compare_local_model(api, f, options.amostra_completa)
         f.expect(503, f.assessment + "/listening/fieldwork/suggest", TECH, "POST", {"note": "Nota fictícia."})

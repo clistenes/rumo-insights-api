@@ -12,6 +12,24 @@ from uuid import uuid4
 ELEMENT = "element-6066-11e4-a52e-4f735466cecf"
 
 
+def enter_demo(browser, token):
+    _, _, js, button = browser
+    wait_for(lambda: js("""const select = document.querySelector('.login select');
+        if (!select || select.disabled || ![...select.options].some(option=>option.value===arguments[0])) return false;
+        select.value=arguments[0];
+        select.dispatchEvent(new Event('change', {bubbles:true}));
+        return true;""", token), "Perfil de demonstração indisponível.")
+    if js("return window.self!==window.top"):
+        js("document.querySelector('.login button[type=submit]').focus()")
+        keyboard = Keyboard(browser)
+        keyboard.press(keyboard.ENTER)
+    else:
+        button("Entrar na demonstração")
+    wait_for(lambda: js("""return document.querySelector('.v8-context select')?.value===arguments[0] &&
+        [...document.querySelectorAll('button')].some(b=>b.textContent==='Atualizar acesso' && !b.disabled)""", token),
+        "A área do perfil não abriu.")
+
+
 def wait_for(probe, message, timeout=35):
     end = time.monotonic() + timeout
     while time.monotonic() < end:
