@@ -1,0 +1,18 @@
+=== RUN   TestBrowserInstallation
+Firefox iniciando sessão local.
+Firefox · Entrar com minha conta
+Firefox · Consultar Jornada
+Firefox · Iniciar Jornada deste ciclo
+Firefox · Iniciar teste do questionário
+Firefox · Abrir coleta oficial
+Link e QR na emissão [True, True]
+Link depois de recarregar False
+Comandos ['Suspender coleta', 'Substituir convite coletivo', 'Gerar convite setorial', 'Revogar convites', 'Prorrogar prazo', 'Encerrar coleta']
+Firefox · Encerrar coleta
+Menus ['Painel da empresa', 'Jornada de gestão', 'Preparar novo ciclo', 'Gerenciar coleta', 'Instrumento', 'Resultados e matriz de riscos', 'Adesão à coleta', 'Medidas e execuções do plano', 'Gestão contínua', 'Documentos do ciclo', 'Inventário · Levantamento preliminar', 'Histórico do ciclo', 'Estrutura e população da empresa', 'Pedidos de novo ciclo', 'Contatos da empresa', 'Convidar pessoas para a empresa', 'Logomarca nos relatórios', 'Transferência da empresa', 'Situação contratual da empresa', 'Consultar empresas', 'Trilha de auditoria', 'Meus avisos', 'Acessos ativos', 'Metodologia']
+Painel False
+Avaliação True
+Firefox · Sair deste dispositivo
+--- PASS: TestBrowserInstallation (24.58s)
+PASS
+ok  	github.com/clistenes/rumo-insights-api/cmd/api	24.593s

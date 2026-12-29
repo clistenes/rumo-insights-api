@@ -1,0 +1,34 @@
+=== RUN   TestClassBoundaries
+--- PASS: TestClassBoundaries (0.00s)
+=== RUN   TestMatrixBoundariesAndProducts
+--- PASS: TestMatrixBoundariesAndProducts (0.00s)
+=== RUN   TestFourCompositeHazards
+--- PASS: TestFourCompositeHazards (0.00s)
+=== RUN   TestIncompleteDimensionAndInverse
+--- PASS: TestIncompleteDimensionAndInverse (0.00s)
+=== RUN   TestSecondarySuppression
+--- PASS: TestSecondarySuppression (0.00s)
+=== RUN   TestCanceledRequestIsNotADatabaseFailure
+2026/12/29 14:57:39 database operation failed (context.deadlineExceededError)
+2026/12/29 14:57:39 database operation failed (*errors.errorString)
+--- PASS: TestCanceledRequestIsNotADatabaseFailure (0.00s)
+=== RUN   TestDemoRoutesExcluded
+=== RUN   TestDemoRoutesExcluded//v1/organizations
+=== RUN   TestDemoRoutesExcluded//v1/survey
+=== RUN   TestDemoRoutesExcluded//v1/survey/submissions
+--- PASS: TestDemoRoutesExcluded (0.00s)
+    --- PASS: TestDemoRoutesExcluded//v1/organizations (0.00s)
+    --- PASS: TestDemoRoutesExcluded//v1/survey (0.00s)
+    --- PASS: TestDemoRoutesExcluded//v1/survey/submissions (0.00s)
+=== RUN   TestScoringEligibilityUsesDisplayedPosition
+=== RUN   TestScoringEligibilityUsesDisplayedPosition/sempre_primeira
+=== RUN   TestScoringEligibilityUsesDisplayedPosition/sempre_intermediária
+=== RUN   TestScoringEligibilityUsesDisplayedPosition/sempre_última_em_escalas_diferentes
+=== RUN   TestScoringEligibilityUsesDisplayedPosition/39_de_40
+--- PASS: TestScoringEligibilityUsesDisplayedPosition (0.00s)
+    --- PASS: TestScoringEligibilityUsesDisplayedPosition/sempre_primeira (0.00s)
+    --- PASS: TestScoringEligibilityUsesDisplayedPosition/sempre_intermediária (0.00s)
+    --- PASS: TestScoringEligibilityUsesDisplayedPosition/sempre_última_em_escalas_diferentes (0.00s)
+    --- PASS: TestScoringEligibilityUsesDisplayedPosition/39_de_40 (0.00s)
+PASS
+ok  	github.com/clistenes/rumo-insights-api/cmd/api	0.016s

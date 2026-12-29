@@ -1,0 +1,490 @@
+{
+ "Marina Costa · RH · administradora da conta · Indústria Exemplo": {
+  "v8dashboard": [
+   "Painel executivo",
+   1743
+  ],
+  "v7journey": [
+   "Jornada de gestão",
+   4323
+  ],
+  "ciclo": [
+   "Ciclo e links",
+   2267
+  ],
+  "resultados": [
+   "Adesão à coleta",
+   706
+  ],
+  "escuta": [
+   "Escuta qualitativa",
+   674
+  ],
+  "instrumento": [
+   "Instrumento",
+   6678
+  ],
+  "inventario": [
+   "Inventário de riscos",
+   20831
+  ],
+  "plano": [
+   "Plano de ação",
+   4510
+  ],
+  "v7monitor": [
+   "Monitoramento e eficácia",
+   2210
+  ],
+  "v8comparar": [
+   "Evolução e comparativos",
+   593
+  ],
+  "v8pulso": [
+   "Pesquisas pulso",
+   281
+  ],
+  "v8library": [
+   "Biblioteca de medidas",
+   634
+  ],
+  "fiscal": [
+   "Documentos NR-1",
+   5856
+  ],
+  "relatorio": [
+   "Resumo executivo e relatório técnico",
+   4522
+  ],
+  "evidencias": [
+   "Evidências e atas",
+   1271
+  ],
+  "empresa": [
+   "Empresa e campos",
+   3785
+  ],
+  "acessos": [
+   "Usuários e permissões",
+   1628
+  ],
+  "autorizacoes": [
+   "Autorizações à Rumo",
+   716
+  ],
+  "notif": [
+   "Notificações",
+   2776
+  ],
+  "auditoria": [
+   "Trilha de auditoria",
+   7969
+  ],
+  "metodo": [
+   "Metodologia",
+   3486
+  ],
+  "v7help": [
+   "Central de ajuda",
+   868
+  ]
+ },
+ "Paulo Reis · SST · Indústria Exemplo": {
+  "v8dashboard": [
+   "Painel executivo",
+   1716
+  ],
+  "v7journey": [
+   "Jornada de gestão",
+   4229
+  ],
+  "ciclo": [
+   "Ciclo e links",
+   1274
+  ],
+  "resultados": [
+   "Adesão à coleta",
+   679
+  ],
+  "escuta": [
+   "Escuta qualitativa",
+   647
+  ],
+  "instrumento": [
+   "Instrumento",
+   6651
+  ],
+  "inventario": [
+   "Inventário de riscos",
+   20804
+  ],
+  "plano": [
+   "Plano de ação",
+   4404
+  ],
+  "v7monitor": [
+   "Monitoramento e eficácia",
+   2183
+  ],
+  "v8comparar": [
+   "Evolução e comparativos",
+   566
+  ],
+  "v8pulso": [
+   "Pesquisas pulso",
+   254
+  ],
+  "v8library": [
+   "Biblioteca de medidas",
+   607
+  ],
+  "fiscal": [
+   "Documentos NR-1",
+   5829
+  ],
+  "relatorio": [
+   "Resumo executivo e relatório técnico",
+   4495
+  ],
+  "evidencias": [
+   "Evidências e atas",
+   1244
+  ],
+  "empresa": [
+   "Empresa e campos",
+   3567
+  ],
+  "metodo": [
+   "Metodologia",
+   3459
+  ],
+  "v7help": [
+   "Central de ajuda",
+   841
+  ]
+ },
+ "Juliana Melo · Qualidade de vida · Indústria Exemplo": {
+  "v8dashboard": [
+   "Painel executivo",
+   1618
+  ],
+  "v7journey": [
+   "Jornada de gestão",
+   4262
+  ],
+  "resultados": [
+   "Adesão à coleta",
+   695
+  ],
+  "escuta": [
+   "Escuta qualitativa",
+   663
+  ],
+  "instrumento": [
+   "Instrumento",
+   6667
+  ],
+  "inventario": [
+   "Inventário de riscos",
+   20820
+  ],
+  "plano": [
+   "Plano de ação",
+   4420
+  ],
+  "v7monitor": [
+   "Monitoramento e eficácia",
+   2199
+  ],
+  "v8comparar": [
+   "Evolução e comparativos",
+   582
+  ],
+  "v8pulso": [
+   "Pesquisas pulso",
+   270
+  ],
+  "v8library": [
+   "Biblioteca de medidas",
+   623
+  ],
+  "relatorio": [
+   "Resumo executivo e relatório técnico",
+   4511
+  ],
+  "evidencias": [
+   "Evidências e atas",
+   1260
+  ],
+  "metodo": [
+   "Metodologia",
+   3475
+  ],
+  "v7help": [
+   "Central de ajuda",
+   857
+  ]
+ },
+ "Carlos Lima · Gestor (só plano de ação) · Indústria Exemplo": {
+  "v8dashboard": [
+   "Painel executivo",
+   704
+  ],
+  "v7journey": [
+   "Jornada de gestão",
+   4235
+  ],
+  "instrumento": [
+   "Instrumento",
+   6640
+  ],
+  "plano": [
+   "Plano de ação",
+   4393
+  ],
+  "v7monitor": [
+   "Monitoramento e eficácia",
+   2172
+  ],
+  "v8pulso": [
+   "Pesquisas pulso",
+   243
+  ],
+  "v8library": [
+   "Biblioteca de medidas",
+   596
+  ],
+  "evidencias": [
+   "Evidências e atas",
+   1232
+  ],
+  "metodo": [
+   "Metodologia",
+   3448
+  ],
+  "v7help": [
+   "Central de ajuda",
+   751
+  ]
+ },
+ "Rafael Dias · RH · acompanhamento · Rota Sul": {
+  "v8dashboard": [
+   "Painel executivo",
+   685
+  ],
+  "ciclo": [
+   "Ciclo e links",
+   1344
+  ],
+  "resultados": [
+   "Adesão à coleta",
+   734
+  ],
+  "escuta": [
+   "Escuta qualitativa",
+   275
+  ],
+  "instrumento": [
+   "Instrumento",
+   6663
+  ],
+  "v8comparar": [
+   "Evolução e comparativos",
+   555
+  ],
+  "relatorio": [
+   "Relatórios da avaliação",
+   280
+  ],
+  "metodo": [
+   "Metodologia",
+   3517
+  ],
+  "v7help": [
+   "Central de ajuda",
+   782
+  ]
+ },
+ "Coordenação do curso · RH · administradora da conta · Turma NR-1 (simulado)": {
+  "v8dashboard": [
+   "Painel executivo",
+   1802
+  ],
+  "v7journey": [
+   "Jornada de gestão",
+   4344
+  ],
+  "ciclo": [
+   "Ciclo e links",
+   2282
+  ],
+  "resultados": [
+   "Adesão à coleta",
+   902
+  ],
+  "escuta": [
+   "Escuta qualitativa",
+   12876
+  ],
+  "instrumento": [
+   "Instrumento",
+   6690
+  ],
+  "inventario": [
+   "Inventário de riscos",
+   46713
+  ],
+  "plano": [
+   "Plano de ação",
+   6245
+  ],
+  "v7monitor": [
+   "Monitoramento e eficácia",
+   5309
+  ],
+  "v8comparar": [
+   "Evolução e comparativos",
+   613
+  ],
+  "v8pulso": [
+   "Pesquisas pulso",
+   293
+  ],
+  "v8library": [
+   "Biblioteca de medidas",
+   646
+  ],
+  "fiscal": [
+   "Documentos NR-1",
+   7961
+  ],
+  "relatorio": [
+   "Resumo executivo e relatório técnico",
+   7253
+  ],
+  "evidencias": [
+   "Evidências e atas",
+   1347
+  ],
+  "empresa": [
+   "Empresa e campos",
+   4301
+  ],
+  "acessos": [
+   "Usuários e permissões",
+   1328
+  ],
+  "autorizacoes": [
+   "Autorizações à Rumo",
+   734
+  ],
+  "notif": [
+   "Notificações",
+   2414
+  ],
+  "auditoria": [
+   "Trilha de auditoria",
+   8184
+  ],
+  "metodo": [
+   "Metodologia",
+   3498
+  ],
+  "v7help": [
+   "Central de ajuda",
+   880
+  ]
+ },
+ "Participante da turma · SST · Turma NR-1 (simulado)": {
+  "v8dashboard": [
+   "Painel executivo",
+   1778
+  ],
+  "v7journey": [
+   "Jornada de gestão",
+   4253
+  ],
+  "ciclo": [
+   "Ciclo e links",
+   1287
+  ],
+  "resultados": [
+   "Adesão à coleta",
+   878
+  ],
+  "escuta": [
+   "Escuta qualitativa",
+   12852
+  ],
+  "instrumento": [
+   "Instrumento",
+   6666
+  ],
+  "inventario": [
+   "Inventário de riscos",
+   46689
+  ],
+  "plano": [
+   "Plano de ação",
+   6142
+  ],
+  "v7monitor": [
+   "Monitoramento e eficácia",
+   5285
+  ],
+  "v8comparar": [
+   "Evolução e comparativos",
+   589
+  ],
+  "v8pulso": [
+   "Pesquisas pulso",
+   269
+  ],
+  "v8library": [
+   "Biblioteca de medidas",
+   622
+  ],
+  "fiscal": [
+   "Documentos NR-1",
+   7937
+  ],
+  "relatorio": [
+   "Resumo executivo e relatório técnico",
+   7229
+  ],
+  "evidencias": [
+   "Evidências e atas",
+   1323
+  ],
+  "empresa": [
+   "Empresa e campos",
+   4065
+  ],
+  "metodo": [
+   "Metodologia",
+   3474
+  ],
+  "v7help": [
+   "Central de ajuda",
+   856
+  ]
+ },
+ "Rosalina Moura · Administradora da plataforma": {
+  "home": [
+   "Empresas na plataforma",
+   2156
+  ]
+ },
+ "Beatriz Alves · Consultora": {
+  "home": [
+   "Empresas na plataforma",
+   1022
+  ]
+ },
+ "Lucas Prado · Suporte (sem dados de avaliação)": {
+  "home": [
+   "Empresas na plataforma",
+   1350
+  ]
+ }
+}

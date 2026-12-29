@@ -1,0 +1,22 @@
+v8dashboard Painel executivo
+v7journey Jornada de gestão
+ciclo Ciclo e links
+resultados Adesão à coleta
+escuta Escuta qualitativa
+instrumento Instrumento
+inventario Inventário de riscos
+plano Plano de ação
+v7monitor Monitoramento e eficácia
+v8comparar Evolução e comparativos
+v8pulso Pesquisas pulso
+v8library Biblioteca de medidas
+fiscal Documentos NR-1
+relatorio Resumo executivo e relatório técnico
+evidencias Evidências e atas
+empresa Empresa e campos
+acessos Usuários e permissões
+autorizacoes Autorizações à Rumo
+notif Notificações
+auditoria Trilha de auditoria
+metodo Metodologia
+v7help Central de ajuda

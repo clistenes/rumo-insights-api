@@ -1,0 +1,14 @@
+✔ identifica homônimos mesmo com os primeiros oito caracteres iguais (4.572302ms)
+✔ busca por código e situação também encontra ciclos fora da primeira página (23.575385ms)
+✔ o histórico mantém a referência de origem mesmo com outro código local (3.193596ms)
+✔ atas de mesmo nome indicam as atividades e distinguem arquivos da mesma atividade (1.027763ms)
+✔ documentos não apresentam os códigos de fontes como atividades da Jornada (0.274182ms)
+✔ cada comprovante usa a abrangência da medida, execução e revisão exportadas (0.390149ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 316.469769

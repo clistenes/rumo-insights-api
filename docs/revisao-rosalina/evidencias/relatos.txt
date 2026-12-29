@@ -1,0 +1,50 @@
+=== RUN   TestRevisaoRelatos
+=== RUN   TestRevisaoRelatos/R1_n0
+=== RUN   TestRevisaoRelatos/R1_n4
+=== RUN   TestRevisaoRelatos/R1_n5
+=== RUN   TestRevisaoRelatos/R2_D20_4_6
+=== RUN   TestRevisaoRelatos/R2_D20_6_4
+=== RUN   TestRevisaoRelatos/R2_D20_5_5
+=== RUN   TestRevisaoRelatos/R3_R4_D20_5_3
+=== RUN   TestRevisaoRelatos/R3_R4_D20_5_5
+=== RUN   TestRevisaoRelatos/R2_D21_4_6
+=== RUN   TestRevisaoRelatos/R2_D21_6_4
+=== RUN   TestRevisaoRelatos/R2_D21_5_5
+=== RUN   TestRevisaoRelatos/R3_R4_D21_5_3
+=== RUN   TestRevisaoRelatos/R3_R4_D21_5_5
+=== RUN   TestRevisaoRelatos/R2_D22_4_6
+=== RUN   TestRevisaoRelatos/R2_D22_6_4
+=== RUN   TestRevisaoRelatos/R2_D22_5_5
+=== RUN   TestRevisaoRelatos/R3_R4_D22_5_3
+=== RUN   TestRevisaoRelatos/R3_R4_D22_5_5
+=== RUN   TestRevisaoRelatos/R2_D23_4_6
+=== RUN   TestRevisaoRelatos/R2_D23_6_4
+=== RUN   TestRevisaoRelatos/R2_D23_5_5
+=== RUN   TestRevisaoRelatos/R3_R4_D23_5_3
+=== RUN   TestRevisaoRelatos/R3_R4_D23_5_5
+--- PASS: TestRevisaoRelatos (0.04s)
+    --- PASS: TestRevisaoRelatos/R1_n0 (0.00s)
+    --- PASS: TestRevisaoRelatos/R1_n4 (0.00s)
+    --- PASS: TestRevisaoRelatos/R1_n5 (0.00s)
+    --- PASS: TestRevisaoRelatos/R2_D20_4_6 (0.00s)
+    --- PASS: TestRevisaoRelatos/R2_D20_6_4 (0.00s)
+    --- PASS: TestRevisaoRelatos/R2_D20_5_5 (0.00s)
+    --- PASS: TestRevisaoRelatos/R3_R4_D20_5_3 (0.00s)
+    --- PASS: TestRevisaoRelatos/R3_R4_D20_5_5 (0.00s)
+    --- PASS: TestRevisaoRelatos/R2_D21_4_6 (0.00s)
+    --- PASS: TestRevisaoRelatos/R2_D21_6_4 (0.00s)
+    --- PASS: TestRevisaoRelatos/R2_D21_5_5 (0.00s)
+    --- PASS: TestRevisaoRelatos/R3_R4_D21_5_3 (0.00s)
+    --- PASS: TestRevisaoRelatos/R3_R4_D21_5_5 (0.00s)
+    --- PASS: TestRevisaoRelatos/R2_D22_4_6 (0.00s)
+    --- PASS: TestRevisaoRelatos/R2_D22_6_4 (0.00s)
+    --- PASS: TestRevisaoRelatos/R2_D22_5_5 (0.00s)
+    --- PASS: TestRevisaoRelatos/R3_R4_D22_5_3 (0.00s)
+    --- PASS: TestRevisaoRelatos/R3_R4_D22_5_5 (0.00s)
+    --- PASS: TestRevisaoRelatos/R2_D23_4_6 (0.00s)
+    --- PASS: TestRevisaoRelatos/R2_D23_6_4 (0.00s)
+    --- PASS: TestRevisaoRelatos/R2_D23_5_5 (0.00s)
+    --- PASS: TestRevisaoRelatos/R3_R4_D23_5_3 (0.00s)
+    --- PASS: TestRevisaoRelatos/R3_R4_D23_5_5 (0.00s)
+PASS
+ok  	github.com/clistenes/rumo-insights-api/cmd/api	0.072s

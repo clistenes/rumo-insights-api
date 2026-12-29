@@ -1,0 +1,47 @@
+Nas últimas dez linhas de cada amostra, as colunas numéricas contam ocorrências de Colegas, Subordinados e da mensagem completa de proteção no arquivo. Não são contagens de respondentes.
+
+Amostra 5/3
+inventory.docx 2625 bytes XML OK 0 slides
+inventory.xlsx 5032 bytes XML OK 0 slides
+executive_report.docx 47023 bytes XML OK 0 slides
+executive_report.pdf ['Pages:           2', 'Page size:       595 x 842 pts (A4)']
+technical_report.docx 49083 bytes XML OK 0 slides
+technical_report.pdf ['Pages:           6', 'Page size:       595 x 842 pts (A4)']
+feedback.docx 2092 bytes XML OK 0 slides
+feedback.pptx 22591 bytes XML OK 15 slides
+feedback.pdf ['Pages:           2', 'Page size:       595 x 842 pts (A4)']
+executive_report.docx 0 0 8
+executive_report.pdf.txt 0 0 8
+feedback.docx 0 0 8
+feedback.pdf.txt 0 0 8
+feedback.pptx 0 0 7
+feedback.txt 0 0 8
+inventory.docx 0 0 8
+inventory.xlsx 0 0 8
+technical_report.docx 0 0 16
+technical_report.pdf.txt 0 0 16
+
+Slide 11
+Encaminhamentos coletivos Empresa toda · D20 · sob apuração · Detalhamento da origem protegido por confidencialidade Empresa toda · D21 · sob apuração · Detalhamento da origem protegido por confidencialidade Empresa toda · D22 · sob apuração · Detalhamento da origem protegido por confidencialidade Empresa toda · D23 · sob apuração · Detalhamento da origem Rumo Insights · 11
+Slide 12
+Encaminhamentos coletivos protegido por confidencialidade Setor de preparação · D20 · sob apuração · Detalhamento da origem protegido por confidencialidade Setor de preparação · D21 · sob apuração · Detalhamento da origem protegido por confidencialidade Setor de preparação · D22 · sob apuração · Detalhamento da origem protegido por confidencialidade Rumo Insights · 12
+Amostra 5/5
+inventory.docx 2619 bytes XML OK 0 slides
+inventory.xlsx 5016 bytes XML OK 0 slides
+executive_report.docx 47015 bytes XML OK 0 slides
+executive_report.pdf ['Pages:           2', 'Page size:       595 x 842 pts (A4)']
+technical_report.docx 49076 bytes XML OK 0 slides
+technical_report.pdf ['Pages:           6', 'Page size:       595 x 842 pts (A4)']
+feedback.docx 2077 bytes XML OK 0 slides
+feedback.pptx 22545 bytes XML OK 15 slides
+feedback.pdf ['Pages:           2', 'Page size:       595 x 842 pts (A4)']
+executive_report.docx 8 8 0
+executive_report.pdf.txt 8 8 0
+feedback.docx 8 8 0
+feedback.pdf.txt 8 8 0
+feedback.pptx 8 8 0
+feedback.txt 8 8 0
+inventory.docx 8 8 0
+inventory.xlsx 8 8 0
+technical_report.docx 16 16 0
+technical_report.pdf.txt 16 16 0

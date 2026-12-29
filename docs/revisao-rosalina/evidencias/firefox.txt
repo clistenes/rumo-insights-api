@@ -1,0 +1,47 @@
+=== RUN   TestBrowserInstallation
+Firefox iniciando sessão local.
+Firefox · Entrar com minha conta
+Firefox · Consultar Jornada
+Firefox · Iniciar Jornada deste ciclo
+Firefox · Abrir levantamento preliminar
+Firefox · Registrar observação
+Firefox · Salvar levantamento
+Firefox · Voltar à atividade da Jornada
+Firefox · Editar andamento ou retomar rascunho
+Firefox · Guardar rascunho e fechar
+Firefox · Editar andamento ou retomar rascunho
+Firefox · Salvar andamento
+Firefox · Anexar evidência
+Firefox · Editar andamento ou retomar rascunho
+Firefox · ata em duas atividades, cancelamento com edição preservada, retorno pelo teclado e bytes do original conferidos.
+Firefox · Iniciar teste do questionário
+Firefox · Abrir coleta oficial
+Firefox · Iniciar questionário
+Firefox · Iniciar questionário
+Firefox iniciando sessão local.
+Firefox · Iniciar questionário
+Firefox · Encerrar coleta
+Firefox · Liberar · Matriz e inventário
+Firefox · Abrir matriz de risco liberada
+Firefox · filtros do inventário, medida e download da evidência do ciclo conferidos pelo teclado.
+Firefox · vencimento do convite no painel, foco e e-mail em edição conferidos.
+Firefox · prévia documental, retorno pelo teclado e retirada da seleção conferidos.
+Firefox · cadastro do contato da empresa pelo teclado conferido.
+Firefox · convite da equipe do plano criado e revogado pelo teclado.
+Firefox · ZIP da empresa, ata da Jornada e prévia do ciclo já existente conferidos.
+Firefox · Abrir matriz de risco liberada
+Firefox · matriz e dez execuções abertas em área de conteúdo de 390 px.
+Firefox · matriz e dez execuções abertas em área de conteúdo de 1200 px.
+Firefox · Sair deste dispositivo
+Firefox · Entrar com minha conta
+Firefox · Escolher outra atividade
+Firefox · Escolher outro ciclo
+Firefox · Escolher outra empresa
+Firefox · Sair deste dispositivo
+Firefox · Receber código por e-mail
+Firefox · Sair da consulta
+Firefox · convite individual e código por SMTP de teste, Plano somente para leitura, Voltar e Avançar conferidos.
+--- PASS: TestBrowserInstallation (172.44s)
+PASS
+ok  	github.com/clistenes/rumo-insights-api/cmd/api	172.469s
+Firefox, viewport de 500px: Jornada, rascunho, coleta oficial em dois perfis do Firefox, reinício para outra pessoa, matriz liberada e link de designação após novo login conferidos.
