@@ -55,6 +55,14 @@ O perfil com administração comercial apresenta outros 13 destinos. A tabela re
 | Controle de custos de IA | O uso dos modelos e o simulador de custo utilizam operações e tokens registrados na demonstração. |
 | Suporte | O perfil consulta o diretório no escopo autorizado. Não há cadastro de chamados equivalente ao do HTML. |
 
+## Firefox instalado em 29 de dezembro de 2026
+
+O [roteiro de navegação no Firefox](aceite-firefox-local.md) passou pelos 15 perfis da demonstração em 1.340 e 320 px. Com o histórico usado nesta rodada, o teste abriu 129 destinos em cada largura. O total inclui atalhos repetidos entre perfis e áreas exibidas após a escolha de um ciclo. A quantidade depende das permissões e dos dados.
+
+No Firefox 157, a comparação com o HTML de referência percorreu as 22 áreas da empresa. As cinco medidas de entrada e as 21 propriedades de estilo do painel verificadas em tela ampla coincidiram. Essa medição abrange o cartão de entrada, o logotipo, as fontes, as cores, a barra lateral, o título e os espaçamentos principais.
+
+Os atalhos de evidências e atas, pareceres, exportação do histórico e transferência agora indicam o recurso que abrem. A autorização temporária à Rumo ainda não tem tela e fluxo equivalentes. Os cadastros financeiro e de chamados continuam com as diferenças descritas acima. Pesquisa pulso continua sinalizada como prevista. A posição dos controles de demonstração, os agrupamentos de formulários e o conteúdo condicionado aos dados diferem do protótipo.
+
 ## Resultado da conferência local de 28 de dezembro de 2026
 
 **O layout não está aplicado integralmente em todas as telas.** A entrada, a identidade e a navegação compartilham elementos da V8.1.12. Na empresa, a aplicação ainda apresenta vários recursos como seções dentro do ciclo. A referência usa páginas independentes. Os atalhos da Administração Alfa incluem propostas e contratos, enquanto a escuta e as evidências aparecem no contexto dos dados. A quantidade de atalhos, isoladamente, não comprova a cobertura das áreas.

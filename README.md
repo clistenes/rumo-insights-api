@@ -35,6 +35,13 @@ O [relatório de conferência da V8.1.12](docs/aceite-layout-v8.md) registra o m
 python3 -B tests/layout_containers.py --saida /tmp/rumo-layout
 ```
 
+Para percorrer a instalação de desenvolvimento que já está em execução, use o Firefox e o geckodriver da máquina. O [roteiro de navegação](docs/aceite-firefox-local.md) usa um perfil temporário e a demonstração em `http://localhost:3000`.
+
+```sh
+python3 -B tests/navegador_sistema.py
+python3 -B tests/navegador_sistema.py --largura 320
+```
+
 ## Acompanhar e atualizar
 
 | Tarefa | Comando |

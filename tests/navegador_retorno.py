@@ -22,9 +22,11 @@ from retorno_isolado import PORT, ROOT, docker, isolated_installation, isolated_
 @contextmanager
 def frontend(api, port):
     front = f"http://localhost:{port}"
-    container = docker("compose", "-f", ROOT.parent / "app/compose.yml", "run", "--rm", "-d", "--no-deps",
-                       "-p", f"127.0.0.1:{port}:3000", "-e", "NEXT_PUBLIC_RUMO_DEMO=true",
-                       "-e", "NEXT_PUBLIC_API_BASE_URL=" + api, "frontend", text=True).strip()
+    # On the first run Compose may also write the build log to stdout.
+    container = "rumo-aceite-frontend-" + uuid4().hex
+    docker("compose", "-f", ROOT.parent / "app/compose.yml", "run", "--rm", "-d", "--no-deps",
+           "--name", container, "-p", f"127.0.0.1:{port}:3000", "-e", "NEXT_PUBLIC_RUMO_DEMO=true",
+           "-e", "NEXT_PUBLIC_API_BASE_URL=" + api, "frontend")
     try:
         def ready():
             try:
