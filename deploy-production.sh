@@ -4,20 +4,27 @@ cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 
 fail() { printf 'Erro: %s\n' "$*" >&2; exit 1; }
 usage() {
-  echo 'Uso: ./deploy-production.sh [--health-only]'
-  echo '  Sem opções, publica a API com login OIDC.'
-  echo '  --health-only inicia somente /healthz e /readyz para o primeiro teste da infraestrutura.'
+  echo 'Uso: ./build-production.sh [--bootstrap]'
+  echo '     ./deploy-production.sh [--bootstrap | --health-only]'
+  echo '  --bootstrap   prepara o cliente Auth0 e o primeiro administrador, uma vez, no Lightsail.'
+  echo '  --build-only  prepara a imagem sem substituir o container (usado pelo build-production.sh).'
+  echo '  --health-only publica apenas para verificação de infraestrutura.'
 }
 health_only=false
-case "$#" in
-  0) ;;
-  1) case "$1" in
-       --health-only) health_only=true ;;
-       -h|--help) usage; exit 0 ;;
-       *) usage >&2; exit 2 ;;
-     esac ;;
-  *) usage >&2; exit 2 ;;
-esac
+build_only=false
+bootstrap=false
+for arg in "$@"; do
+  case "$arg" in
+    --health-only) health_only=true ;;
+    --build-only) build_only=true ;;
+    --bootstrap) bootstrap=true ;;
+    -h|--help) usage; exit 0 ;;
+    *) usage >&2; exit 2 ;;
+  esac
+done
+if [[ $health_only = true && ( $bootstrap = true || $build_only = true ) ]]; then
+  fail 'Use --health-only separadamente.'
+fi
 
 exec 9<deploy-production.sh
 flock -n 9 || fail 'Já existe um deploy da API em andamento.'
@@ -34,14 +41,38 @@ secret() {
     fail "Defina $1 com caminho absoluto para um arquivo não vazio."
 }
 
-origin RUMO_FRONTEND_ORIGIN
-secret RUMO_API_DATABASE_URL_FILE
+if [[ $build_only = false || $bootstrap = true ]]; then
+  origin RUMO_FRONTEND_ORIGIN
+fi
+if [[ $build_only = false ]]; then
+  secret RUMO_API_DATABASE_URL_FILE
+fi
 compose=(docker compose --env-file /dev/null -p rumo-api-prod -f compose.prod.yml)
-if [[ $health_only = false ]]; then
+if [[ $bootstrap = true ]]; then
   origin RUMO_API_ORIGIN
-  [[ ${RUMO_OIDC_ISSUER:-} == https://* && -n ${RUMO_OIDC_CLIENT_ID:-} ]] ||
-    fail 'Configure RUMO_OIDC_ISSUER e RUMO_OIDC_CLIENT_ID.'
-  secret RUMO_OIDC_CLIENT_SECRET_FILE
+  : "${RUMO_AUTH0_DOMAIN:?Exporte o domínio do tenant de produção}"
+  export RUMO_AUTH0_DIR=${RUMO_AUTH0_DIR:-/etc/rumo/auth0}
+  # Reject a management token or generated secret inside the Docker context
+  # before even sending the context to a local or remote builder.
+  for path in "$RUMO_AUTH0_DIR" "${RUMO_AUTH0_TOKEN_FILE:-}"; do
+    [[ -n $path ]] || continue
+    location=$(realpath -m -- "$path")
+    [[ $path = /* && $location != "$PWD" && $location != "$PWD/"* ]] ||
+      fail 'Use caminhos absolutos fora do projeto para os arquivos do Auth0.'
+  done
+  [[ -z ${RUMO_OIDC_CLIENT_ID:-} && -z ${RUMO_OIDC_CLIENT_SECRET_FILE:-} &&
+     -z ${RUMO_OIDC_ISSUER:-} && -z ${RUMO_OIDC_MFA_ACR:-} ]] ||
+    fail 'Não misture --bootstrap com variáveis OIDC manuais ou de DEV.'
+  export RUMO_OIDC_ISSUER="https://$RUMO_AUTH0_DOMAIN/"
+  export RUMO_OIDC_CLIENT_SECRET_FILE="$RUMO_AUTH0_DIR/oidc-client-secret"
+fi
+if [[ $health_only = false && $build_only = false ]]; then
+  origin RUMO_API_ORIGIN
+  if [[ $bootstrap = false ]]; then
+    [[ ${RUMO_OIDC_ISSUER:-} == https://* && -n ${RUMO_OIDC_CLIENT_ID:-} ]] ||
+      fail 'Configure RUMO_OIDC_ISSUER e RUMO_OIDC_CLIENT_ID.'
+    secret RUMO_OIDC_CLIENT_SECRET_FILE
+  fi
   compose+=(-f compose.oidc.yml)
   if [[ -n ${RUMO_SMTP_ADDRESS:-}${RUMO_SMTP_FROM:-}${RUMO_SMTP_USER:-}${RUMO_SMTP_PASSWORD_FILE:-}${RUMO_SMTP_TLS:-} ]]; then
     secret RUMO_SMTP_PASSWORD_FILE
@@ -53,7 +84,7 @@ if [[ $health_only = false ]]; then
       fail 'A identidade de portabilidade deve ter 32 bytes binários.'
     compose+=(-f compose.portability.yml)
   fi
-else
+elif [[ $health_only = true ]]; then
   printf '%s\n' 'Atenção: modo de verificação, sem login ou rotas de negócio.' >&2
 fi
 
@@ -66,13 +97,29 @@ elif [[ ${RUMO_API_IMAGE##*/} != *:* || $RUMO_API_IMAGE = *:latest ]]; then
   fail 'Use uma versão explícita ou um digest para RUMO_API_IMAGE.'
 fi
 
-"${compose[@]}" config --quiet
-[[ $(docker network inspect -f '{{.Internal}}' "$RUMO_PROD_NETWORK" 2>/dev/null) = true ]] ||
-  fail 'Rede interna indisponível. Faça primeiro o deploy do banco e confira RUMO_PROD_NETWORK.'
+if [[ $build_only = false ]]; then
+  [[ $(docker network inspect -f '{{.Internal}}' "$RUMO_PROD_NETWORK" 2>/dev/null) = true ]] ||
+    fail 'Rede interna indisponível. Faça primeiro o deploy do banco e confira RUMO_PROD_NETWORK.'
+  if [[ $bootstrap = false ]]; then "${compose[@]}" config --quiet; fi
+fi
 if [[ $build = true ]]; then
   docker build --target production -t "$RUMO_API_IMAGE" .
 elif ! docker image inspect "$RUMO_API_IMAGE" >/dev/null 2>&1; then
   docker pull "$RUMO_API_IMAGE"
+fi
+
+# Run only on the host after a successful image build. Never pass management
+# credentials or the administrator's identity to Docker build or the API service.
+if [[ $bootstrap = true ]]; then
+  RUMO_OIDC_CLIENT_ID=$(python3 -B scripts/production_auth0.py)
+  export RUMO_OIDC_CLIENT_ID
+  secret RUMO_OIDC_CLIENT_SECRET_FILE
+  printf 'Cliente Auth0 preparado. Callback: %s/auth/callback\n' "$RUMO_API_ORIGIN"
+  if [[ $build_only = false ]]; then "${compose[@]}" config --quiet; fi
+fi
+if [[ $build_only = true ]]; then
+  printf 'Imagem pronta: %s. Nenhum container da API foi substituído.\n' "$RUMO_API_IMAGE"
+  exit 0
 fi
 
 # Compose mounts local secret files with their original permissions.

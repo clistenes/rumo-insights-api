@@ -2,7 +2,7 @@
 
 API Go em Docker para o ambiente de desenvolvimento. Os comandos abaixo partem da raiz de `api/`, com `bd/` e `app/` como diretórios irmãos. É preciso ter Docker com Compose ativo.
 
-[Desenvolvimento](#iniciar-o-banco-e-a-api) · [Configurar login em DEV](#login-individual-em-dev) · [Produção no Lightsail](#produção-no-lightsail)
+[Desenvolvimento](#iniciar-o-banco-e-a-api) · [Configurar login em DEV](#login-individual-em-dev) · [Produção no Lightsail](#produção-no-lightsail) · [Build com Auth0](#preparação-automática-com-auth0)
 
 ## Iniciar o banco e a API
 
@@ -185,7 +185,92 @@ api.exemplo.com {
 
 ### 2. Configurar o acesso individual
 
-Use dois subdomínios HTTPS do mesmo site, por exemplo `app.exemplo.com` no Amplify e `api.exemplo.com` no Lightsail, para o cookie `SameSite=Lax`. No provedor OpenID Connect, registre o cliente web com retorno em `https://api.exemplo.com/auth/callback`. Configure MFA para os perfis que a exigem e vincule a primeira conta ao emissor e ao identificador do usuário conforme o [guia de acesso individual](docs/acesso-individual.md). As migrações de produção não criam usuários fictícios.
+Escolha um dos dois caminhos. Use a [preparação automática](#preparação-automática-com-auth0) para uma instalação nova no Auth0 ou a [configuração manual](#configuração-manual-de-oidc) se o cliente já existe ou usa outro provedor. Use origens HTTPS do mesmo site, como `app.exemplo.com` e `api.exemplo.com`, para o cookie `SameSite=Lax`.
+
+#### Preparação automática com Auth0
+
+No host do Lightsail, a opção `--bootstrap` cria o cliente web da API, configura seu retorno, habilita a conexão de usuários e cadastra o primeiro administrador da Rumo no PostgreSQL. Execute como root, com Python 3.9 ou superior, e os repositórios `api/` e `bd/` atualizados em diretórios irmãos. O provisionamento ocorre no host depois de preparar a imagem. As credenciais administrativas ficam fora do Dockerfile e do Amplify.
+
+| Comando em `api/` | Resultado |
+| --- | --- |
+| `./build-production.sh` | Prepara somente a imagem. |
+| `./build-production.sh --bootstrap` | Prepara a imagem, o cliente Auth0 e o primeiro administrador, sem substituir a API em execução. **Grava no Auth0 e no BD de produção.** |
+| `./deploy-production.sh --bootstrap` | Faz a mesma preparação e publica o container da API. Pode ser o único comando do primeiro deploy. |
+| `./deploy-production.sh` | Preserva o fluxo com variáveis OIDC manuais. |
+
+**Pré-requisitos da primeira execução**
+
+1. Conclua o [deploy do banco e a criação da DSN](../bd/README.md#produção). A API precisa da migração `0067` e do assistente atualizado. O build não inicializa o volume nem executa migrações.
+2. No [Auth0](https://manage.auth0.com/), use um *tenant* de produção com uma conexão de banco de usuários do Auth0. Anote o domínio padrão do *tenant* e o ID da conexão (`con_...`). Revise as conexões habilitadas automaticamente para clientes novos. A automação só habilita a conexão indicada no novo cliente.
+3. Ative o [MFA](https://auth0.com/docs/secure/multi-factor-authentication/enable-mfa) com uma política que exija o segundo fator para os administradores. A API exige `mfa` em `amr` no ID token para o fluxo automático. A política global do *tenant* fica sob controle do operador.
+4. [Crie ou selecione a identidade](https://auth0.com/docs/manage-users/user-accounts/create-users) do titular na conexão escolhida. O titular precisa confirmar o endereço de e-mail. Copie o **User ID** completo (`auth0|...`). A automação [confere a identidade](https://auth0.com/docs/api/management/v2/users/get-users-by-id), incluindo e-mail verificado e conexão, e cria a organização Rumo Insights, a pessoa, a conta e a permissão `rumo_admin` da aplicação. A senha e o segundo fator permanecem no provedor.
+5. Obtenha um [token de curta duração da Management API](https://auth0.com/docs/secure/tokens/access-tokens/management-api-access-tokens/get-management-api-access-tokens-for-production) de uma aplicação administrativa Machine to Machine do mesmo *tenant*. Use a audiência `https://SEU_DOMINIO_AUTH0/api/v2/` e autorize `read:users`, `read:connections`, `read:clients`, `create:clients` e `update:connections`. O token permite [criar o cliente](https://auth0.com/docs/api/management/v2/clients/post-clients) e [habilitar a conexão para esse cliente](https://auth0.com/docs/api/management/v2/connections/patch-clients). Use o token de acesso da Management API, mantendo o segredo da aplicação Machine to Machine no provedor de segredos.
+
+**Configuração persistente**
+
+Em um terminal de produção separado de DEV, salve as linhas seguintes em `/etc/rumo/api.env`, com proprietário root e modo `0600`. Substitua os três domínios. O domínio Auth0 é o padrão do *tenant*, sem protocolo e sem barra final. Para usar um domínio personalizado de identidade, siga a opção manual. Mantenha as variáveis `RUMO_OIDC_*` manuais fora deste fluxo.
+
+```bash
+export RUMO_API_DATABASE_URL_FILE=/etc/rumo/api-database-url
+export RUMO_FRONTEND_ORIGIN=https://app.exemplo.com
+export RUMO_API_ORIGIN=https://api.exemplo.com
+export RUMO_AUTH0_DOMAIN=seu-tenant.us.auth0.com
+```
+
+**Primeira execução**
+
+A partir de `api/`, ajuste a conexão e os dados do titular. Mantenha as aspas no `sub` por causa do caractere `|`. O exemplo lê o token com a digitação oculta e remove o arquivo temporário ao sair. Em automação, injete `RUMO_AUTH0_TOKEN_FILE` como caminho absoluto de um arquivo exclusivo do root em diretório protegido fora dos repositórios.
+
+```bash
+source /etc/rumo/api.env
+(
+  set -eu
+  umask 077
+  export RUMO_POSTGRES_PASSWORD_FILE=/etc/rumo/postgres-password
+  export RUMO_AUTH0_CONNECTION_ID='con_SUBSTITUA'
+  export RUMO_FIRST_ADMIN_NAME='Nome do titular'
+  export RUMO_FIRST_ADMIN_EMAIL='titular@exemplo.com'
+  export RUMO_FIRST_ADMIN_SUB='auth0|SUBSTITUA'
+  RUMO_AUTH0_TOKEN_FILE=$(mktemp /run/rumo-auth0.XXXXXXXX)
+  export RUMO_AUTH0_TOKEN_FILE
+  trap 'rm -f -- "$RUMO_AUTH0_TOKEN_FILE"' EXIT
+  read -rsp 'Access token da Management API: ' token
+  printf '\n'
+  printf '%s' "$token" > "$RUMO_AUTH0_TOKEN_FILE"
+  unset token
+  ./build-production.sh --bootstrap
+)
+```
+
+Antes de publicar, confirme o sucesso do bloco. Se quiser fazer tudo em uma execução, substitua o último comando do bloco por `./deploy-production.sh --bootstrap`. Para publicar após o build ou fazer atualizações posteriores, execute
+
+```bash
+source /etc/rumo/api.env
+./deploy-production.sh --bootstrap
+```
+
+O cliente usa o fluxo Authorization Code, assinatura RS256 e callback `$RUMO_API_ORIGIN/auth/callback`. Confira a saúde e a sessão conforme a [validação da publicação](#4-publicar-e-validar) e use **Entrar com minha conta** no frontend. Após autenticar com MFA, confirme **Administração Rumo**. Para criar a empresa da Rosalina, execute separadamente
+
+```bash
+source /etc/rumo/api.env
+export RUMO_OIDC_ISSUER="https://$RUMO_AUTH0_DOMAIN/"
+export RUMO_POSTGRES_PASSWORD_FILE=/etc/rumo/postgres-password
+../bd/create-first-admin.sh --production --company
+```
+
+Use um novo terminal para o próximo deploy com `--bootstrap`, sem o emissor manual do comando acima.
+
+**Reexecução e recuperação**
+
+- Guarde uma cópia protegida de `/etc/rumo/auth0/` junto da configuração da instalação. A pasta tem modo `0700` e contém metadados do cliente (`client.json`), o segredo (`oidc-client-secret`, UID 65532 e modo `0400`) e o marcador `complete`. Restaure esses arquivos junto do banco correspondente ao migrar de host.
+- Após a conclusão, repita `--bootstrap` sem o token, os dados do administrador e a senha administrativa do banco. O script reutiliza a configuração gravada. Não renova o segredo, não altera a identidade e não restaura acessos revogados. Para trocar domínios ou usar outro cliente, revise o cadastro no provedor e passe à configuração manual.
+- Se falhar após salvar o cliente, corrija a causa e repita o primeiro bloco com as mesmas informações e um token válido. A preparação retoma a habilitação da conexão e a concessão. O banco aceita a repetição para a mesma identidade ativa, sem duplicar registros ou permissões.
+- Se houver um cliente de mesmo nome ou callback, arquivos incompletos ou resposta incerta durante a criação, a execução para. Confira o painel do Auth0 antes de repetir. Se o cliente já foi criado, restaure a cópia dos arquivos ou configure-o manualmente. Remova o marcador `creating` apenas se confirmou que a solicitação falhou sem criar o cliente e que nenhum outro processo está preparando a instalação.
+- Confira os testes sem credenciais reais com `python3 -B tests/production_auth0.py` e `python3 -B ../bd/tests/first_admin.py`. O primeiro simula a API do Auth0 e o segundo usa bancos descartáveis.
+
+#### Configuração manual de OIDC
+
+No provedor OpenID Connect, registre o cliente web com retorno em `https://api.exemplo.com/auth/callback`. Configure MFA para os perfis que a exigem e vincule a primeira conta ao emissor e ao identificador do usuário conforme o [guia de acesso individual](docs/acesso-individual.md). As migrações de produção não criam usuários fictícios.
 
 Os [segredos do Compose](https://docs.docker.com/compose/how-tos/use-secrets/) são arquivos no host. Mantenha-os fora do Git em `/etc/rumo` com diretório protegido. O processo da imagem usa UID e GID 65532. A DSN preparada pelo BD já usa o login de serviço e o host interno `postgres:5432`. Para copiar o segredo fornecido pelo provedor, ajuste o caminho de origem e execute
 
@@ -207,7 +292,7 @@ export RUMO_OIDC_CLIENT_SECRET_FILE=/etc/rumo/oidc-client-secret
 
 As origens da API e do frontend são exatas, sem caminho ou barra final. O emissor deve coincidir com o valor do provedor. Se necessário, configure `RUMO_OIDC_MFA_ACR` e `RUMO_PRIVATE_MEDIA_HOST` segundo o guia de acesso.
 
-### Primeiro acesso no Lightsail
+#### Primeiro acesso com configuração manual
 
 Após aplicar as migrações e definir as variáveis do provedor, execute em um terminal administrativo no Lightsail, a partir de `api/`
 
@@ -237,8 +322,9 @@ export RUMO_PORTABILITY_SIGNING_KEY_FILE=/etc/rumo/portability-seed
 
 ### 4. Publicar e validar
 
+Na configuração manual, publique com `./deploy-production.sh`. Para o cliente automático, publique com `./deploy-production.sh --bootstrap`. Depois execute as verificações.
+
 ```bash
-./deploy-production.sh
 docker ps --filter label=com.docker.compose.project=rumo-api-prod
 docker logs --tail 100 rumo-api-prod-api-1
 curl -i "http://127.0.0.1:${RUMO_API_PORT:-8080}/readyz"
@@ -254,7 +340,7 @@ Para validar infraestrutura antes de ter um provedor, exporte somente `RUMO_API_
 
 ### Atualização e retorno
 
-Faça backup e aplique as migrações do BD antes de publicar a API dependente. Com o checkout atualizado e as variáveis exportadas, execute novamente `./deploy-production.sh`. Para usar uma imagem pronta do mesmo Dockerfile, exporte `RUMO_API_IMAGE` com uma tag versionada ou digest. O script usa a imagem local ou faz o download se ausente. Use `unset RUMO_API_IMAGE` para voltar à compilação local.
+Faça backup e aplique as migrações do BD antes de publicar a API dependente. Com o checkout atualizado e as variáveis exportadas, repita o comando de publicação escolhido, incluindo `--bootstrap` no modo automático. Para usar uma imagem pronta do mesmo Dockerfile, exporte `RUMO_API_IMAGE` com uma tag versionada ou digest. O script usa a imagem local ou faz o download se ausente. Use `unset RUMO_API_IMAGE` para voltar à compilação local.
 
 Para retornar à versão anterior, use a imagem anterior registrada na saída do deploy, desde que seja compatível com as migrações aplicadas. O deploy da API preserva o container e o volume do PostgreSQL. Em caso de falha, confira os logs e a compatibilidade das versões antes de repetir.
 
