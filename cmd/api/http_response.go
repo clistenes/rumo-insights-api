@@ -1,14 +1,16 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
+	"log"
+	"net/http"
+
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
-	"log"
-	"net/http"
 )
 
 func readJSON(w http.ResponseWriter, r *http.Request, target any) bool {
@@ -37,6 +39,11 @@ func cycleFailure(w http.ResponseWriter, err error) {
 func apiError(w http.ResponseWriter, err error) {
 	var dbError *pgconn.PgError
 	switch {
+	case errors.Is(err, context.Canceled):
+		// Browsers cancel in-flight requests when changing views. Record the
+		// conventional 499 for access logs without reporting a database error.
+		const clientClosedRequest = 499
+		http.Error(w, "Operação cancelada.", clientClosedRequest)
 	case errors.Is(err, errIndividualSession):
 		authFailure(w)
 	case errors.Is(err, pgx.ErrNoRows):
