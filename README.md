@@ -2,7 +2,7 @@
 
 API Go em Docker para o ambiente de desenvolvimento. Os comandos abaixo partem da raiz de `api/`, com `bd/` e `app/` como diretórios irmãos. É preciso ter Docker com Compose ativo.
 
-[Desenvolvimento](#iniciar-o-banco-e-a-api) · [Produção no Lightsail](#produção-no-lightsail)
+[Desenvolvimento](#iniciar-o-banco-e-a-api) · [Configurar login em DEV](#login-individual-em-dev) · [Produção no Lightsail](#produção-no-lightsail)
 
 ## Iniciar o banco e a API
 
@@ -31,16 +31,83 @@ curl -i http://localhost:8080/readyz
 
 ## Login individual em DEV
 
-A imagem de desenvolvimento inicia a API sem contas ou rotas de demonstração. O Compose básico permite conferir a saúde dos serviços. Para entrar, configure um provedor OpenID Connect com MFA e o [acesso individual](docs/acesso-individual.md). Use um cliente de desenvolvimento separado e registre o retorno exato `https://localhost:8443/auth/callback` no exemplo abaixo.
+**O login em DEV também exige um provedor OpenID Connect (OIDC).** A API valida a identidade e o MFA. O script `create-first-admin.sh` vincula essa identidade às permissões no banco local. O Compose básico da seção anterior permite verificar a saúde dos serviços antes de configurar o login. Para rodar apenas os [testes automatizados de acesso](#conferir-o-acesso-individual), o próprio teste fornece um provedor temporário.
 
-Configure um proxy HTTPS local com certificado confiável pelo navegador. Este exemplo usa o [HTTPS local do Caddy](https://caddyserver.com/docs/automatic-https#local-https) com [escuta restrita ao host](https://caddyserver.com/docs/caddyfile/directives/bind).
+Este roteiro usa **Auth0** como exemplo de provedor externo. O frontend, a API e o PostgreSQL rodam localmente. O login precisa de internet para acessar o provedor. Se já tiver outro provedor OIDC, use os parâmetros equivalentes, com um cliente exclusivo de DEV. Mantenha usuários, segredos e URLs de retorno de produção separados.
+
+Antes de começar, siga [Iniciar o banco e a API](#iniciar-o-banco-e-a-api). Execute os comandos em Bash na pasta `api/`, com `curl`, `jq` e [Caddy 2](https://caddyserver.com/docs/install) disponíveis no host. Para o exemplo, use um ambiente Auth0 com suporte a MFA por aplicativo autenticador.
+
+### 1. Registrar o cliente no provedor
+
+1. No [painel do Auth0](https://manage.auth0.com/), abra o seletor de ambientes e crie ou escolha um *tenant* exclusivo de desenvolvimento. Na criação, escolha domínio, região e a classificação **Development**.
+2. Em **Applications → Applications → Create Application**, crie `Rumo Insights DEV` do tipo **Regular Web Application**. É a API Go que recebe o código e o troca pelos tokens usando um [cliente confidencial](https://auth0.com/docs/get-started/applications/confidential-and-public-applications).
+3. Em **Settings → Allowed Callback URLs**, cadastre exatamente `https://localhost:8443/auth/callback`. Salve em **Save Changes**. O retorno vai para a API. Depois de validar a sessão, ela redireciona o navegador para `https://localhost:3443/`. [Configurações do cliente](https://auth0.com/docs/get-started/applications/application-settings).
+4. Confira se **Authorization Code** está habilitado em **Advanced Settings → Grant Types**. A API usa PKCE S256. Em **Credentials**, use autenticação por segredo do cliente, por exemplo **Client Secret Basic**. Localize **Domain**, **Client ID** e **Client Secret** da aplicação para o passo 3. [Fluxos do Auth0](https://auth0.com/docs/get-started/applications/application-grant-types).
+5. Na aba **Connections** da aplicação, habilite uma conexão de banco de usuários do Auth0, por exemplo `Username-Password-Authentication`. Se precisar criá-la, use [Authentication → Database](https://auth0.com/docs/connections/database). Essa conexão guarda as identidades no provedor e independe do PostgreSQL da Rumo.
+
+### 2. Ativar o MFA e identificar cada pessoa
+
+1. Em **Security → Multi-factor Auth**, habilite **One-time Password (OTP)** e selecione **Always** como política de MFA. Salve. Essa política abrange o *tenant* de DEV inteiro. [Configurar o MFA](https://auth0.com/docs/secure/multi-factor-authentication/enable-mfa).
+2. Em **User Management → Users → Create User**, crie uma conta individual para a administração Rumo e outra para a administração da empresa. Escolha a mesma conexão habilitada no passo 1 e use e-mails distintos. Cada pessoa deve controlar sua própria senha e seu autenticador. [Criar usuários no Auth0](https://auth0.com/docs/manage-users/user-accounts/create-users).
+3. Abra o perfil de cada pessoa e copie o **User ID** completo, inclusive o prefixo, por exemplo `auth0|...`. No Auth0, esse valor corresponde ao [campo `sub` do ID token](https://support.auth0.com/center/s/article/Documentation-regard-ID-Token-sub-claim-is-unclear). Guarde a correspondência entre cada e-mail e seu `sub`. O **Client ID** identifica o aplicativo e é comum às duas pessoas.
+
+O primeiro login de cada pessoa inclui o [cadastro do autenticador](https://auth0.com/docs/secure/multi-factor-authentication/multi-factor-authentication-factors/configure-otp-notifications-for-mfa). A API exige que o ID token assinado comprove MFA para os dois perfis. Neste exemplo, o Auth0 envia [`mfa` em `amr`](https://auth0.com/docs/secure/multi-factor-authentication/step-up-authentication/configure-step-up-authentication-for-web-apps) após o desafio. Deixe `RUMO_OIDC_MFA_ACR` vazio. Em outro provedor, só configure classes `acr` que ele garanta representar múltiplos fatores.
+
+### 3. Guardar as configurações fora do Git
+
+Execute o bloco uma vez. Cole o **Domain** sem `https://` nem barra final, por exemplo `dev-abc.us.auth0.com`. O comando consulta o documento público do provedor para obter o emissor exato, preservando a barra final de `issuer` quando presente. O segredo é digitado sem eco e gravado em arquivo separado. O bloco recusa sobrescrever arquivos existentes.
+
+```bash
+(
+  set -euo pipefail
+  umask 077
+  dir="$HOME/.config/rumo/dev"
+  install -d -m 0700 "$dir"
+  if [[ -e "$dir/login.env" || -e "$dir/oidc-client-secret" ]]; then
+    echo "Configuração já existente. Confira os arquivos em $dir." >&2
+    exit 1
+  fi
+  read -rp 'Domain do Auth0: ' domain
+  [[ $domain =~ ^[A-Za-z0-9.-]+$ ]]
+  issuer=$(curl -fsS "https://$domain/.well-known/openid-configuration" |
+    jq -er '.issuer | select(startswith("https://"))')
+  printf 'Confira o emissor de DEV: %s\n' "$issuer"
+  read -rp 'Client ID: ' client
+  read -rsp 'Client Secret: ' secret
+  printf '\n'
+  [[ -n $client && -n $secret ]]
+  set -C
+  printf '%s' "$secret" > "$dir/oidc-client-secret"
+  {
+    printf 'export RUMO_OIDC_ISSUER=%q\n' "$issuer"
+    printf 'export RUMO_OIDC_CLIENT_ID=%q\n' "$client"
+    printf 'export RUMO_OIDC_CLIENT_SECRET_FILE=%q\n' "$dir/oidc-client-secret"
+    echo 'export RUMO_OIDC_MFA_ACR='
+    echo 'export RUMO_API_ORIGIN=https://localhost:8443'
+    echo 'export RUMO_FRONTEND_ORIGIN=https://localhost:3443'
+    echo 'export NEXT_PUBLIC_API_BASE_URL="$RUMO_API_ORIGIN"'
+    echo 'export NEXT_PUBLIC_RUMO_LOGIN=true'
+  } > "$dir/login.env"
+)
+```
+
+Para outro provedor, informe os valores equivalentes em `$HOME/.config/rumo/dev/login.env` e salve o segredo em `oidc-client-secret` com permissão `0600`. O emissor HTTPS e seus endpoints precisam ser acessíveis e confiáveis também de dentro do container da API. Dentro desse container, `localhost` aponta para a própria API. Mantenha o segredo fora das variáveis `NEXT_PUBLIC_*`.
+
+### 4. Servir a interface e a API em HTTPS
+
+No primeiro terminal, salve o Caddyfile abaixo em `$HOME/.config/rumo/dev/Caddyfile`. O exemplo usa as portas padrão dos containers e restringe a escuta ao computador local. [HTTPS local](https://caddyserver.com/docs/automatic-https#local-https) e [diretiva de escuta do Caddy](https://caddyserver.com/docs/caddyfile/directives/bind).
 
 ```caddyfile
+{
+    auto_https disable_redirects
+}
+
 https://localhost:3443 {
     bind 127.0.0.1
     tls internal
     reverse_proxy 127.0.0.1:3000
 }
+
 https://localhost:8443 {
     bind 127.0.0.1
     tls internal
@@ -48,22 +115,54 @@ https://localhost:8443 {
 }
 ```
 
-Ajuste as origens se usar outros domínios ou portas. Com o provedor configurado, exporte os dados do cliente. Guarde o segredo em arquivo protegido fora do repositório. A partir de `api/`, execute em Bash
+Valide e mantenha o proxy em execução. Se já usa o Caddy como serviço, integre os dois blocos de site à configuração existente e recarregue o serviço. Use uma única instância.
 
 ```bash
-export RUMO_OIDC_ISSUER=https://identidade-dev.exemplo.com
-export RUMO_OIDC_CLIENT_ID=rumo-dev
-export RUMO_OIDC_CLIENT_SECRET_FILE="$HOME/.config/rumo/oidc-client-secret"
-export RUMO_API_ORIGIN=https://localhost:8443
-export RUMO_FRONTEND_ORIGIN=https://localhost:3443
-export NEXT_PUBLIC_API_BASE_URL="$RUMO_API_ORIGIN"
-docker compose -f compose.yml -f compose.oidc.yml up -d --build --wait api
-docker compose -f ../app/compose.yml up -d --build --wait frontend
-../bd/create-first-admin.sh --dev --first-admin
-../bd/create-first-admin.sh --dev --company
+caddy validate --config "$HOME/.config/rumo/dev/Caddyfile"
+caddy run --config "$HOME/.config/rumo/dev/Caddyfile"
 ```
 
-Os dois últimos comandos são cadastros independentes. Use uma conta OIDC com MFA para você e outra para Rosalina. Para uma conta adicional, execute `../bd/create-first-admin.sh --dev --company-user` e informe o UUID da cliente. Consulte o [guia de cadastro](../bd/README.md#primeiro-acesso-e-empresas). Abra a origem HTTPS do frontend e escolha **Entrar com minha conta**. Mantenha os dois arquivos de Compose nas próximas recriações da API com OIDC.
+Na primeira execução, o Caddy pode solicitar autorização para confiar na autoridade certificadora local. Se o navegador ainda alertar sobre o certificado, confira a [instalação da autoridade local](https://caddyserver.com/docs/command-line#caddy-trust) e a confiança do Firefox nessa autoridade antes de prosseguir. Mantenha a validação TLS ativa.
+
+### 5. Iniciar os containers com login e verificar a conexão
+
+Em outro terminal na pasta `api/`, carregue o ambiente e suba os serviços. Repita este bloco ao reiniciar o ambiente com o proxy ativo. Use sempre os dois arquivos Compose da API para que a recriação mantenha o OIDC habilitado.
+
+```bash
+source "$HOME/.config/rumo/dev/login.env"
+docker compose -f ../bd/compose.yml up -d --wait postgres
+docker compose -f ../bd/compose.yml exec -T postgres sh /usr/local/bin/rumo-migrate
+docker compose -f compose.yml -f compose.oidc.yml up -d --build --wait api
+docker compose -f ../app/compose.yml up -d --build --wait frontend
+curl -i "$RUMO_API_ORIGIN/readyz"
+curl -i -H "Origin: $RUMO_FRONTEND_ORIGIN" "$RUMO_API_ORIGIN/auth/session"
+```
+
+Espere **204** em `/readyz` e **401** em `/auth/session` sem cookie. A segunda resposta deve trazer `Access-Control-Allow-Origin: https://localhost:3443`. O 401 confirma que a rota de sessão está disponível. A verificação das credenciais e do MFA acontece no próximo passo.
+
+### 6. Conceder acesso e entrar
+
+No mesmo terminal do passo 5, execute cada cadastro uma única vez. Em outro terminal, carregue `source "$HOME/.config/rumo/dev/login.env"` antes de executar o assistente.
+
+| Operação | Comando a partir de `api/` | O que informar |
+| --- | --- | --- |
+| Primeiro administrador Rumo | `../bd/create-first-admin.sh --dev --first-admin` | Seu nome, e-mail e o seu `sub`. |
+| Empresa da Rosalina | `../bd/create-first-admin.sh --dev --company` | Nome da empresa, nome, e-mail e `sub` da Rosalina. Guarde o UUID da empresa. |
+| Outra pessoa na mesma empresa | `../bd/create-first-admin.sh --dev --company-user` | UUID da empresa e dados da nova pessoa, com seu próprio `sub`. |
+
+Confira o emissor e a identidade antes de digitar `CRIAR`. O acesso depende da combinação de `issuer` e `sub`. Veja as [regras do assistente](../bd/README.md#primeiro-acesso-e-empresas).
+
+Abra [a interface local](https://localhost:3443/), clique em **Entrar com minha conta** e conclua o login no provedor. Se for o primeiro uso do OTP, leia o QR Code com o autenticador, digite o código e guarde o código de recuperação em local seguro. Em **Acessos ativos**, confirme **Administração Rumo** na sua conta e **Administração da cliente** na conta da Rosalina. Use perfis de navegador separados para conferir as duas identidades, pois a sessão do provedor pode continuar ativa após sair da Rumo.
+
+### Diagnóstico do login em DEV
+
+| Sintoma | O que conferir |
+| --- | --- |
+| `/readyz` retorna 204 e `/auth/session` retorna 404 | A API está sem OIDC. Refaça o passo 5 com o arquivo `compose.oidc.yml`. |
+| A API não inicia | Execute `docker compose -f compose.yml -f compose.oidc.yml logs --tail 80 api`. Confira caminho do segredo, emissor, DNS e certificado do provedor. |
+| O provedor recusa o retorno | Compare a URL autorizada com `https://localhost:8443/auth/callback`, incluindo porta e caminho. |
+| O retorno da API dá 401 após o login | Confira `issuer`, `sub`, permissões ativas e MFA. Tente uma janela privada e conclua um novo desafio sem lembrar o dispositivo. |
+| A interface perde a sessão ou acusa erro de origem | Abra a URL HTTPS do passo 6. Use `localhost` nas duas origens e mantenha os endereços de API e frontend sem barra final nas variáveis. |
 
 ## Produção no Lightsail
 

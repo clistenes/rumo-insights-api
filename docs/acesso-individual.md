@@ -2,6 +2,8 @@
 
 A API oferece login por código de autorização com PKCE S256. O navegador retorna à API, que verifica a assinatura, o emissor, o público, a validade e o nonce do ID token. A associação da conta usa o emissor e o identificador estável da pessoa no provedor. A API gera um identificador aleatório para a sessão local. O cookie é protegido por HTTPS e inacessível ao JavaScript. O PostgreSQL guarda o hash do identificador. A consulta de sessão retorna os vínculos ativos da conta. [Verificação do ID token](https://pkg.go.dev/github.com/coreos/go-oidc/v3/oidc) e [fluxo OAuth 2.0 e PKCE](https://pkg.go.dev/golang.org/x/oauth2).
 
+Para configurar o provedor, HTTPS, MFA e as duas primeiras contas em desenvolvimento, siga o [passo a passo de login em DEV](../README.md#login-individual-em-dev).
+
 ## Configuração da instalação privada
 
 1. Registrar um cliente de aplicação web no provedor de identidade. O endereço de retorno é a origem HTTPS pública da API seguida de `/auth/callback`. Configurar a recuperação de conta e os fatores de autenticação no provedor.
