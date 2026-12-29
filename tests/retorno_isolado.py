@@ -51,7 +51,7 @@ def isolated_installation(*, frontend_origin="", seed_count=1, api_root=ROOT, db
         docker("exec",db,"sh","/migrate.sh")
         psql=["exec","-i",db,"psql","-XqAt","-v","ON_ERROR_STOP=1","-U","rumo_dev","-d","rumo"]
         for stage in range(1, seed_count + 1):
-            docker(*psql,input=(db_root/f"seeds/stage{stage}_demo.sql").read_bytes())
+            docker(*psql,input=b"SET rumo.isolated_test='on';\n"+(db_root/f"tests/fixtures/stage{stage}_demo.sql").read_bytes())
         api=docker("run","--rm","-d","--network","container:"+db,"--tmpfs","/keys",
             "-e","RUMO_PORTABILITY_KEY_DIR=/keys","-e","RUMO_PORTABILITY_TRUST_DIR=/trust",
             "-e","FRONTEND_ORIGIN="+frontend_origin,
@@ -61,7 +61,8 @@ def isolated_installation(*, frontend_origin="", seed_count=1, api_root=ROOT, db
             "-e","PGHOST=127.0.0.1","-e","PGUSER=rumo_dev","-e","PGDATABASE=rumo","-e","PGSSLMODE=disable",
             "-v",trust+":/trust:ro","-v",str(api_root/"cmd")+":/app/cmd:ro",
             "-v",str(api_root/"go.mod")+":/app/go.mod:ro","-v",str(api_root/"go.sum")+":/app/go.sum:ro",
-            "-v","rumo-api-dev_go-build-cache:/root/.cache/go-build","rumo-api-dev-api",text=True).strip()
+            "-v","rumo-api-dev_go-build-cache:/root/.cache/go-build","rumo-api-dev-api",
+            "go","run","-tags","rumo_demo","./cmd/api",text=True).strip()
         cleanup.callback(docker,"stop",api)
         addr="http://"+docker("port",db,"8080/tcp",text=True).strip()
         for _ in range(180):

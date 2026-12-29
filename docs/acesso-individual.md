@@ -7,7 +7,7 @@ A API oferece login por código de autorização com PKCE S256. O navegador reto
 1. Registrar um cliente de aplicação web no provedor de identidade. O endereço de retorno é a origem HTTPS pública da API seguida de `/auth/callback`. Configurar a recuperação de conta e os fatores de autenticação no provedor.
 2. Configurar o emissor em `RUMO_OIDC_ISSUER`, o identificador do cliente em `RUMO_OIDC_CLIENT_ID`, a origem da API em `RUMO_API_ORIGIN` e a interface em `RUMO_FRONTEND_ORIGIN`. Usar origens HTTPS sem barra final. Para o fluxo com cookie SameSite=Lax, servir a interface e a API no mesmo site, por exemplo em dois subdomínios próprios da instituição.
 3. Montar o segredo do cliente a partir do arquivo protegido indicado por `RUMO_OIDC_CLIENT_SECRET_FILE`. Aplicar as migrações e combinar `compose.prod.yml` com `compose.oidc.yml` para habilitar o login na instalação privada. Confirmar a política do emissor antes de incluir em `RUMO_OIDC_MFA_ACR` as classes que comprovam múltiplos fatores, separadas por espaço. A API também reconhece a indicação explícita `mfa` em `amr` no token assinado.
-4. Vincular uma conta de teste em `rumo.accounts` ao par `identity_issuer` e `identity_subject` emitido pelo provedor e conceder apenas os papéis necessários. Ativar `NEXT_PUBLIC_RUMO_LOGIN=true` junto de `NEXT_PUBLIC_API_BASE_URL` na compilação da interface.
+4. Execute o [assistente de cadastro](../../bd/README.md#primeiro-acesso-e-empresas) em `bd/`. Selecione o ambiente e use `--first-admin` para a primeira administração central, `--company` para uma nova cliente ou `--company-user` para uma administradora adicional pelo UUID da cliente. Confira o `sub` individual do provedor e o `RUMO_OIDC_ISSUER` da API. Ativar `NEXT_PUBLIC_RUMO_LOGIN=true` junto de `NEXT_PUBLIC_API_BASE_URL` na compilação da interface.
 5. Na interface, usar **Entrar com minha conta**. A própria pessoa digita as credenciais no provedor. Os papéis de administração, revisão, consultoria e operação comercial requerem MFA. Os três papéis básicos são acompanhamento da coleta, integrante da Jornada e integrante do plano. A API confere permissões novamente ao consultar a sessão, inclusive quando o perfil passa a exigir MFA.
 
 ## Ciclo de vida
@@ -21,7 +21,8 @@ A concessão de administração de um projeto do Plano a um integrante também e
 A administração da cliente pode escolher sua empresa e ciclo oficial, conferir a próxima atividade e os totais do plano, consultar as orientações e baixar o PDF do resumo já emitido. A API valida o contrato, os módulos, a permissão atual e a empresa da versão a cada consulta. A atualização automática da tela não renova o prazo de inatividade. O teste usa um emissor HTTPS local, chaves efêmeras e contas fictícias. A validação com o provedor e os domínios da implantação depende de sua configuração. Os comandos abaixo exercitam o aceite de identidade e a compilação sem os perfis da demonstração.
 
 ```sh
-docker compose exec -T api go test -count=1 -tags rumo_oidc_test -run TestIndividualIdentityFlow -v ./cmd/api
+docker compose build api
+python3 -B tests/oidc_isolado.py
 docker compose exec -T api go test -count=1 ./...
 ```
 
@@ -49,7 +50,7 @@ Depois da verificação, o foco vai para a hora limite da consulta. Ao vencer o 
 
 ## Aceite em navegador
 
-A partir de `api/`, com o PostgreSQL de desenvolvimento migrado, as imagens Compose de desenvolvimento, Firefox e geckodriver instalados, execute `python3 -B tests/navegador_individual.py`. O teste compila a aplicação estática e abre portas locais temporárias. Ele percorre login, Jornada, coleta e retorno por designação. Na Jornada, anexa uma ata, vincula o original a outra atividade e segue o atalho pelo teclado. Confere também a edição ao cancelar a navegação, o foco ao confirmar a troca e os bytes do download. O percurso inclui filtros do inventário, execuções do Plano, prévia de documentos e contatos. O emissor TLS e a chave de teste duram apenas durante o aceite.
+A partir de `api/`, com as imagens Compose de desenvolvimento, Firefox e geckodriver instalados, execute `python3 -B tests/navegador_individual.py`. O teste usa um banco descartável, compila a aplicação estática e abre portas locais temporárias. Ele percorre login, Jornada, coleta e retorno por designação. Na Jornada, anexa uma ata, vincula o original a outra atividade e segue o atalho pelo teclado. Confere também a edição ao cancelar a navegação, o foco ao confirmar a troca e os bytes do download. O percurso inclui filtros do inventário, execuções do Plano, prévia de documentos e contatos. O emissor TLS e a chave de teste duram apenas durante o aceite.
 
 Na coleta, o servidor de teste simula um erro de gateway depois de gravar a primeira participação. O Firefox repete o envio pelo teclado e confere o foco na confirmação. Ao iniciar para outra pessoa, verifica o setor, as oito páginas de itens e as perguntas abertas em branco. Essa segunda pessoa permanece na última página enquanto a administração encerra a coleta. Ao tentar enviar, recebe o foco no aviso de convite indisponível. O formulário sai da tela e a administração confere o total de participações.
 

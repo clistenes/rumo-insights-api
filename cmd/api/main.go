@@ -57,6 +57,11 @@ func run() error {
 	if err = configureLogin(ctx, r, db, login, &http.Client{Timeout: 6 * time.Second}); err != nil {
 		return err
 	}
+	if login.Issuer == "" {
+		// Let the configured frontend distinguish an unconfigured installation from an expired session.
+		disabled := individualLogin{config: login}
+		r.Method(http.MethodGet, "/auth/session", disabled.origins(http.NotFoundHandler()))
+	}
 	mountDemo(ctx, r, db, frontendOrigin)
 	r.Get("/readyz", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")

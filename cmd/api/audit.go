@@ -53,7 +53,10 @@ var auditQuery = `, events AS (
     FROM rumo.audit_timeline e JOIN scopes s ON s.id=e.organization_id
     LEFT JOIN rumo.accounts a ON a.id=e.actor_id LEFT JOIN rumo.people p ON p.id=a.person_id
     WHERE e.organization_id=$2 AND ($8 OR a.identity_issuer=$7 OR e.actor_id IS NULL AND
-        ((e.resource_type='notification' AND EXISTS(SELECT FROM rumo.notice_events n WHERE n.id::text=e.resource AND n.issuer=$7))
+        ((e.action IN ('organization.created','account.created','access.granted') AND EXISTS(
+            SELECT FROM rumo.audit_events item WHERE 'account-'||item.id=e.event_key AND item.organization_id=e.organization_id
+                AND item.details->>'source'='create-first-admin.sh' AND item.details->>'issuer'=$7))
+        OR (e.resource_type='notification' AND EXISTS(SELECT FROM rumo.notice_events n WHERE n.id::text=e.resource AND n.issuer=$7))
         OR (e.resource_type='journey_mail' AND EXISTS(SELECT FROM rumo.journey_mail_requests j JOIN rumo.accounts a ON a.id=j.actor_id
               WHERE j.id::text=e.resource AND j.organization_id=e.organization_id AND a.identity_issuer=$7))
         OR (e.resource_type='cycle' AND (EXISTS(SELECT FROM rumo.cycles c WHERE c.id::text=e.resource AND ` + nativeCycleInIssuer("$7") + `)

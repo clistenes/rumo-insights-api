@@ -227,12 +227,21 @@ func TestIndividualIdentityFlow(t *testing.T) {
 	call("GET", workspace, front, nil, 401)
 	call("GET", "/auth/organizations/10000000-0000-4000-8000-000000000003/dashboard", front, one, 404)
 	var cycle, summary string
-	err = pool.QueryRow(ctx, `WITH c AS (INSERT INTO rumo.cycles(organization_id,instrument_version_id,name,matrix_size)
-        SELECT $1,id,'Ciclo da conta de teste',4 FROM rumo.instrument_versions ORDER BY id LIMIT 1 RETURNING id),
+	// A fresh installation has neither demo users nor a preloaded instrument.
+	pkg, err := currentNativePackage()
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = pool.QueryRow(ctx, `WITH i AS (INSERT INTO rumo.instruments(code,name)
+          VALUES ('oidc-'||$1::uuid::text,'Instrumento de teste OIDC') RETURNING id),
+        v AS (INSERT INTO rumo.instrument_versions(instrument_id,version,definition,published_at)
+          SELECT id,$3,$4,now() FROM i RETURNING id),
+        c AS (INSERT INTO rumo.cycles(organization_id,instrument_version_id,name,matrix_size)
+          SELECT $1,id,'Ciclo da conta de teste',4 FROM v RETURNING id),
         j AS (INSERT INTO rumo.journeys(organization_id,cycle_id,version,stages,started_by) SELECT $1,id,'Aceite',
         '[{"name":"Preparar","activities":[{"id":"1.1","name":"Definir responsáveis","guide":"Identificar a equipe","evidence":"Registro da designação"}]}]'::jsonb,$2 FROM c RETURNING cycle_id)
         INSERT INTO rumo.program_summaries(organization_id,cycle_id,id,generated_by,projection,pdf)
-        SELECT $1,cycle_id,gen_random_uuid(),$2,'{"done":0,"total":1,"coordinator":"Comitê"}','original-ficticio'::bytea FROM j RETURNING cycle_id::text,id::text`, org, account).Scan(&cycle, &summary)
+        SELECT $1,cycle_id,gen_random_uuid(),$2,'{"done":0,"total":1,"coordinator":"Comitê"}','original-ficticio'::bytea FROM j RETURNING cycle_id::text,id::text`, org, account, nativeMethodVersion, pkg.Questionnaire).Scan(&cycle, &summary)
 	if err != nil {
 		t.Fatal(err)
 	}

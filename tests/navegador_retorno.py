@@ -26,6 +26,7 @@ def frontend(api, port):
     container = "rumo-aceite-frontend-" + uuid4().hex
     docker("compose", "-f", ROOT.parent / "app/compose.yml", "run", "--rm", "-d", "--no-deps",
            "--name", container, "-p", f"127.0.0.1:{port}:3000", "-e", "NEXT_PUBLIC_RUMO_DEMO=true",
+           "-v", str(ROOT.parent / "app/tests/fixtures/access-demo.js")+":/app/src/app/page.js:ro",
            "-e", "NEXT_PUBLIC_API_BASE_URL=" + api, "frontend")
     try:
         def ready():

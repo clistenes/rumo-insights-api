@@ -7,7 +7,7 @@ import unittest
 
 API_ROOT = Path(__file__).resolve().parents[1]
 REFERENCE = API_ROOT / "docs/Rumo_Insights_V8_1_12_Desenvolvedor-6/dist/index.html"
-SEED = API_ROOT.parent / "bd/seeds/stage2_demo.sql"
+SEED = API_ROOT.parent / "bd/tests/fixtures/stage2_demo.sql"
 
 
 class InstrumentoColeta(unittest.TestCase):

@@ -87,6 +87,7 @@ def check(directory, engines, quick):
         network = "container:" + psql[2]
         front = docker("run", "--rm", "-d", "--network", network,
                        "-v", str(app / "src")+":/app/src:ro",
+                       "-v", str(app / "tests/fixtures/access-demo.js")+":/app/src/app/page.js:ro",
                        "-e", "NEXT_PUBLIC_RUMO_DEMO=true", "-e", "NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8080",
                        "rumo-app-dev-frontend", text=True).strip()
         try:

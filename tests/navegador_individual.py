@@ -15,6 +15,7 @@ from urllib.parse import parse_qs, urlsplit
 from urllib.request import Request, urlopen
 from uuid import uuid4
 
+from oidc_isolado import isolated_api
 from navegador_interface import (
     ELEMENT, Keyboard, check_company_contacts, check_document_preview, check_inventory_and_plan, check_journey_evidence,
     check_portability, check_responsive_layout, check_visitor_navigation, invite_visitor, wait_for,
@@ -377,7 +378,7 @@ def main():
     args = parser.parse_args()
     api_port, front_port, driver_port = available_ports(3)
     api, front = [f"https://127.0.0.1:{p}" for p in (api_port, front_port)]
-    with tempfile.TemporaryDirectory() as tmp:
+    with tempfile.TemporaryDirectory() as tmp, isolated_api(api_port, front_port) as isolated:
         directory = Path(tmp)
         build(directory, api)
         mailbox = directory / "inbox.jsonl"
@@ -385,14 +386,13 @@ def main():
         (directory / "out" / "aceite-viewport.html").write_text(
             '<!doctype html><html lang="pt-BR"><title>Conferência de largura</title>'
             '<body style="margin:0"><iframe title="Aplicação" src="/" style="height:844px;border:0"></iframe></body></html>')
-        cmd = ["docker", "compose", "run", "--rm", "--no-deps", "-p", f"127.0.0.1:{api_port}:{api_port}",
-               "-p", f"127.0.0.1:{front_port}:{front_port}", "-e", f"RUMO_BROWSER_API_PORT={api_port}",
+        cmd = [*isolated, "-e", f"RUMO_BROWSER_API_PORT={api_port}",
                "-e", f"RUMO_BROWSER_FRONT_PORT={front_port}", "-e", "RUMO_BROWSER_DIR=/browser-check",
                "-e", f"RUMO_BROWSER_IDLE_TEST={int(args.inatividade)}",
                "-e", f"RUMO_BROWSER_PORTABILITY_TEST={int(args.prazo_portabilidade)}", "-v", str(directory) + ":/browser-check:ro",
                "-e", f"RUMO_BROWSER_DROP_RECEIPT={int(not args.inatividade)}",
                "-e", "RUMO_BROWSER_MAILBOX=/browser-inbox", "-v", str(mailbox) + ":/browser-inbox",
-               "api", "go", "test", "-count=1", "-timeout", "36m" if args.inatividade or args.prazo_portabilidade else "11m", "-tags", "rumo_oidc_test",
+               "rumo-api-dev-api", "go", "test", "-count=1", "-timeout", "36m" if args.inatividade or args.prazo_portabilidade else "11m", "-tags", "rumo_oidc_test",
                "-run", "^TestBrowserInstallation$", "-v", "./cmd/api"]
         # The probe reaches the ephemeral HTTPS listener only through loopback.
         def ready():
