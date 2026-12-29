@@ -31,6 +31,11 @@ class Jornada(unittest.TestCase):
         self.assertNotIn(test,official)
         self.expect(404,panel+'/'+test,ADMIN)
         before=self.expect(200,panel+'/'+cycle,ADMIN)
+        self.assertEqual(before["collection"]["completed"], 0)
+        self.assertEqual(before["collection"]["eligible"], 10)
+        instrument = before["instrument"]
+        self.assertEqual((instrument["items"], len(instrument["scales"]), instrument["matrix"]), (40, 7, 4))
+        self.assertEqual(set(instrument), {"name", "version", "items", "matrix", "method", "scales"})
         self.assertIsNone(before['journey'])
         self.assertFalse(before['matrixReleased'])
         for auth in [RH, BETA, TECH]:

@@ -38,6 +38,18 @@ const dashboardListSQL = accessSQL + ` SELECT COALESCE((SELECT jsonb_agg(jsonb_b
 
 const dashboardCycleSQL = accessSQL + `, menu AS (SELECT code FROM rumo.company_menu($2,` + publishedMenu + `) WHERE available)
         SELECT jsonb_build_object('id',c.id,'name',c.name,'status',CASE WHEN c.status='open' AND c.response_deadline_at<=statement_timestamp() THEN 'expired' ELSE c.status END,
+            'collection',CASE WHEN EXISTS(SELECT FROM menu WHERE code='ciclo') THEN jsonb_build_object(
+                'deadline',c.response_deadline_at,'eligible',c.eligible_count,
+                'completed',(SELECT count(*) FROM rumo_survey.submissions s WHERE s.organization_id=c.organization_id AND s.cycle_id=c.id)) END,
+            'instrument',CASE WHEN EXISTS(SELECT FROM menu WHERE code='instrumento') THEN
+                (SELECT jsonb_build_object('name',i.name,'version',v.version,'matrix',c.matrix_size,
+                    'items',jsonb_array_length(v.definition->'itens'),'scales',v.definition->'escalas',
+                    'method',EXISTS(SELECT FROM menu WHERE code='metodo'))
+                 FROM rumo.instrument_versions v JOIN rumo.instruments i ON i.id=v.instrument_id
+                 WHERE v.id=c.instrument_version_id AND jsonb_typeof(v.definition->'itens')='array'
+                   AND jsonb_typeof(v.definition->'escalas')='object'
+                   AND ((i.code='copsoq-ii-br-demo' AND v.version='V8.1.12-demo' AND NULLIF(current_setting('rumo.identity_issuer',true),'') IS NULL)
+                     OR EXISTS(SELECT FROM rumo.native_method_editions e WHERE e.published_version=v.id AND e.issuer=current_setting('rumo.identity_issuer',true)))) END,
             'cycleHistoryAvailable',EXISTS(SELECT FROM menu WHERE code='auditoria') AND EXISTS(SELECT FROM rumo.native_method_editions e WHERE e.published_version=c.instrument_version_id AND e.issuer=current_setting('rumo.identity_issuer',true)),'documentsAvailable',EXISTS(SELECT FROM menu WHERE code='fiscal'),'preliminaryAvailable',EXISTS(SELECT FROM menu WHERE code='inventario'),'canWrite',rumo.contract_access(c.organization_id) IN ('active','warning'),
             'journeyAvailable',EXISTS(SELECT FROM menu WHERE code='v7journey'),
             'journey',CASE WHEN EXISTS(SELECT FROM menu WHERE code='v7journey') THEN
