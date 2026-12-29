@@ -30,6 +30,19 @@ func (api demoAPI) cycles(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	cycle, index, ok := cycleListQuery(w, r)
+	if !ok {
+		return
+	}
+	// Both projections share the same authorization predicate. PostgreSQL can
+	// skip the plan, journey and submission subqueries for the picker.
+	projection := "to_jsonb(item)"
+	if index {
+		projection = `jsonb_build_object('id',item.id,'name',item.name,'status',item.status,'mode',item.mode,
+                    'createdAt',item."createdAt",'openedAt',item."openedAt",'closedAt',item."closedAt",
+                    'deadline',item.deadline,'scheduledStart',item."scheduledStart",
+                    'sectors',jsonb_path_query_array(item.sectors,'$[*].id'))`
+	}
 	var result json.RawMessage
 	err := api.db.QueryRow(r.Context(), accessSQL+`
         , allowed AS (
@@ -38,7 +51,7 @@ func (api demoAPI) cycles(w http.ResponseWriter, r *http.Request) {
                 AND g.role_code IN ('client_admin','client_monitor','cycle_reviewer')
             UNION SELECT 'partner_technical' FROM partner_scope WHERE client_id=$2 AND access_mode IN ('read','edit')
         )
-        SELECT COALESCE((SELECT jsonb_agg(to_jsonb(item) ORDER BY item."createdAt" DESC, item.id)
+        SELECT COALESCE((SELECT jsonb_agg(`+projection+` ORDER BY item."createdAt" DESC, item.id)
             FROM (
                 SELECT c.id, c.name, c.purpose, c.mode,
                     CASE WHEN c.mode='official' AND EXISTS (SELECT FROM rumo.company_menu($2,`+publishedMenu+`) WHERE code='v7journey' AND available) AND EXISTS (SELECT 1 FROM allowed WHERE role_code='client_admin') THEN
@@ -62,14 +75,14 @@ func (api demoAPI) cycles(w http.ResponseWriter, r *http.Request) {
                     CASE WHEN c.status='draft' AND EXISTS (SELECT FROM rumo.company_menu($2,`+publishedMenu+`) WHERE code='v7config' AND available) AND EXISTS (SELECT 1 FROM allowed WHERE role_code='client_admin')
                         THEN c.settings ELSE NULL END AS "draftSettings",
                     c.created_at AS "createdAt"
-                FROM rumo.cycles c WHERE c.organization_id = $2
+                FROM rumo.cycles c WHERE c.organization_id = $2 AND ($3::uuid IS NULL OR c.id=$3)
                     AND (EXISTS (SELECT 1 FROM allowed WHERE role_code = 'client_admin') OR
                         (c.mode='official' AND EXISTS(SELECT FROM allowed WHERE role_code='partner_technical')) OR
                         (c.mode='official' AND c.status='closed' AND EXISTS (SELECT 1 FROM allowed WHERE role_code='cycle_reviewer')) OR
                         (c.mode='official' AND c.opened_at IS NOT NULL AND EXISTS (
                             SELECT 1 FROM rumo.cycle_monitors m WHERE m.cycle_id=c.id AND m.account_id=$1 AND m.revoked_at IS NULL)))
             ) item), '[]'::jsonb) WHERE EXISTS (SELECT 1 FROM allowed)
-    `, actorID(r), org).Scan(&result)
+    `, actorID(r), org, cycle).Scan(&result)
 	writeOne(w, http.StatusOK, result, err)
 }
 

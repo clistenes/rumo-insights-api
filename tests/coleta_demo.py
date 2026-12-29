@@ -44,6 +44,19 @@ class ColetaDemo(unittest.TestCase):
         self.expect(404, ALFA, RH, "POST", body)
         cycle = self.expect(201, ALFA, ADMIN, "POST", body)["id"]
         path = f"{ALFA}/{cycle}"
+        index = ALFA + "?view=index&cycle=" + cycle
+        detail = ALFA + "?cycle=" + cycle
+        self.expect(400, ALFA + "?cycle=invalido", ADMIN)
+        self.expect(400, ALFA + "?view=invalida", ADMIN)
+        self.expect(404, index, BETA)
+        for url in (index, detail):
+            self.assertEqual(self.expect(200, url, RH), [])
+        row, = self.expect(200, index, ADMIN)
+        self.assertEqual((row["id"], row["status"]), (cycle, "draft"))
+        self.assertFalse({"plan", "journey", "draftSettings", "monitors", "completed"} & row.keys())
+        full, = self.expect(200, detail, ADMIN)
+        self.assertEqual(full["id"], cycle)
+        self.assertIn("draftSettings", full)
         self.assertNotIn(cycle, [c["id"] for c in self.expect(200, ALFA, RH)])
         self.expect(404, path + "/open", BETA, "POST")
         self.expect(404, path + "/open", RH, "POST")
@@ -70,6 +83,9 @@ class ColetaDemo(unittest.TestCase):
         self.assertNotIn(cycle, [c["id"] for c in self.expect(200, ALFA, RH)])
         self.expect(404, path + "/monitor", RH, "POST", MONITOR)
         self.expect(204, path + "/monitor", ADMIN, "POST", MONITOR)
+        limited, = self.expect(200, index, RH)
+        self.assertEqual(limited["sectors"], [])
+        self.assertEqual(limited["id"], cycle)
         self.expect(409, path + "/monitor", ADMIN, "POST", MONITOR)
 
         def progress():

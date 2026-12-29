@@ -50,7 +50,13 @@ class Edicoes(unittest.TestCase):
         self.expect(404,route,BETA,'POST',review)
         queue=ALFA.removesuffix('/cycles')+'/edition-reviews'
         self.expect(404,queue,ADMIN)
-        self.assertIn(old.split('/')[-1],{v['id'] for v in self.expect(200,queue,TECH)})
+        cycle=old.split('/')[-1]
+        original=next(v for v in self.expect(200,queue,TECH) if v['id']==cycle)
+        self.assertTrue(original['changes'])
+        self.expect(404,queue+'?view=index',ADMIN)
+        self.expect(404,queue+'?cycle='+cycle,BETA)
+        self.assertEqual(self.expect(200,queue+'?cycle='+cycle,TECH),[original])
+        self.assertEqual(self.expect(200,queue+'?view=index&cycle='+cycle,TECH),[{**original,'changes':None}])
         self.expect(204,route,TECH,'POST',review)
         self.expect(204,route,ADMIN,'POST',change)
         self.assertEqual(self.expect(200,old+'/journey',ADMIN)['stages'],new['stages'])

@@ -94,14 +94,18 @@ func (api accountDesk) editionQueue(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	cycle, index, ok := cycleListQuery(w, r)
+	if !ok {
+		return
+	}
 	var list json.RawMessage
 	err := api.clientModule(r, org, "v7journey", func(tx pgx.Tx, actor pgtype.UUID) error {
 		return tx.QueryRow(r.Context(), accessSQL+` SELECT COALESCE(jsonb_agg(jsonb_build_object('id',c.id,'name',c.name,'from',frozen.revision,
-        'to',e.revision,'changes',(SELECT jsonb_agg(jsonb_build_object('revision',h.revision,'stage',h.stage,'kind',h.kind,'reference',h.reference,'reason',h.reason,
-            'text',h.overrides->h.stage::text,'effective',h.effective_on) ORDER BY h.revision) FROM rumo.active_journey_editions h WHERE h.revision>frozen.revision AND h.revision<=e.revision),
+        'to',e.revision,'changes',CASE WHEN NOT $4 THEN (SELECT jsonb_agg(jsonb_build_object('revision',h.revision,'stage',h.stage,'kind',h.kind,'reference',h.reference,'reason',h.reason,
+            'text',h.overrides->h.stage::text,'effective',h.effective_on) ORDER BY h.revision) FROM rumo.active_journey_editions h WHERE h.revision>frozen.revision AND h.revision<=e.revision) END,
         'review',(SELECT decision FROM rumo.journey_edition_reviews WHERE cycle_id=c.id AND from_revision=c.journey_edition AND to_revision=e.edition_id))
-        ORDER BY c.created_at DESC),'[]') FROM rumo.cycles c JOIN rumo.active_journey_editions frozen ON frozen.edition_id=c.journey_edition JOIN rumo.active_journey_editions e ON e.revision=`+activeEdition+`
-        WHERE c.organization_id=$2 AND c.mode='official' AND c.status<>'closed' AND frozen.revision<e.revision HAVING `+canReviewEdition, actor, org).Scan(&list)
+        ORDER BY c.created_at DESC,c.id),'[]') FROM rumo.cycles c JOIN rumo.active_journey_editions frozen ON frozen.edition_id=c.journey_edition JOIN rumo.active_journey_editions e ON e.revision=`+activeEdition+`
+        WHERE c.organization_id=$2 AND ($3::uuid IS NULL OR c.id=$3) AND c.mode='official' AND c.status<>'closed' AND frozen.revision<e.revision HAVING `+canReviewEdition, actor, org, cycle, index).Scan(&list)
 	})
 	writeOne(w, 200, list, err)
 }
