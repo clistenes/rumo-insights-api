@@ -4,6 +4,12 @@ API Go em Docker para o ambiente de desenvolvimento. Os comandos abaixo partem d
 
 [Desenvolvimento](#iniciar-o-banco-e-a-api) · [Configurar login em DEV](#login-individual-em-dev) · [Produção no Lightsail](#produção-no-lightsail) · [Build com Auth0](#preparação-automática-com-auth0)
 
+## Manual da Rumo Insights
+
+O [manual de uso para Rosalina (PDF)](docs/Manual-Rumo-Insights-Rosalina.pdf) traz um índice clicável, telas com dados fictícios e instruções para gerenciar as empresas e acompanhar as avaliações. Salve uma cópia da [ficha de reunião preenchível (PDF)](docs/Ficha-de-reuniao-Rumo-Insights.pdf) para cada encontro com uma cliente.
+
+O exemplo de primeiro acesso em DEV dá a Rosalina o perfil **Administração da cliente** para uma empresa. Para gerenciar a carteira geral, ela precisa de **Administração Rumo** (`rumo_admin`). A atuação técnica depende de permissões específicas em cada cliente. Consulte o [assistente de perfis e credenciais](../bd/README.md#perfis-e-credenciais).
+
 ## Iniciar o banco e a API
 
 Crie a rede compartilhada uma vez por computador. Se ela já existir, pule este comando.
